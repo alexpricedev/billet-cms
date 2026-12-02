@@ -634,15 +634,20 @@ const readPageBlocks = (
   return { blocks, dropped };
 };
 
+// A heading button toggles: pressed on a line that is already that heading,
+// it turns the line back into a paragraph. That is the only way back to body
+// text, so the toolbar needs no separate paragraph button.
+const toggleHeading = (tag: "h2" | "h3" | "h4"): void => {
+  const current = document.queryCommandValue("formatBlock").toLowerCase();
+  document.execCommand("formatBlock", false, current === tag ? "p" : tag);
+};
+
 const runRichTextCommand = (command: string, editor: HTMLElement): void => {
   editor.focus();
   if (command === "bold") document.execCommand("bold");
   else if (command === "italic") document.execCommand("italic");
-  else if (command === "h2") document.execCommand("formatBlock", false, "h2");
-  else if (command === "h3") document.execCommand("formatBlock", false, "h3");
-  else if (command === "h4") document.execCommand("formatBlock", false, "h4");
-  else if (command === "paragraph")
-    document.execCommand("formatBlock", false, "p");
+  else if (command === "h2" || command === "h3" || command === "h4")
+    toggleHeading(command);
   else if (command === "bulletList")
     document.execCommand("insertUnorderedList");
   else if (command === "orderedList") document.execCommand("insertOrderedList");

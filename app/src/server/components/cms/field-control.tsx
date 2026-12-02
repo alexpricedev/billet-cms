@@ -384,7 +384,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       type="button"
       data-rich-command="h2"
       aria-label="Heading 2"
-      title="Heading 2"
+      title="Heading 2 (press again for normal text)"
     >
       H2
     </button>
@@ -392,7 +392,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       type="button"
       data-rich-command="h3"
       aria-label="Heading 3"
-      title="Heading 3"
+      title="Heading 3 (press again for normal text)"
     >
       H3
     </button>
@@ -400,17 +400,9 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       type="button"
       data-rich-command="h4"
       aria-label="Heading 4"
-      title="Heading 4"
+      title="Heading 4 (press again for normal text)"
     >
       H4
-    </button>
-    <button
-      type="button"
-      data-rich-command="paragraph"
-      aria-label="Paragraph"
-      title="Paragraph"
-    >
-      ¶
     </button>
     <button
       type="button"

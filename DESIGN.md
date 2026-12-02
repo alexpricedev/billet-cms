@@ -80,6 +80,7 @@ with `Geist` first for a host that installs it. Mono is the system mono stack.
 | Component heading | 14px / 1.4 | 600 | block legend, field group |
 | Body | 14px / 1.6 | 400 | interface copy |
 | Reading body | 15px / 1.65 | 400 | rich-text editing surface |
+| Rich-text headings | 24 / 16 / 15px | 600 | `h2` / `h3` / `h4` inside the editing surface, so levels read apart |
 | Form label | 13px / 1.4 | 500 | `--text`, not muted |
 | Helper / metadata | 12px / 1.5 | 400 | `--text-muted` |
 | Table header | 12px / 1.4 | 500 | sentence case, muted; no uppercase tracking |

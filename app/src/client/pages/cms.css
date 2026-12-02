@@ -730,6 +730,26 @@ h1 {
   margin: 1rem 0 0.5rem;
 }
 
+/* Headings on the reading surface, stepped down the CMS's own scale so an
+   editor can tell the levels apart. base.css sizes h2 and h3 for interface
+   chrome (16px, 14px) and leaves h4 unsized, so inside this 15px surface an h3
+   read smaller than body text and an h4 larger than the h3. */
+.cms-rich-text h2 {
+  font-size: 24px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.cms-rich-text h3 {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.cms-rich-text h4 {
+  font-size: 15px;
+  line-height: 1.4;
+}
+
 .cms-field .cms-rich-text ul,
 .cms-field .cms-rich-text ol {
   margin: 0.5rem 0 0.75rem;
