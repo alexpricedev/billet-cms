@@ -107,6 +107,16 @@ const BLOCK_TAGS = new Set(["P", "H2", "H3", "H4", "UL", "OL", "DIV"]);
 
 const isListItem = (el: Element): boolean => el.tagName === "LI";
 
+/**
+ * A `div` the browser wrapped around block content rather than a line of text.
+ * Chrome and WebKit both answer Enter-then-bullet with
+ * `Hello<div><ul><li>…</li></ul></div>`, so a div holding a block is walked
+ * into; read as a paragraph, the list inside it was saved as plain text.
+ */
+const isBlockWrapper = (el: Element): boolean =>
+  el.tagName === "DIV" &&
+  elementChildren(el).some((child) => BLOCK_TAGS.has(child.tagName));
+
 /** Serialize exactly one block element — the unit a list item's children are. */
 const blockNode = (el: Element): RichTextNode => {
   switch (el.tagName) {
@@ -161,7 +171,8 @@ const blockNodes = (
   for (const child of Array.from(root.childNodes)) {
     if (child instanceof Element && BLOCK_TAGS.has(child.tagName)) {
       flush();
-      into.push(blockNode(child));
+      if (isBlockWrapper(child)) blockNodes(child, into);
+      else into.push(blockNode(child));
     } else if (
       child.nodeType === Node.TEXT_NODE &&
       (child.textContent ?? "").trim() === ""

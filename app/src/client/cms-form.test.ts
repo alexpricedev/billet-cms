@@ -874,6 +874,45 @@ describe("rich text serialization", () => {
     });
   });
 
+  // What Chrome and WebKit both produce when an editor types a line, presses
+  // Enter, then the bullet button. Read as a paragraph, the div lost the list.
+  test("keeps a list the browser wrapped in a div", () => {
+    expect(
+      serialize("Hello world<div><ul><li>Talking about<br></li></ul></div>"),
+    ).toEqual({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Hello world" }] },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [
+                    { type: "text", text: "Talking about" },
+                    { type: "hardBreak" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
+  test("still reads a div of plain text as a paragraph", () => {
+    expect(serialize("<div>one line</div>")).toEqual({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "one line" }] },
+      ],
+    });
+  });
+
   test("keeps a heading inside a list item a heading", () => {
     expect(serialize("<ul><li><h3>Section</h3></li></ul>")).toEqual({
       type: "doc",
