@@ -11,6 +11,12 @@ export interface DashboardProps {
   navCsrfToken?: string;
   groups: SlotPageGroup[];
   slotStates?: Map<string, SlotState>;
+  /**
+   * Whether the site has published any page types. With none and no slots, the
+   * publish step never reached this database; with page types but no slots,
+   * the site simply edits everything as pages.
+   */
+  hasPageTypes?: boolean;
 }
 
 const formatDate = (date: Date) =>
@@ -38,6 +44,7 @@ export const Dashboard = ({
   navCsrfToken,
   groups,
   slotStates,
+  hasPageTypes = false,
 }: DashboardProps) => (
   <Layout
     title={`Content - ${SITE_NAME}`}
@@ -53,7 +60,14 @@ export const Dashboard = ({
       description="These are the parts of the site you can edit. Your changes stay drafts until you publish them."
     />
 
-    {groups.length === 0 ? (
+    {groups.length === 0 && hasPageTypes ? (
+      <Flash
+        tone="info"
+        title="This site has no slots."
+        detail="Everything you can edit is a page."
+        actions={[{ href: "/cms/pages", label: "Go to Pages" }]}
+      />
+    ) : groups.length === 0 ? (
       <Flash
         tone="warning"
         title="No slots are published yet."

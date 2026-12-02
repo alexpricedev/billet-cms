@@ -40,7 +40,7 @@ describe("railway.ts", () => {
       buildCommand: "bun install && bun run build",
     });
     expect(app?.deploy).toMatchObject({
-      startCommand: "bun run start",
+      startCommand: "bun run --cwd app start",
       healthcheckPath: "/health",
       healthcheckTimeout: 30,
       restartPolicyMaxRetries: 3,
@@ -113,6 +113,12 @@ describe("railway.ts", () => {
       "SESSION_COOKIE_NAME",
       "MAINTENANCE_MODE",
       "MAINTENANCE_RETRY_AFTER",
+      "S3_BUCKET",
+      "S3_ACCESS_KEY_ID",
+      "S3_SECRET_ACCESS_KEY",
+      "S3_REGION",
+      "S3_ENDPOINT",
+      "MEDIA_PUBLIC_BASE_URL",
     ]) {
       expect(declared).toContain(key);
     }

@@ -31,7 +31,10 @@ export default defineRailway(() => {
     // `builder` and the restart policy have no intent-layer shorthand, so they go
     // in the raw `build` / `deploy` buckets. Everything else uses the shorthand.
     build: { builder: "RAILPACK", buildCommand: "bun install && bun run build" },
-    start: "bun run start",
+    // From the repo root: the build needs the whole workspace (the app depends
+    // on packages/billet-cms through `workspace:*`), and the root package.json
+    // has no `start` of its own.
+    start: "bun run --cwd app start",
     healthcheck: "/health",
     healthcheckTimeout: 30,
     // Only the retry cap. `restartPolicyType: "ON_FAILURE"` is Railway's default
@@ -77,9 +80,9 @@ export default defineRailway(() => {
       // Optional — each one changes behaviour only when set.
       //
       // SITE_APP_URL is the site's own Billet app, where sign-in happens. It is
-      // preserved rather than defaulted: the site's domain isn't knowable from
-      // here, and the CMS boots without it (a signed-out visit answers "sign-in
-      // is unavailable" until it's set).
+      // preserved rather than defaulted because the site's domain isn't
+      // knowable from here, but it is required: `validateEnv()` exits at boot
+      // without it, so set it before the first deploy.
       SITE_APP_URL: preserve(),
       SITE_URL: preserve(),
       ALLOW_INDEXING: preserve(),
@@ -93,6 +96,17 @@ export default defineRailway(() => {
       // client test passes. MCP_DEV_TOKEN is deliberately absent so an apply
       // cannot carry the local development credential into a deployment.
       MCP_ENABLED: preserve(),
+
+      // The media bucket. Uploads are refused, with a message, until all of the
+      // credentials and the public base URL are set; region and endpoint are
+      // only for providers that need them. On a Railway bucket these are
+      // references to the bucket's own variables, and S3_REGION is "auto".
+      S3_BUCKET: preserve(),
+      S3_ACCESS_KEY_ID: preserve(),
+      S3_SECRET_ACCESS_KEY: preserve(),
+      S3_REGION: preserve(),
+      S3_ENDPOINT: preserve(),
+      MEDIA_PUBLIC_BASE_URL: preserve(),
 
       // PORT is deliberately absent: Railway sets it on the deployment itself.
     },
