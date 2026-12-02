@@ -407,10 +407,10 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
     <button
       type="button"
       data-rich-command="paragraph"
-      aria-label="Paragraph"
-      title="Paragraph"
+      aria-label="Normal text"
+      title="Normal text"
     >
-      ¶
+      Text
     </button>
     <button
       type="button"
