@@ -904,6 +904,39 @@ describe("rich text serialization", () => {
     });
   });
 
+  // The same button on a line that was saved before: the server renders it as
+  // a <p>, and both browsers put the list inside that <p>. The HTML parser
+  // would close the <p> before the <ul>, so the DOM is built the way the
+  // editing command builds it.
+  test("keeps a list the browser wrapped in a saved paragraph", () => {
+    const editor = document.createElement("div");
+    editor.innerHTML = "<p>Hello world</p><p></p>";
+    const list = document.createElement("ul");
+    list.innerHTML = "<li>Talking about</li>";
+    editor.lastElementChild?.append(list);
+
+    expect(serializeRichText(editor)).toEqual({
+      type: "doc",
+      content: [
+        { type: "paragraph", content: [{ type: "text", text: "Hello world" }] },
+        {
+          type: "bulletList",
+          content: [
+            {
+              type: "listItem",
+              content: [
+                {
+                  type: "paragraph",
+                  content: [{ type: "text", text: "Talking about" }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  });
+
   test("still reads a div of plain text as a paragraph", () => {
     expect(serialize("<div>one line</div>")).toEqual({
       type: "doc",

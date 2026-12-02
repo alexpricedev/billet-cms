@@ -108,13 +108,15 @@ const BLOCK_TAGS = new Set(["P", "H2", "H3", "H4", "UL", "OL", "DIV"]);
 const isListItem = (el: Element): boolean => el.tagName === "LI";
 
 /**
- * A `div` the browser wrapped around block content rather than a line of text.
- * Chrome and WebKit both answer Enter-then-bullet with
- * `Hello<div><ul><li>…</li></ul></div>`, so a div holding a block is walked
- * into; read as a paragraph, the list inside it was saved as plain text.
+ * A line the browser wrapped around block content rather than text. Pressing
+ * the bullet button inside a line gives `<div><ul>…</ul></div>` on a fresh
+ * line and `<p><ul>…</ul></p>` on a saved one, in Chrome and WebKit alike, so
+ * any non-list block holding a block is walked into. Read as a paragraph or
+ * heading, the list inside it was saved as plain text.
  */
 const isBlockWrapper = (el: Element): boolean =>
-  el.tagName === "DIV" &&
+  el.tagName !== "UL" &&
+  el.tagName !== "OL" &&
   elementChildren(el).some((child) => BLOCK_TAGS.has(child.tagName));
 
 /** Serialize exactly one block element — the unit a list item's children are. */
