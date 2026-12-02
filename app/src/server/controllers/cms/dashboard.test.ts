@@ -106,6 +106,21 @@ describe("Dashboard controller", () => {
     expect(html).not.toContain("data-flash-dismiss");
   });
 
+  // A site may declare page types and no slots on purpose. Telling it to check
+  // its publish step would read as a fault when there is none.
+  test("sends a site with page types and no slots to Pages, not to its deploy", async () => {
+    await seedBlockType(db, hero);
+    await seedPageType(db, pageType("landing", { allowedBlocks: [hero] }));
+    const identity = await seedIdentity(db, "editor@example.com");
+    const session = await createAuthenticatedSession(identity.id);
+
+    const html = await (await dashboard.index(get(session))).text();
+
+    expect(html).toContain("This site has no slots.");
+    expect(html).toContain('href="/cms/pages"');
+    expect(html).not.toContain("No slots are published yet.");
+  });
+
   // Page types live on Pages, where one is chosen; Content no longer repeats
   // them even when the site declares some.
   test("does not list the page types", async () => {
