@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import {
   ImagePicker,
@@ -16,6 +17,7 @@ import type {
   PageRecord,
   PageSettingsInput,
   PageTypeRecord,
+  RecordOptions,
   RevisionConflict,
   UnavailableBlock,
 } from "../../services/content";
@@ -46,6 +48,12 @@ export interface PageFormProps {
   pageType: PageTypeRecord | null;
   blockTypes: BlockTypeRecord[];
   content: PageBlock[];
+  /** The page type's own field values, when it declares fields. */
+  pageFields?: Record<string, unknown>;
+  /** Validation messages for those fields, keyed by top-level field name. */
+  pageFieldErrors?: Map<string, FieldError[]>;
+  /** The records a `ref` field offers, keyed by collection name. */
+  refOptions?: RecordOptions;
   unavailable: UnavailableBlock[];
   /** The revision the editor loaded; a conflict's revision once one was shown. */
   baseRevisionId: string | null;
@@ -119,7 +127,19 @@ const contentIssueField = (
   issue: FieldIssue,
   blocks: PageBlock[],
   blockTypes: BlockTypeRecord[],
+  pageType: PageTypeRecord | null,
 ): FlashField => {
+  // A page field's issue links to its control in the Details section.
+  const pageField = /^fields\.([^.]+)/.exec(issue.path);
+  if (pageField) {
+    const name = pageField[1];
+    const definition = pageType?.fields.find((field) => field.name === name);
+    if (!definition) return { label: issue.message };
+    return {
+      id: `cms-page-field-${name}`,
+      label: definition.label ?? name,
+    };
+  }
   const match = /^blocks\.(\d+)(?:\.(.+))?$/.exec(issue.path);
   if (!match) return { label: issue.message };
   const index = Number(match[1]);
@@ -246,6 +266,9 @@ export const PageForm = ({
   pageType,
   blockTypes,
   content,
+  pageFields,
+  pageFieldErrors,
+  refOptions,
   unavailable,
   baseRevisionId,
   removed,
@@ -334,8 +357,11 @@ export const PageForm = ({
   const issueFields: FlashField[] = [];
   const seenIssueFields = new Set<string>();
   for (const issue of contentIssues ?? []) {
-    const field = contentIssueField(issue, content, blockTypes);
-    if (field.id?.startsWith("cms-block-")) {
+    const field = contentIssueField(issue, content, blockTypes, pageType);
+    if (
+      field.id?.startsWith("cms-block-") ||
+      field.id?.startsWith("cms-page-field-")
+    ) {
       if (seenIssueFields.has(field.id)) continue;
       seenIssueFields.add(field.id);
     }
@@ -457,7 +483,11 @@ export const PageForm = ({
           <input
             type="hidden"
             name="content"
-            value={JSON.stringify({ blocks: content })}
+            value={JSON.stringify(
+              pageFields
+                ? { blocks: content, fields: pageFields }
+                : { blocks: content },
+            )}
             data-cms-content
           />
           <input
@@ -488,32 +518,59 @@ export const PageForm = ({
           />
 
           <div className="editor-layout">
-            <section className="cms-page-content-section" aria-label="Blocks">
-              <h2>Blocks</h2>
-              <noscript>
-                <p className="cms-noscript">
-                  Editing rich text, lists and blocks needs JavaScript. You can
-                  still save the stored content unchanged.
-                </p>
-              </noscript>
-              {pageType ? (
-                <PageBlocks
-                  pageType={pageType}
-                  blockTypes={blockTypes}
-                  blocks={content}
-                  unavailable={unavailable}
-                  errorsByBlock={blockErrors}
-                  alertsByBlock={blockAlerts}
-                  pages={pages}
-                  pickerImages={pickerImages}
-                  uploadCsrfToken={uploadCsrfToken}
-                />
-              ) : (
-                <p className="cms-blocks-empty">
-                  The page type isn't published, so its blocks can't be edited.
-                </p>
+            {/* One grid column: the page's own fields above its blocks. */}
+            <div className="cms-page-main">
+              {pageType && pageType.fields.length > 0 && (
+                // The page type's own fields. Their container is outside the
+                // block list, so `cms-form.ts` reads them into `fields` and
+                // never into a block.
+                <section
+                  className="cms-page-content-section cms-page-fields"
+                  aria-label="Details"
+                  data-cms-page-fields
+                >
+                  <h2>Details</h2>
+                  <ContentFields
+                    fields={pageType.fields}
+                    content={pageFields ?? {}}
+                    errorsByField={pageFieldErrors}
+                    pages={pages}
+                    pickerImages={pickerImages}
+                    refOptions={refOptions}
+                    uploadCsrfToken={uploadCsrfToken}
+                    idPrefix="cms-page-field"
+                  />
+                </section>
               )}
-            </section>
+              <section className="cms-page-content-section" aria-label="Blocks">
+                <h2>Blocks</h2>
+                <noscript>
+                  <p className="cms-noscript">
+                    Editing rich text, lists and blocks needs JavaScript. You
+                    can still save the stored content unchanged.
+                  </p>
+                </noscript>
+                {pageType ? (
+                  <PageBlocks
+                    pageType={pageType}
+                    blockTypes={blockTypes}
+                    blocks={content}
+                    unavailable={unavailable}
+                    errorsByBlock={blockErrors}
+                    alertsByBlock={blockAlerts}
+                    pages={pages}
+                    pickerImages={pickerImages}
+                    refOptions={refOptions}
+                    uploadCsrfToken={uploadCsrfToken}
+                  />
+                ) : (
+                  <p className="cms-blocks-empty">
+                    The page type isn't published, so its blocks can't be
+                    edited.
+                  </p>
+                )}
+              </section>
+            </div>
 
             <section className="cms-page-settings" aria-label="Page settings">
               <h2>Settings</h2>

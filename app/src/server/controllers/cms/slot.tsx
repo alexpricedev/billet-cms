@@ -10,6 +10,7 @@ import {
   getLatestRevision,
   getRevisionById,
   getSlotById,
+  loadRecordOptions,
   type RevisionConflict,
   type SlotRecord,
   saveSlotDraft,
@@ -170,6 +171,7 @@ export const renderSlotForm = async (
     navCsrfToken,
     uploadCsrfToken,
     pickerMedia,
+    refOptions,
   ] = await Promise.all([
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}`),
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/publish`),
@@ -179,6 +181,7 @@ export const renderSlotForm = async (
     // different path from the save — a token for the slot path would 403.
     createCsrfToken(sessionId, "POST", "/cms/media"),
     listPickerImages(declaredContent),
+    loadRecordOptions(blockType.fields),
   ]);
 
   // An image field's closed picker is drawn from the upload the stored content
@@ -205,6 +208,7 @@ export const renderSlotForm = async (
       publishedRevisionAt={published?.createdAt ?? null}
       removedFieldNames={removed.names}
       pickerImages={pickerImages}
+      refOptions={refOptions}
       uploadCsrfToken={uploadCsrfToken}
       errors={extras.errors}
       conflict={extras.conflict ?? null}

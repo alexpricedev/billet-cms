@@ -84,7 +84,7 @@ export const pagePublish = {
 
     const pageType = await getPageTypeByName(page.pageType);
     if (!pageType || pageType.removedAt) {
-      return renderPageForm(ctx, page, null, [], null);
+      return renderPageForm(ctx, page, null, { blocks: [] }, null);
     }
 
     const formData = await req.formData();
@@ -104,7 +104,9 @@ export const pagePublish = {
       }
       if (result.reason === "invalid") {
         const revision = revisionId ? await getRevisionById(revisionId) : null;
-        const content = revision ? asPageContent(revision.content).blocks : [];
+        const content = revision
+          ? asPageContent(revision.content)
+          : { blocks: [] };
         return renderPageForm(
           ctx,
           page,
@@ -121,7 +123,9 @@ export const pagePublish = {
       // so nothing was applied; show the same message a save gives.
       if (result.reason === "duplicate") {
         const revision = revisionId ? await getRevisionById(revisionId) : null;
-        const content = revision ? asPageContent(revision.content).blocks : [];
+        const content = revision
+          ? asPageContent(revision.content)
+          : { blocks: [] };
         return renderPageForm(
           ctx,
           page,

@@ -6,6 +6,7 @@ import {
   image,
   link,
   MAX_RICH_TEXT_LIST_DEPTH,
+  number,
   type PageTypeDefinition,
   pageType,
   richText,
@@ -100,6 +101,12 @@ const photos = block(
 );
 const gallery: PageTypeDefinition = pageType("gallery", {
   allowedBlocks: [photos],
+});
+
+// A page type with fields of its own, edited in the Details section.
+const priced: PageTypeDefinition = pageType("priced", {
+  allowedBlocks: [prose],
+  fields: { price: number({ min: 0, label: "Ticket price" }) },
 });
 
 const document = {
@@ -358,6 +365,50 @@ describe("Pages controller", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("About Northwind already uses /about.");
+  });
+
+  test("edits a page type's own fields in Details, with errors beside them", async () => {
+    await seedBlockType(db, prose);
+    await seedPageType(db, priced);
+    const created = await createPage({
+      pageType: "priced",
+      url: "/tickets",
+      title: "Tickets",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const pageId = created.page.id;
+
+    const form = await pages.form(
+      createBunRequest(
+        `${ORIGIN}/cms/pages/${pageId}`,
+        { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
+        { id: pageId },
+      ),
+    );
+    const html = await form.text();
+    expect(html).toContain("data-cms-page-fields");
+    expect(html).toContain("Ticket price");
+
+    const res = await pages.save(
+      await post(
+        `/cms/pages/${pageId}`,
+        {
+          pageType: "priced",
+          url: "/tickets",
+          title: "Tickets",
+          content: JSON.stringify({
+            blocks: [{ type: "prose", body: "Hi" }],
+            fields: { price: -5 },
+          }),
+          base_revision: "",
+        },
+        `/cms/pages/${pageId}`,
+        { id: pageId },
+      ),
+    );
+    const refused = await res.text();
+    expect(refused).toContain("Use 0 or more.");
+    expect(refused).toContain('href="#cms-page-field-price"');
   });
 
   test("builds the editor from the page type's blocks and the page's settings", async () => {

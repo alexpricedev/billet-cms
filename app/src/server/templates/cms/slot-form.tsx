@@ -8,6 +8,7 @@ import { getAssetUrl } from "../../services/assets";
 import type {
   BlockTypeRecord,
   FieldIssue,
+  RecordOptions,
   RevisionConflict,
   SlotRecord,
 } from "../../services/content";
@@ -52,6 +53,8 @@ export interface SlotFormProps {
    * id. One map serves the top-level fields and every list row.
    */
   pickerImages: Map<string, PickerImage>;
+  /** The records a `ref` field offers, keyed by collection name. */
+  refOptions?: RecordOptions;
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
   uploadCsrfToken: string;
   errors?: FieldIssue[];
@@ -84,6 +87,7 @@ export const SlotForm = ({
   publishedRevisionAt,
   removedFieldNames,
   pickerImages,
+  refOptions,
   uploadCsrfToken,
   errors,
   conflict,
@@ -269,6 +273,7 @@ export const SlotForm = ({
           content={content}
           errorsByField={errorsByField}
           pickerImages={pickerImages}
+          refOptions={refOptions}
           uploadCsrfToken={uploadCsrfToken}
         />
       </form>

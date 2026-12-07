@@ -644,7 +644,20 @@ export const buildContent = (form: HTMLFormElement): Record<string, unknown> =>
  */
 export const buildPageContent = (
   form: HTMLFormElement,
-): Record<string, unknown> => ({ blocks: readPageBlocks(form).blocks });
+): Record<string, unknown> =>
+  withPageFields(form, { blocks: readPageBlocks(form).blocks });
+
+/**
+ * Add the page type's own fields, read from their Details section, when the
+ * form has one. A page type without fields posts `{ blocks }` as it always did.
+ */
+const withPageFields = (
+  form: HTMLFormElement,
+  content: Record<string, unknown>,
+): Record<string, unknown> => {
+  const scope = form.querySelector("[data-cms-page-fields]");
+  return scope ? { ...content, fields: readFieldsIn(scope, false) } : content;
+};
 
 const readPageBlocks = (
   form: HTMLFormElement,
@@ -1485,7 +1498,7 @@ const wireForm = (form: HTMLFormElement): void => {
     // A page form's content is `{ blocks: [...] }`; a slot form's is its fields.
     if (form.querySelector("[data-cms-page-content]")) {
       const { blocks, dropped } = readPageBlocks(form);
-      hidden.value = JSON.stringify({ blocks });
+      hidden.value = JSON.stringify(withPageFields(form, { blocks }));
       // Tell the server which empty blocks were left out, so it can say so.
       const droppedField =
         form.querySelector<HTMLInputElement>("[data-cms-dropped]");

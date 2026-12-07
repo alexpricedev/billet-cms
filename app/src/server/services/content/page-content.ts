@@ -34,9 +34,14 @@ export interface PageBlock {
   [key: string]: unknown;
 }
 
-/** The content of one page revision. */
+/**
+ * The content of one page revision: its blocks, and the page type's own typed
+ * fields (`pageType(..., { fields })`) when it declares any. The fields draft,
+ * preview and publish with the blocks because they are one revision.
+ */
 export interface PageContent {
   blocks: PageBlock[];
+  fields?: Record<string, unknown>;
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -56,16 +61,59 @@ export const asPageContent = (
   content: Record<string, unknown>,
 ): PageContent => {
   const blocks = content.blocks;
-  if (!Array.isArray(blocks)) return { blocks: [] };
-
+  const fields = asRecord(content.fields);
   const parsed: PageBlock[] = [];
-  for (const block of blocks) {
-    const record = asRecord(block);
-    if (!record || typeof record.type !== "string") continue;
-    parsed.push({ ...record, type: record.type });
+  if (Array.isArray(blocks)) {
+    for (const block of blocks) {
+      const record = asRecord(block);
+      if (!record || typeof record.type !== "string") continue;
+      parsed.push({ ...record, type: record.type });
+    }
   }
-  return { blocks: parsed };
+  return fields ? { blocks: parsed, fields } : { blocks: parsed };
 };
+
+/**
+ * Put back the page fields a save couldn't carry.
+ *
+ * The form has no control for a field the page type no longer declares, so a
+ * submitted `fields` object lacks it; its stored value is carried from the
+ * revision the editor loaded, the way a slot keeps a removed field (Q4).
+ */
+export const carryRemovedPageFields = (
+  pageType: PageTypeRecord,
+  submitted: Record<string, unknown> | undefined,
+  base: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined => {
+  if (!base) return submitted;
+  const declared = new Set(pageType.fields.map((field) => field.name));
+  const carried: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(base)) {
+    if (!declared.has(name)) carried[name] = value;
+  }
+  if (Object.keys(carried).length === 0) return submitted;
+  return { ...carried, ...(submitted ?? {}) };
+};
+
+/**
+ * The page type's fields as a block-shaped definition, so the same field
+ * validation, video normalising and image guidance a block gets applies to
+ * them. `null` when the page type declares no fields.
+ */
+export const pageFieldsType = (
+  pageType: PageTypeRecord,
+): BlockTypeRecord | null =>
+  pageType.fields.length > 0 && pageType.fieldsJsonSchema
+    ? {
+        id: pageType.id,
+        name: pageType.name,
+        label: pageType.label ?? pageType.name,
+        jsonSchema: pageType.fieldsJsonSchema,
+        fields: pageType.fields,
+        schemaHash: "",
+        removedAt: null,
+      }
+    : null;
 
 /** A block whose type isn't usable, with the reason the form flags it. */
 export interface UnavailableBlock {
@@ -255,9 +303,37 @@ export const validatePageContent = (
     }
   });
 
+  // The page's own fields, checked like one more block whose paths start at
+  // `fields.` A page type that declares none carries whatever a revision holds
+  // (fields a deploy removed) without checking it.
+  let storedFields = content.fields;
+  const fieldsType = pageFieldsType(pageType);
+  if (fieldsType) {
+    const values = content.fields ?? {};
+    const videos = normaliseVideoContent(fieldsType.fields, values);
+    if (videos.issues.length > 0) {
+      for (const issue of videos.issues) {
+        issues.push({ path: `fields.${issue.path}`, message: issue.message });
+      }
+    } else {
+      storedFields = videos.content as Record<string, unknown>;
+      for (const issue of blockContentIssues(fieldsType, storedFields, {
+        allowAdditionalFields: true,
+        skipLinkText: options.skipLinkText,
+      })) {
+        issues.push({
+          path: issue.path === "(content)" ? "fields" : `fields.${issue.path}`,
+          message: issue.message,
+        });
+      }
+    }
+  }
+
   if (issues.length > 0) return { ok: false, issues };
 
-  const stored: PageContent = { blocks: storedBlocks };
+  const stored: PageContent = storedFields
+    ? { blocks: storedBlocks, fields: storedFields }
+    : { blocks: storedBlocks };
   const limitIssues = checkPageLimits(pageType, stored.blocks);
   if (limitIssues.length > 0) return { ok: false, issues: limitIssues };
 

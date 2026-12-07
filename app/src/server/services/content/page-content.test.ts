@@ -63,6 +63,8 @@ const pageTypeRecord = (definition: PageTypeDefinition): PageTypeRecord => {
     requiredBlocks: stored.requiredBlocks,
     limits: stored.limits as Record<string, unknown>,
     jsonSchema: stored.jsonSchema,
+    fields: [],
+    fieldsJsonSchema: null,
     removedAt: null,
   };
 };

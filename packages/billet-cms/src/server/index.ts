@@ -12,6 +12,7 @@ export * from "./cache";
 export * from "./log";
 export * from "./media";
 export * from "./pages";
+export * from "./records";
 export * from "./rich-text";
 export * from "./seo";
 export * from "./slots";

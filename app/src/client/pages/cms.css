@@ -2454,3 +2454,10 @@ h1 {
     cursor: default;
   }
 }
+
+/* The page editor's main column: the page type's own fields, then its blocks. */
+.cms-page-main {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}

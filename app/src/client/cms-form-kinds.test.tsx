@@ -12,7 +12,7 @@ import {
 import { renderToString } from "preact-render-to-string";
 import { FieldControl } from "../server/components/cms/field-control";
 import type { RecordOptions } from "../server/services/content/record-options";
-import { buildContent, init } from "./cms-form";
+import { buildContent, buildPageContent, init } from "./cms-form";
 
 /**
  * The collection-era field kinds, rendered by the server's own control and
@@ -178,5 +178,41 @@ describe("list rows move up and down", () => {
     click(rows[1].querySelector("[data-list-up]"));
     click(rows[2].querySelector("[data-list-down]"));
     expect(read()).toEqual({ tags: ["two", "one", "three"] });
+  });
+});
+
+describe("a page type's own fields", () => {
+  test("post under fields, beside the blocks, and never inside one", () => {
+    document.body.innerHTML = `
+      <form data-cms-form>
+        <input type="hidden" data-cms-content value="{}">
+        <section data-cms-page-fields>
+          <div data-field data-field-kind="number" data-field-name="price">
+            <input type="number" data-number-input value="12">
+          </div>
+        </section>
+        <div data-cms-page-content>
+          <div data-cms-blocks>
+            <fieldset data-cms-block data-block-type="prose">
+              <div data-field data-field-kind="text" data-field-name="body">
+                <input type="text" data-text-input value="Hello">
+              </div>
+            </fieldset>
+          </div>
+        </div>
+      </form>`;
+    init();
+    const form = document.querySelector("form") as HTMLFormElement;
+    form.dispatchEvent(new Event("submit"));
+
+    const hidden = form.querySelector<HTMLInputElement>("[data-cms-content]");
+    expect(JSON.parse(hidden?.value ?? "")).toEqual({
+      blocks: [{ type: "prose", body: "Hello" }],
+      fields: { price: 12 },
+    });
+    expect(buildPageContent(form)).toEqual({
+      blocks: [{ type: "prose", body: "Hello" }],
+      fields: { price: 12 },
+    });
   });
 });

@@ -35,7 +35,11 @@ const describe = (summary: PublishSummary): string => {
     count(summary.pageTypes, "page type"),
     count(summary.slots, "slot"),
     count(summary.sections, "section"),
-    count(summary.collections, "collection"),
+    // Named only when a site declares collections, so a site that doesn't
+    // keeps the summary it always had.
+    ...(summary.collections > 0
+      ? [count(summary.collections, "collection")]
+      : []),
   ].join(", ");
 
   const removedTotal =

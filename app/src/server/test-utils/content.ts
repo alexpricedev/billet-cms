@@ -112,8 +112,8 @@ export const seedPageType = async (
   const rows = (await db.unsafe(
     `INSERT INTO cms_page_types
        (name, label, help, allowed_blocks, required_blocks, block_limits,
-        json_schema, schema_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        json_schema, schema_hash, fields, fields_json_schema)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id`,
     [
       stored.name,
@@ -124,6 +124,8 @@ export const seedPageType = async (
       stored.limits,
       stored.jsonSchema,
       stored.schemaHash,
+      stored.fields ?? null,
+      stored.fieldsJsonSchema ?? null,
     ],
   )) as { id: string }[];
   return rows[0].id;

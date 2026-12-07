@@ -64,6 +64,8 @@ const pageTypes: PageTypeRecord[] = [
     requiredBlocks: [],
     limits: {},
     jsonSchema: {},
+    fields: [],
+    fieldsJsonSchema: null,
     removedAt: null,
   },
 ];

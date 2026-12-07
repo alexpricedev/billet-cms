@@ -6,6 +6,7 @@ import type {
   BlockTypeRecord,
   PageBlock,
   PageTypeRecord,
+  RecordOptions,
   UnavailableBlock,
 } from "../../services/content";
 import type { PageOption } from "../../services/content/pages";
@@ -35,6 +36,8 @@ export interface PageBlocksProps {
    * id. One map serves every block and list row.
    */
   pickerImages?: Map<string, PickerImage>;
+  /** The records a `ref` field offers, keyed by collection name. */
+  refOptions?: RecordOptions;
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
   uploadCsrfToken: string;
 }
@@ -153,6 +156,7 @@ const EditableBlock = ({
   alert,
   pages,
   pickerImages,
+  refOptions,
   uploadCsrfToken,
 }: {
   blockType: BlockTypeRecord;
@@ -162,6 +166,7 @@ const EditableBlock = ({
   alert?: string;
   pages?: PageOption[];
   pickerImages?: Map<string, PickerImage>;
+  refOptions?: RecordOptions;
   uploadCsrfToken: string;
 }) => (
   <fieldset
@@ -191,6 +196,7 @@ const EditableBlock = ({
       errorsByField={errors}
       pages={pages}
       pickerImages={pickerImages}
+      refOptions={refOptions}
       uploadCsrfToken={uploadCsrfToken}
       idPrefix={`cms-block-${index}-${blockType.name}`}
     />
@@ -220,6 +226,7 @@ export const PageBlocks = ({
   alertsByBlock,
   pages,
   pickerImages,
+  refOptions,
   uploadCsrfToken,
 }: PageBlocksProps) => {
   const byName = new Map(blockTypes.map((block) => [block.name, block]));
@@ -271,6 +278,7 @@ export const PageBlocks = ({
               alert={alertsByBlock?.get(index)}
               pages={pages}
               pickerImages={pickerImages}
+              refOptions={refOptions}
               uploadCsrfToken={uploadCsrfToken}
             />
           );
@@ -302,6 +310,7 @@ export const PageBlocks = ({
             index={-1}
             pages={pages}
             pickerImages={pickerImages}
+            refOptions={refOptions}
             uploadCsrfToken={uploadCsrfToken}
           />
         </template>
