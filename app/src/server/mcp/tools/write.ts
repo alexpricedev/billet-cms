@@ -406,7 +406,7 @@ export const registerWriteTools = (
     {
       title: "Save page draft",
       description:
-        "Save a page's settings and blocks as a new draft revision. This does NOT publish. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks.",
+        "Save a page's settings, blocks and typed fields as a new draft revision. This does NOT publish. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks; fields replace the draft's fields.",
       inputSchema: z.object({
         id: z.string().optional(),
         url: z.string().optional(),
@@ -432,6 +432,12 @@ export const registerWriteTools = (
           .describe(
             "The page's blocks, replacing the draft's. Omit to keep the current draft's blocks (for a settings-only change).",
           ),
+        fields: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "The page type's own typed fields (get_page_type lists them), replacing the draft's. Omit to keep the current draft's fields.",
+          ),
       }),
       annotations: {
         readOnlyHint: false,
@@ -440,7 +446,7 @@ export const registerWriteTools = (
         openWorldHint: false,
       },
     },
-    async ({ id, url, baseRevisionId, settings, blocks }) =>
+    async ({ id, url, baseRevisionId, settings, blocks, fields }) =>
       guard("save_page", async () => {
         if (!id && !url) {
           return errorResult("Pass either id or url.", { reason: "invalid" });
@@ -478,7 +484,12 @@ export const registerWriteTools = (
             "no-draft",
           );
         }
-        const content = { blocks: resolvedBlocks as PageBlock[] };
+        const resolvedFields =
+          fields ?? (latest ? asPageContent(latest.content).fields : undefined);
+        const content = {
+          blocks: resolvedBlocks as PageBlock[],
+          ...(resolvedFields ? { fields: resolvedFields } : {}),
+        };
         if (tooLarge(content)) return tooLargeResult();
 
         // The form can only offer the blocks a page type allows, so the save

@@ -56,6 +56,7 @@ export const readRpcBody = async (req: Request): Promise<unknown> => {
 
 const TARGET_KEYS = [
   "slot",
+  "collection",
   "handle",
   "id",
   "url",

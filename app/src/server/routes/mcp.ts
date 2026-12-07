@@ -102,6 +102,8 @@ const WRITE_TOOLS = new Set([
   "save_page",
   "publish_slot",
   "publish_page",
+  "save_record",
+  "publish_record",
   "delete_page",
   "upload_media",
   "update_media",
