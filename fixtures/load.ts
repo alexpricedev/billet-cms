@@ -33,6 +33,8 @@ import {
   DEFINITIONS_AT,
   EXPORT_TOKENS,
   PAGES,
+  RECORD_REVISIONS,
+  RECORDS,
   REDIRECTS,
   REVISIONS,
   SLOT_IDS,
@@ -62,6 +64,7 @@ const RESET_TABLES = [
   "cms_media",
   "cms_redirects",
   "cms_pages",
+  "cms_records",
   "cms_preview_tokens",
   "cms_handoff_tokens",
   "cms_revisions",
@@ -71,6 +74,7 @@ const RESET_TABLES = [
   "cms_page_types",
   "cms_slots",
   "cms_page_sections",
+  "cms_collections",
   "users",
 ] as const;
 
@@ -81,7 +85,9 @@ export const FIXTURE_TABLES = [
   "cms_page_types",
   "cms_slots",
   "cms_page_sections",
+  "cms_collections",
   "cms_revisions",
+  "cms_records",
   "cms_pages",
   "cms_redirects",
   "cms_media",
@@ -134,6 +140,7 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
     "cms_page_types",
     "cms_slots",
     "cms_page_sections",
+    "cms_collections",
   ] as const;
   for (const [index, table] of definitionTables.entries()) {
     const names = (await sql.unsafe(
@@ -199,7 +206,7 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
     `;
   }
 
-  for (const revision of REVISIONS) {
+  for (const revision of [...REVISIONS, ...RECORD_REVISIONS]) {
     await sql`
       INSERT INTO cms_revisions
         (id, target_type, target_id, content, created_by, created_at)
@@ -219,6 +226,19 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
         ${page.id}, ${page.pageType}, ${page.url}, ${page.title},
         ${page.seoDescription}, ${page.publishedRevisionId},
         ${page.createdAt}, ${page.updatedAt}
+      )
+    `;
+  }
+
+  for (const record of RECORDS) {
+    await sql`
+      INSERT INTO cms_records
+        (id, collection, title, position, published_revision_id, created_by,
+         created_at, updated_at)
+      VALUES (
+        ${record.id}, ${record.collection}, ${record.title}, ${record.position},
+        ${record.publishedRevisionId}, ${record.createdBy}, ${record.createdAt},
+        ${record.updatedAt}
       )
     `;
   }

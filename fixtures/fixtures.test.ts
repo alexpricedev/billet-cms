@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 import { SQL } from "bun";
+import { events, faqs, people } from "../e2e/cms.config.ts";
 import { createSite } from "../e2e/site.ts";
+import { listRecords } from "../packages/billet-cms/src/server/index.ts";
 import { assertSandboxSafe, databaseHost } from "../scripts/sandbox-guard.ts";
 import { CMS_COOKIE_NAME, SANDBOX_PEPPER } from "./constants.ts";
 import { LONG_TITLE } from "./content.ts";
@@ -245,6 +247,23 @@ describe("fixtures and personas", () => {
     for (const person of PERSONAS) {
       expect(person.email.endsWith("@example.com")).toBe(true);
     }
+  });
+
+  test("the site reads every published record, in its collection's order", async () => {
+    // A record whose content failed its schema would be dropped here, so this
+    // also proves the fixture content is valid.
+    const faqList = await listRecords(sql, faqs);
+    expect(faqList.records.map((record) => record.content.question)).toEqual([
+      "What does a website cost?",
+      "How long does it take?",
+      "Do you host the site?",
+    ]);
+    const eventList = await listRecords(sql, events);
+    expect(eventList.records.map((record) => record.content.start)).toEqual([
+      "2027-01-20T12:00",
+      "2027-02-11T18:30",
+    ]);
+    expect((await listRecords(sql, people)).total).toBe(2);
   });
 
   test("the banner publishes one link whose button text lives in the link", async () => {
