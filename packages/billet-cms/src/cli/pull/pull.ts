@@ -8,8 +8,8 @@
  * **refuses to run under `NODE_ENV=production`**, because overwriting a live
  * site's content from another CMS is never what an operator meant.
  *
- * What it replaces: published pages, slots, their published revisions, redirects
- * and media rows. Because it deletes every local `cms_revisions` row before it
+ * What it replaces: published pages, slots, collection records, their published
+ * revisions, redirects and media rows. Because it deletes every local `cms_revisions` row before it
  * inserts, it **discards local drafts** too: anything not published on the
  * source CMS is gone from this database after a pull, and the export document
  * itself carries no draft. What it never touches: local block/page type
@@ -46,6 +46,7 @@ export class ExportDocumentError extends Error {
 export interface PullSummary {
   pages: number;
   slots: number;
+  records: number;
   revisions: number;
   redirects: number;
   media: number;
@@ -109,8 +110,10 @@ const bumpContentVersion = async (sql: SQL): Promise<number> => {
  * Replace local content with the export, in one transaction.
  *
  * Children before parents on the way in and the reverse on the way out: the
- * deletes go redirects → pages/slots → revisions → media so no foreign key is
- * violated, and the inserts go media/revisions → pages/slots → redirects.
+ * deletes go redirects → pages/slots/records → revisions → media so no foreign
+ * key is violated, and the inserts go media/revisions → pages/slots/records →
+ * redirects. Local collections are left alone: like block and page types, they
+ * come from the local deploy.
  */
 export const applyExport = async (
   sql: SQL,
@@ -124,6 +127,7 @@ export const applyExport = async (
     await tx`DELETE FROM cms_redirects`;
     await tx`DELETE FROM cms_pages`;
     await tx`DELETE FROM cms_slots`;
+    await tx`DELETE FROM cms_records`;
     await tx`DELETE FROM cms_revisions`;
     await tx`DELETE FROM cms_media`;
 
@@ -180,6 +184,20 @@ export const applyExport = async (
       `;
     }
 
+    for (const record of document.records) {
+      await tx`
+        INSERT INTO cms_records
+          (id, collection, title, position, published_revision_id,
+           created_by, created_at, updated_at)
+        VALUES (
+          ${record.id}, ${record.collection}, ${record.title},
+          ${record.position}, ${record.publishedRevisionId},
+          ${record.createdBy}, ${new Date(record.createdAt)},
+          ${new Date(record.updatedAt)}
+        )
+      `;
+    }
+
     for (const redirect of document.redirects) {
       await tx`
         INSERT INTO cms_redirects (id, from_path, to_page_id, created_at)
@@ -193,6 +211,7 @@ export const applyExport = async (
     return {
       pages: document.pages.length,
       slots: document.slots.length,
+      records: document.records.length,
       revisions: document.revisions.length,
       redirects: document.redirects.length,
       media: document.media.length,

@@ -3,7 +3,8 @@
  *
  * `GET /export` answers with everything a local or preview environment needs to
  * serve the same published site, and nothing it shouldn't have: published pages
- * and slots, the revisions those point at, redirects and media rows. Drafts,
+ * and slots, published collection records, the revisions those point at,
+ * redirects and media rows. Drafts,
  * users, sessions, tokens and definitions are never selected, so the query set
  * here is also the scope guarantee — there is no flag to widen it.
  *
@@ -24,6 +25,7 @@ import {
   EXPORT_FORMAT_VERSION,
   type ExportedMedia,
   type ExportedPage,
+  type ExportedRecord,
   type ExportedRedirect,
   type ExportedRevision,
   type ExportedSlot,
@@ -62,9 +64,20 @@ interface SlotRow {
   updated_at: Date;
 }
 
+interface RecordRow {
+  id: string;
+  collection: string;
+  title: string;
+  position: number;
+  published_revision_id: string | null;
+  created_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 interface RevisionRow {
   id: string;
-  target_type: "page" | "slot";
+  target_type: "page" | "slot" | "record";
   target_id: string;
   content: Record<string, unknown>;
   created_by: string | null;
@@ -114,6 +127,17 @@ const toSlot = (row: SlotRow): ExportedSlot => ({
   label: row.label,
   help: row.help,
   publishedRevisionId: row.published_revision_id,
+  createdAt: iso(row.created_at),
+  updatedAt: iso(row.updated_at),
+});
+
+const toRecord = (row: RecordRow): ExportedRecord => ({
+  id: row.id,
+  collection: row.collection,
+  title: row.title,
+  position: row.position,
+  publishedRevisionId: row.published_revision_id,
+  createdBy: row.created_by,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
 });
@@ -224,7 +248,16 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY page, name
     `) as SlotRow[];
 
-    // The published revisions of both pages and slots, in one read. Drafts
+    // Published records only, in the order the site reads them.
+    const recordRows = (await tx`
+      SELECT id, collection, title, position, published_revision_id,
+             created_by, created_at, updated_at
+      FROM cms_records
+      WHERE published_revision_id IS NOT NULL
+      ORDER BY collection, position, created_at, id
+    `) as RecordRow[];
+
+    // The published revisions of pages, slots and records, in one read. Drafts
     // belong to neither set, so they are structurally absent. An `IN` over the
     // two pointers selects each revision row once without the full-row UNION the
     // join version paid for. The `id` order makes the array deterministic:
@@ -239,6 +272,9 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
         WHERE published_revision_id IS NOT NULL
         UNION
         SELECT published_revision_id FROM cms_slots
+        WHERE published_revision_id IS NOT NULL
+        UNION
+        SELECT published_revision_id FROM cms_records
         WHERE published_revision_id IS NOT NULL
       )
       ORDER BY r.id
@@ -259,7 +295,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
 
     log.info(
       "export",
-      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${mediaRows.length} media`,
+      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${recordRows.length} records, ${mediaRows.length} media`,
     );
 
     return {
@@ -270,6 +306,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       exportedAt: new Date().toISOString(),
       pages: pageRows.map(toPage),
       slots: slotRows.map(toSlot),
+      records: recordRows.map(toRecord),
       revisions: revisionRows.map(toRevision),
       redirects: redirectRows.map(toRedirect),
       media: mediaRows.map(toMedia),

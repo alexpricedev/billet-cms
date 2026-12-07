@@ -529,7 +529,8 @@ const canonicalJson = (value: unknown): unknown => {
  * the pull replaces local `cms_` content with what came back. It is one-way —
  * nothing is ever pushed back — and it carries **published content only**:
  * pages, slots, the published revisions those point at, redirects and media
- * rows. Drafts, users, sessions, tokens and definitions are never in it.
+ * rows, and published collection records. Drafts, users, sessions, tokens and
+ * definitions are never in it.
  *
  * The shape is fixed here rather than in either service so the CMS's writer and
  * the pull's reader cannot drift. Every field is camelCase and every timestamp
@@ -541,7 +542,12 @@ const canonicalJson = (value: unknown): unknown => {
  */
 export const EXPORT_FORMAT = "billet-cms/export";
 
-export const EXPORT_FORMAT_VERSION = 1;
+/**
+ * Version 2 added `records`: a collection's published records travel with the
+ * pages and slots that show them. A version 1 document is refused by a pull,
+ * which is also refused on the contract version it carries.
+ */
+export const EXPORT_FORMAT_VERSION = 2;
 
 /** A `cms_media` row, as the export carries it. */
 export interface ExportedMedia {
@@ -597,6 +603,18 @@ export interface ExportedSlot {
   updatedAt: string;
 }
 
+/** A `cms_records` row. Only published records are exported. */
+export interface ExportedRecord {
+  id: string;
+  collection: string;
+  title: string;
+  position: number;
+  publishedRevisionId: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** A `cms_redirects` row, whose `to_page_id` is in `pages`. */
 export interface ExportedRedirect {
   id: string;
@@ -617,6 +635,7 @@ export interface CmsExport {
   exportedAt: string;
   pages: ExportedPage[];
   slots: ExportedSlot[];
+  records: ExportedRecord[];
   revisions: ExportedRevision[];
   redirects: ExportedRedirect[];
   media: ExportedMedia[];
@@ -626,7 +645,7 @@ export interface CmsExport {
  * Read a value that claims to be an export document, or `null`.
  *
  * Deliberately shallow: it proves the envelope — the format marker, the version
- * and the five arrays — so a pull fails with a clear message on a wrong URL, an
+ * and the six arrays — so a pull fails with a clear message on a wrong URL, an
  * HTML error page or an incompatible CMS, without re-validating every row (the
  * CMS wrote those). A caller that gets `null` should report the URL it fetched,
  * not the value.
@@ -636,7 +655,14 @@ export const asCmsExport = (value: unknown): CmsExport | null => {
   const record = value as Record<string, unknown>;
   if (record.format !== EXPORT_FORMAT) return null;
   if (record.version !== EXPORT_FORMAT_VERSION) return null;
-  const arrays = ["pages", "slots", "revisions", "redirects", "media"] as const;
+  const arrays = [
+    "pages",
+    "slots",
+    "records",
+    "revisions",
+    "redirects",
+    "media",
+  ] as const;
   if (!arrays.every((key) => Array.isArray(record[key]))) return null;
   return value as CmsExport;
 };
