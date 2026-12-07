@@ -138,13 +138,15 @@ repo. This file is only the invariants.
   `boundaries.test.ts` allows those departures in those files under their own
   byte budgets; keep them there.
 - **Preview is a token row, not an API.** `cms_preview_tokens` holds a hashed,
-  30-minute, single-subject token (a page or a slot). The CMS mints one and opens
-  `<SITE_APP_URL><path>?cms_preview=…`; the plugin
+  30-minute, single-subject token (a page, a slot or a record). The CMS mints
+  one and opens `<SITE_APP_URL><path>?cms_preview=…`; the plugin
   (`packages/billet-cms/src/preview`, re-exported from `./server`) checks it and,
   for that subject only, renders the newest draft with a Preview banner and
   `Cache-Control: no-store` / `X-Robots-Tag: noindex`. A slot's `previewPath`
   (declared on `slot()`, published to `cms_slots.preview_path`) is the site page
-  the CMS opens for it. An unknown, expired or missing token is the published
+  the CMS opens for it, and a collection's `previewPath`
+  (`cms_collections.preview_path`) is the one every record in it opens. An
+  unknown, expired or missing token is the published
   view; a preview bypasses the `content_version` cache for the token's own
   subject only, so the other slots on the page stay cached.
 
@@ -170,7 +172,8 @@ repo. This file is only the invariants.
   social image (draft or published), cannot be deleted, and publishing a draft
   that names a deleted image is refused with "This image was deleted. Choose
   another." on the block (a save of that draft still succeeds, so the editor can
-  pick another).
+  pick another). A published **record** counts as a use exactly as a page or a
+  slot does.
 
   Both of those read the **field metadata tree**, through `collectReferences` in
   `services/media/guidance.ts`, and both are only as deep as that walk. It has
@@ -191,6 +194,34 @@ repo. This file is only the invariants.
   `S3_REGION` / `S3_ENDPOINT` when the provider needs them); uploads are simply
   refused, with a message, until they are set. A site's CSP `img-src` must
   allow the bucket host.
+- **Collections are definitions; records are content.** A site declares
+  `collection()`s in code and publishes them into `cms_collections`, as it does
+  block and page types; the CMS never creates or edits one. Each record is a
+  `cms_records` row (a stable id, a `position` for manual order, a `title`
+  copied from the collection's title field on save) pointing at its published
+  revision in `cms_revisions` (`target_type = 'record'`), drafted, previewed and
+  published on its own. A collection the site stops declaring keeps its records
+  but refuses edits. Creating a record or moving one takes
+  `pg_advisory_xact_lock(hashtext('cms_records:' || name))`, so two creates
+  never share a position. `services/content/records.ts`.
+- **A `ref` is checked on write and forgiven on read.** A save refuses an id
+  that names no record in the ref's collection, except ids the revision being
+  replaced already held (so deleting a record never makes its pickers
+  unsaveable), and a publish refuses a ref to a collection the publish doesn't
+  declare. The site's `getRecords` drops a deleted or unpublished record rather
+  than failing the page. `services/content/refs.ts` walks refs through a list's
+  `of` and a group's `fields`, like the image guidance walk.
+- **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
+  type's `fields` are validated like one more block whose issue paths start at
+  `fields.`, and a value for a field a deploy removed is carried by a save.
+  Every place that rebuilds a page's content must keep `fields`: `asPageContent`
+  does, and `carryUnavailableBlocks` merges the removed ones back.
+- **The site's record and page queries bind every value and every field name.**
+  `packages/billet-cms/src/server/field-query.ts` builds them, and a JSON value
+  is cast `::text::jsonb`, never `::jsonb`: Bun JSON-encodes a string bound at a
+  jsonb parameter, so `'["wales"]'` would arrive as a jsonb string and match
+  nothing. Dates compare as text with `COLLATE "C"`, which is why a stored date
+  is fixed-width wall-clock text with no zone.
 - **A video is a stored provider and id, never a URL.** `video()` records
   `{provider: "youtube" | "vimeo", id, title}`, and the title is required and
   capped like alt text. The form posts the pasted link; `normaliseVideoContent`

@@ -159,9 +159,11 @@ The response is an SSE `data:` line carrying the JSON-RPC result.
 
 ## What it exposes
 
-Content is two things. A **slot** is a fixed place in a template (`home.hero`),
-filled by one block type. A **page** is a document created against a page type
-and served at a URL.
+Content is three things. A **slot** is a fixed place in a template
+(`home.hero`), filled by one block type. A **page** is a document created
+against a page type and served at a URL; its page type may declare typed fields
+of its own. A **record** is one entry in a collection (`faqs`, `people`), which
+pages show and `ref` fields point at.
 
 | Tool | What it does |
 |---|---|
@@ -173,16 +175,31 @@ and served at a URL.
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `get_preview_url` | A 30-minute link that renders the draft on the real site. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
-| `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. |
+| `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
+| `list_collections` | The site's collections, each with its field tree and record count. |
+| `list_records`, `get_record` | Read records; `get_record` returns the field tree, draft, published content and `baseRevisionId`. |
+| `save_record` | Save a record's **draft**, or create a record when `id` is omitted. |
+| `publish_record` | Make a record's revision live, everywhere it is shown. |
 
 Every save names the revision it was based on. A stale `baseRevisionId` is
 refused with the newer revision's id and author, not applied over it. A save
 whose content is byte-identical to the newest revision writes nothing and says
 `unchanged: true`, so a retried request is harmless.
 
-Block types, page types and slots are **read-only**: they come from site code
-published on deploy. The tools edit content against the schema, never the schema.
+Block types, page types, slots and collections are **read-only**: they come
+from site code published on deploy. The tools edit content against the schema,
+never the schema.
+
+### Loading a collection by script
+
+A migration loads records with `save_record` (no `id`) then `publish_record`,
+two writes per record. Writes share the per-grant limit of 30 a minute
+(`WRITES_PER_MINUTE` in `routes/mcp.ts`), and a call over it gets a JSON-RPC
+429 with `Retry-After`, so a script that loads hundreds of records has to pace
+itself or honour that header: 435 records is about half an hour at the limit.
+Load collections that others refer to first (people before events, FAQ
+categories before FAQs): a `ref` to a record that doesn't exist yet is refused.
 
 ## Deliberate limitations
 
