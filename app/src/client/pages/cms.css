@@ -2426,3 +2426,31 @@ h1 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* A collection's record list: the search box above it, and a manual
+   collection's Up and Down at the end of each row. */
+.cms-record-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+
+  & input[type="search"] {
+    flex: 1 1 16rem;
+    max-width: 28rem;
+  }
+}
+
+.cms-record-move {
+  display: inline-flex;
+  gap: var(--space-1);
+
+  & form {
+    display: inline;
+  }
+
+  & button:disabled {
+    color: var(--text-disabled);
+    cursor: default;
+  }
+}

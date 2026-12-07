@@ -633,23 +633,23 @@ export const updateMediaFocalPoint = (
 ): Promise<UpdateMediaResult> => updateMedia(id, { focal });
 
 export interface MediaUsage {
-  kind: "page" | "slot";
+  kind: "page" | "slot" | "record";
   id: string;
-  /** A page title, or a slot's label (falling back to its name). */
+  /** A page title, a slot's label (falling back to its name), or a record's title. */
   label: string;
-  /** A page's URL, or a slot's name. */
+  /** A page's URL, a slot's name, or a record's collection. */
   detail: string;
 }
 
 interface UsageRow {
-  kind: "page" | "slot";
+  kind: "page" | "slot" | "record";
   id: string;
   label: string;
   detail: string;
 }
 
 /**
- * The pages and slots whose published content references this image, plus the
+ * The pages, slots and records whose published content references this image, plus the
  * pages that use it as their social image.
  *
  * A reference in published content only counts when the revision is live: a
@@ -680,6 +680,13 @@ export const getMediaUsage = async (
     SELECT 'slot' AS kind, s.id, COALESCE(s.label, s.name) AS label,
            s.name AS detail
     FROM cms_slots s JOIN cms_revisions r ON r.id = s.published_revision_id
+    WHERE jsonb_path_exists(
+      r.content, '$.**.mediaId ? (@ == $mediaId)',
+      jsonb_build_object('mediaId', ${mediaId}::text))
+    UNION
+    SELECT 'record' AS kind, rec.id, rec.title AS label,
+           rec.collection AS detail
+    FROM cms_records rec JOIN cms_revisions r ON r.id = rec.published_revision_id
     WHERE jsonb_path_exists(
       r.content, '$.**.mediaId ? (@ == $mediaId)',
       jsonb_build_object('mediaId', ${mediaId}::text))

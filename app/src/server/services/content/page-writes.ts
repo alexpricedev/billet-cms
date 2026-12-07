@@ -64,6 +64,7 @@ import {
   HISTORY_PAGE_SIZE,
   readContentVersion,
 } from "./publishing";
+import { collectBlockRefs, missingRefIssues } from "./refs";
 import {
   createRevision,
   getLatestRevision,
@@ -258,6 +259,39 @@ const carryUnavailableBlocks = async (
 };
 
 /**
+ * Issues for the refs across a page's blocks that name no record in their
+ * collection, skipping ids the revision this save replaces already held.
+ */
+const pageRefIssues = async (
+  blockTypes: Map<string, BlockTypeRecord>,
+  content: PageContent,
+  previous: unknown,
+  sql: SQL,
+): Promise<FieldIssue[]> => {
+  const sources = (blocks: PageContent["blocks"]) =>
+    blocks.map((block) => {
+      const blockType = blockTypes.get(block.type);
+      if (!blockType) return null;
+      const { type: _type, ...fields } = block;
+      return { fields: blockType.fields, content: fields };
+    });
+  const carried = new Set(
+    collectBlockRefs(
+      sources(
+        previous
+          ? asPageContent(previous as Record<string, unknown>).blocks
+          : [],
+      ),
+    ).map(({ id }) => id),
+  );
+  return missingRefIssues(
+    collectBlockRefs(sources(content.blocks)),
+    carried,
+    sql,
+  );
+};
+
+/**
  * Save a page draft.
  *
  * A block whose type a deploy removed is carried through untouched (Q4): a save
@@ -304,6 +338,14 @@ export const savePageDraft = async (
       return { kind: "conflict" as const, newer: latest };
     }
 
+    const refs = await pageRefIssues(
+      blockTypes,
+      content,
+      latest?.content ?? null,
+      tx,
+    );
+    if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+
     const revision = await createRevision(
       {
         targetType: "page",
@@ -329,6 +371,9 @@ export const savePageDraft = async (
     return { kind: "saved" as const, revision };
   });
 
+  if (outcome.kind === "invalid") {
+    return { ok: false, reason: "invalid", issues: outcome.issues };
+  }
   if (outcome.kind === "conflict") {
     return {
       ok: false,
@@ -422,6 +467,9 @@ export const savePage = async (
     normalised,
   );
 
+  if (outcome.kind === "invalid") {
+    return { ok: false, reason: "invalid", issues: outcome.issues };
+  }
   if (outcome.kind === "duplicate" || outcome.kind === "settings") {
     return { ok: false, reason: "settings", issues: [outcome.issue] };
   }
@@ -444,6 +492,7 @@ export const savePage = async (
 
 type PageWriteOutcome =
   | { kind: "saved"; revision: RevisionRecord; page: PageRecord }
+  | { kind: "invalid"; issues: FieldIssue[] }
   | { kind: "conflict"; newer: RevisionRecord }
   | { kind: "duplicate"; issue: FieldSettingIssue }
   /** A settings field stopped the write (the social image disappeared). */
@@ -477,6 +526,14 @@ const writePage = async (
       if (latest && latest.id !== input.baseRevisionId) {
         return { kind: "conflict" as const, newer: latest };
       }
+
+      const refs = await pageRefIssues(
+        blockTypes,
+        input.content,
+        latest?.content ?? null,
+        tx,
+      );
+      if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
 
       const applied = await applyPageSettings(
         tx,

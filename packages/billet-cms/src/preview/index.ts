@@ -33,9 +33,9 @@ import { PREVIEW_QUERY_PARAM, TABLES } from "../contract";
 export { PREVIEW_QUERY_PARAM, PREVIEW_TOKEN_TTL_SECONDS } from "../contract";
 
 /** The subject a preview token grants drafts for. */
-export type PreviewSubjectType = "page" | "slot";
+export type PreviewSubjectType = "page" | "slot" | "record";
 
-/** What a valid preview token covers: one page, or one slot. */
+/** What a valid preview token covers: one page, one slot or one record. */
 export interface PreviewAccess {
   subjectType: PreviewSubjectType;
   subjectId: string;
@@ -245,7 +245,9 @@ const editorUrl = (access: PreviewAccess, cmsUrl?: string): string | null => {
     const origin = new URL(raw);
     if (origin.protocol !== "http:" && origin.protocol !== "https:")
       return null;
-    const kind = access.subjectType === "page" ? "pages" : "slots";
+    const kind = { page: "pages", slot: "slots", record: "records" }[
+      access.subjectType
+    ];
     const base = origin.origin + origin.pathname.replace(/\/+$/, "");
     return `${base}/cms/${kind}/${encodeURIComponent(access.subjectId)}`;
   } catch {

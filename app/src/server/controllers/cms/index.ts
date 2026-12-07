@@ -6,4 +6,5 @@ export { media } from "./media";
 export { pagePublish } from "./page-publish";
 export { pages } from "./pages";
 export { slotPublish } from "./publish";
+export { collections, records } from "./records";
 export { slotForm } from "./slot";

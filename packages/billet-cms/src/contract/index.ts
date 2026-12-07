@@ -563,7 +563,7 @@ export interface ExportedMedia {
 /** A `cms_revisions` row, for a revision the exported pages/slots publish. */
 export interface ExportedRevision {
   id: string;
-  targetType: "page" | "slot";
+  targetType: "page" | "slot" | "record";
   targetId: string;
   content: Record<string, unknown>;
   createdBy: string | null;

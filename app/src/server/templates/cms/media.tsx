@@ -82,14 +82,18 @@ export const pickerOptionJson = (
  * image used by one page never reads "1 pages and 0 slots".
  */
 const usageSummary = (usage: MediaUsage[]): string => {
-  const pages = usage.filter((entry) => entry.kind === "page").length;
-  const slots = usage.filter((entry) => entry.kind === "slot").length;
-  return [
-    pages > 0 ? `${pages} ${pages === 1 ? "page" : "pages"}` : null,
-    slots > 0 ? `${slots} ${slots === 1 ? "slot" : "slots"}` : null,
-  ]
-    .filter(Boolean)
-    .join(" and ");
+  const counted = (kind: MediaUsage["kind"], one: string, many: string) => {
+    const count = usage.filter((entry) => entry.kind === kind).length;
+    return count > 0 ? `${count} ${count === 1 ? one : many}` : null;
+  };
+  const parts = [
+    counted("page", "page", "pages"),
+    counted("slot", "slot", "slots"),
+    counted("record", "record", "records"),
+  ].filter((part): part is string => part !== null);
+  return parts.length <= 2
+    ? parts.join(" and ")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 };
 const FOCAL_PICKER_WIDTH = 32 * 16;
 // The picker is a click target, not a full-bleed image, so it stops at the 960
@@ -413,7 +417,7 @@ export const MediaDetail = ({
             {usage.map((entry) => (
               <li key={`${entry.kind}:${entry.id}`}>
                 <a
-                  href={`/cms/${entry.kind === "page" ? "pages" : "slots"}/${entry.id}`}
+                  href={`/cms/${{ page: "pages", slot: "slots", record: "records" }[entry.kind]}/${entry.id}`}
                 >
                   {entry.label}
                 </a>{" "}
