@@ -1,0 +1,182 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import type { FieldMetadata } from "@alexpricedev/billet-cms/contract";
+import {
+  boolean,
+  date,
+  list,
+  number,
+  ref,
+  select,
+  text,
+} from "@alexpricedev/billet-cms/fields";
+import { renderToString } from "preact-render-to-string";
+import { FieldControl } from "../server/components/cms/field-control";
+import type { RecordOptions } from "../server/services/content/record-options";
+import { buildContent, init } from "./cms-form";
+
+/**
+ * The collection-era field kinds, rendered by the server's own control and
+ * read back by the client's own walker (the same round trip as
+ * `cms-form-group.test.tsx`), so the two halves can't drift apart.
+ */
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const C = "33333333-3333-4333-8333-333333333333";
+
+const refOptions: RecordOptions = new Map([
+  [
+    "people",
+    [
+      { id: A, title: "Ada", published: true },
+      { id: B, title: "Bo", published: false },
+      { id: C, title: "Cy", published: true },
+    ],
+  ],
+]);
+
+const render = (field: FieldMetadata, value: unknown): void => {
+  const html = renderToString(
+    <FieldControl
+      field={field}
+      value={value}
+      refOptions={refOptions}
+      uploadCsrfToken="upload-token"
+    />,
+  );
+  document.body.innerHTML = `<form data-cms-form><input type="hidden" data-cms-content value="{}">${html}</form>`;
+  // happy-dom does not apply an `<option selected>` attribute that arrives
+  // through `innerHTML` (a browser does), so the server's choice is applied
+  // here; without it every select would read as its first option.
+  for (const option of Array.from(
+    document.querySelectorAll<HTMLOptionElement>("option[selected]"),
+  )) {
+    option.selected = true;
+  }
+  init();
+};
+
+const read = () =>
+  buildContent(document.querySelector("form") as HTMLFormElement);
+
+const roundTrip = (field: FieldMetadata, value: unknown) => {
+  render(field, value);
+  return read();
+};
+
+const click = (target: Element | null) => {
+  target?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+};
+
+afterEach(() => {
+  document.body.innerHTML = "";
+});
+
+describe("date", () => {
+  test("a day and a day with a time round-trip as the stored text", () => {
+    expect(roundTrip(date().metadata("day"), "2026-03-12")).toEqual({
+      day: "2026-03-12",
+    });
+    render(date({ time: true }).metadata("start"), "2026-03-12T18:30");
+    expect(
+      document.querySelector("[data-date-input]")?.getAttribute("type"),
+    ).toBe("datetime-local");
+    expect(read()).toEqual({ start: "2026-03-12T18:30" });
+  });
+
+  test("an empty date is left out", () => {
+    expect(roundTrip(date().metadata("day"), undefined)).toEqual({});
+  });
+});
+
+describe("number", () => {
+  test("reads back as a number, and an empty box as nothing", () => {
+    const field = number({ min: 0, integer: true }).metadata("minutes");
+    expect(roundTrip(field, 90)).toEqual({ minutes: 90 });
+    expect(roundTrip(field, undefined)).toEqual({});
+  });
+
+  test("says its range in the help line", () => {
+    render(number({ min: 1, max: 5 }).metadata("n"), 2);
+    expect(document.body.textContent).toContain("From 1 to 5.");
+  });
+});
+
+describe("boolean", () => {
+  test("a ticked box is true and an unticked one is false, never absent", () => {
+    const field = boolean().metadata("onTeam");
+    expect(roundTrip(field, true)).toEqual({ onTeam: true });
+    expect(roundTrip(field, undefined)).toEqual({ onTeam: false });
+  });
+});
+
+describe("select", () => {
+  test("one choice round-trips, and Choose… reads as nothing", () => {
+    const field = select({ options: ["ecologists", "planners"] }).metadata(
+      "directory",
+    );
+    expect(roundTrip(field, "planners")).toEqual({ directory: "planners" });
+    expect(roundTrip(field, undefined)).toEqual({});
+  });
+
+  test("a value the deploy no longer offers stays selected and named", () => {
+    render(select({ options: ["a"] }).metadata("s"), "gone");
+    expect(document.body.textContent).toContain("gone (no longer offered)");
+    expect(read()).toEqual({ s: "gone" });
+  });
+
+  test("many reads the ticked boxes in declared order", () => {
+    const field = select({
+      options: ["north", "south", "east"],
+      many: true,
+    }).metadata("regions");
+    expect(roundTrip(field, ["east", "north"])).toEqual({
+      regions: ["north", "east"],
+    });
+    expect(roundTrip(field, undefined)).toEqual({ regions: [] });
+  });
+});
+
+describe("ref", () => {
+  test("one record round-trips its id; an unpublished one says so", () => {
+    const field = ref("people").metadata("author");
+    render(field, B);
+    expect(document.body.textContent).toContain("Bo (not published)");
+    expect(read()).toEqual({ author: B });
+  });
+
+  test("a deleted record stays selected and is named as deleted", () => {
+    const gone = "44444444-4444-4444-8444-444444444444";
+    render(ref("people").metadata("author"), gone);
+    expect(document.body.textContent).toContain("A deleted record");
+    expect(read()).toEqual({ author: gone });
+  });
+
+  test("many is an ordered list of picks the editor can reorder", () => {
+    const field = ref("people", { many: true }).metadata("speakers");
+    render(field, [A, B, C]);
+    expect(read()).toEqual({ speakers: [A, B, C] });
+
+    const rows = document.querySelectorAll("[data-list-item]");
+    click(rows[2].querySelector("[data-list-up]"));
+    expect(read()).toEqual({ speakers: [A, C, B] });
+    click(rows[0].querySelector("[data-list-down]"));
+    expect(read()).toEqual({ speakers: [C, A, B] });
+  });
+});
+
+describe("list rows move up and down", () => {
+  test("moving keeps focus on the pressed button and saves in the new order", () => {
+    render(list(text()).metadata("tags"), ["one", "two", "three"]);
+    const rows = document.querySelectorAll("[data-list-item]");
+    const up = rows[1].querySelector<HTMLButtonElement>("[data-list-up]");
+    up?.focus();
+    click(up);
+    expect(read()).toEqual({ tags: ["two", "one", "three"] });
+    expect(document.activeElement).toBe(up);
+
+    // The first row's Up and the last row's Down do nothing.
+    click(rows[1].querySelector("[data-list-up]"));
+    click(rows[2].querySelector("[data-list-down]"));
+    expect(read()).toEqual({ tags: ["two", "one", "three"] });
+  });
+});

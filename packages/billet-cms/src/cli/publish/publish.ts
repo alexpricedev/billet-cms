@@ -12,10 +12,19 @@
  * deploy leaves `content_version` alone and the site's cache stays warm.
  */
 import type { SQL } from "bun";
-import { type StoredPageType, type StoredSchema, TABLES } from "../../contract";
+import {
+  type FieldMetadata,
+  type StoredCollection,
+  type StoredPageType,
+  type StoredSchema,
+  TABLES,
+} from "../../contract";
 import {
   type BlockDefinitionShape,
+  type BlockFields,
   blockStoredSchema,
+  type CollectionDefinition,
+  collectionStoredSchema,
   type PageTypeDefinition,
   pageTypeStoredSchema,
   type SectionDefinition,
@@ -30,6 +39,8 @@ export interface SiteDefinitions {
   pageTypes?: readonly PageTypeDefinition[];
   /** Optional: a site that declares no sections still publishes. */
   sections?: readonly SectionDefinition[];
+  /** Optional: a site that declares no collections still publishes. */
+  collections?: readonly CollectionDefinition[];
 }
 
 /** What one publish did, for the CLI's summary and the tests' assertions. */
@@ -38,10 +49,12 @@ export interface PublishSummary {
   pageTypes: number;
   slots: number;
   sections: number;
+  collections: number;
   removedBlocks: number;
   removedPageTypes: number;
   removedSlots: number;
   removedSections: number;
+  removedCollections: number;
   /** `cms_meta.content_version` after the publish. */
   contentVersion: number;
   /** False when every definition was already stored as-is. */
@@ -80,6 +93,10 @@ interface SectionRow extends DefinitionRow {
   position: number;
 }
 
+interface CollectionRow extends DefinitionRow {
+  schema_hash: string;
+}
+
 interface SyncResult {
   changed: boolean;
   removed: number;
@@ -105,11 +122,12 @@ const isNotSetUp = (error: unknown): boolean => {
  * so clearly rather than fail later on a missing field.
  */
 export const validateDefinitions = (definitions: SiteDefinitions): void => {
-  assertCollections(definitions);
+  assertArrays(definitions);
   checkKind(definitions.blocks, "block", "blocks");
   checkKind(definitions.pageTypes, "pageType", "pageTypes");
   checkKind(definitions.slots, "slot", "slots");
   checkKind(definitions.sections, "section", "sections");
+  checkKind(definitions.collections, "collection", "collections");
   assertUniqueNames(
     (definitions.blocks ?? []).map(({ name }) => name),
     "block type",
@@ -126,7 +144,12 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
     (definitions.sections ?? []).map(({ name }) => name),
     "section",
   );
+  assertUniqueNames(
+    (definitions.collections ?? []).map(({ name }) => name),
+    "collection",
+  );
   assertBlocksResolve(definitions);
+  assertRefsResolve(definitions);
 };
 
 /**
@@ -135,20 +158,22 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
  * A site with no blocks must still export `blocks = []`: an absent key reads
  * the same as a config wired to the wrong module, and only the explicit empty
  * array says the site means it. `sections` is the exception — it is optional,
- * so an absent key means "no sections" and every page groups by type. A value
+ * so an absent key means "no sections" and every page groups by type, and so is
+ * `collections`. A value
  * that isn't an array is checked here too, so a `blocks: {}` typo names itself
  * instead of failing later as a confusing "not iterable" from the validator
  * below.
  */
-const assertCollections = (definitions: SiteDefinitions): void => {
-  const collections = {
+const assertArrays = (definitions: SiteDefinitions): void => {
+  const arrays = {
     blocks: definitions.blocks,
     pageTypes: definitions.pageTypes,
     slots: definitions.slots,
     sections: definitions.sections,
+    collections: definitions.collections,
   };
 
-  for (const [name, value] of Object.entries(collections)) {
+  for (const [name, value] of Object.entries(arrays)) {
     if (value !== undefined && !Array.isArray(value)) {
       throw new Error(
         `Expected "${name}" in the CMS config to be an array, but it is ` +
@@ -210,6 +235,57 @@ const assertBlocksResolve = (definitions: SiteDefinitions): void => {
   }
 };
 
+/** Every `ref` field in a metadata tree, through lists and groups. */
+const refsIn = (fields: readonly FieldMetadata[]): FieldMetadata[] =>
+  fields.flatMap((field) => [
+    ...(field.kind === "ref" ? [field] : []),
+    ...(field.of ? refsIn([field.of]) : []),
+    ...(field.fields ? refsIn(field.fields) : []),
+  ]);
+
+const metadataOf = (fields: BlockFields): FieldMetadata[] =>
+  Object.entries(fields).map(([name, field]) => field.metadata(name));
+
+/**
+ * Every `ref()` has to name a collection this publish declares.
+ *
+ * A ref to an undeclared collection publishes a picker with nothing to pick
+ * from, and a typo in a collection name would only show up as an editor
+ * staring at an empty list — so the publish names it before it writes.
+ */
+const assertRefsResolve = (definitions: SiteDefinitions): void => {
+  const collectionNames = new Set(
+    (definitions.collections ?? []).map(({ name }) => name),
+  );
+  const owners: [string, BlockFields][] = [
+    ...(definitions.blocks ?? []).map((definition): [string, BlockFields] => [
+      `Block "${definition.name}"`,
+      definition.fields,
+    ]),
+    ...(definitions.pageTypes ?? []).map(
+      (definition): [string, BlockFields] => [
+        `Page type "${definition.name}"`,
+        definition.fields ?? {},
+      ],
+    ),
+    ...(definitions.collections ?? []).map(
+      (definition): [string, BlockFields] => [
+        `Collection "${definition.name}"`,
+        definition.fields,
+      ],
+    ),
+  ];
+  for (const [owner, fields] of owners) {
+    for (const field of refsIn(metadataOf(fields))) {
+      if (field.collection && !collectionNames.has(field.collection)) {
+        throw new Error(
+          `${owner} has a ref to collection "${field.collection}", which this publish doesn't declare`,
+        );
+      }
+    }
+  }
+};
+
 const checkKind = (
   definitions: readonly { kind?: string; name?: string }[] | undefined,
   expected: string,
@@ -248,6 +324,7 @@ export const publish = async (
   const pageTypes = definitions.pageTypes ?? [];
   const slots = definitions.slots ?? [];
   const sections = definitions.sections ?? [];
+  const collections = definitions.collections ?? [];
 
   return await sql.begin(async (tx) => {
     const meta = await readMeta(tx);
@@ -260,12 +337,14 @@ export const publish = async (
     const pageTypeResult = await syncPageTypes(tx, pageTypes, removedAt);
     const slotResult = await syncSlots(tx, slots, removedAt);
     const sectionResult = await syncSections(tx, sections, removedAt);
+    const collectionResult = await syncCollections(tx, collections, removedAt);
 
     const changed =
       blockResult.changed ||
       pageTypeResult.changed ||
       slotResult.changed ||
-      sectionResult.changed;
+      sectionResult.changed ||
+      collectionResult.changed;
     const contentVersion = changed
       ? await bumpContentVersion(tx)
       : Number(meta?.content_version ?? 0);
@@ -275,10 +354,12 @@ export const publish = async (
       pageTypes: pageTypes.length,
       slots: slots.length,
       sections: sections.length,
+      collections: collections.length,
       removedBlocks: blockResult.removed,
       removedPageTypes: pageTypeResult.removed,
       removedSlots: slotResult.removed,
       removedSections: sectionResult.removed,
+      removedCollections: collectionResult.removed,
       contentVersion,
       changed,
     };
@@ -423,8 +504,8 @@ const syncPageTypes = async (
       await tx.unsafe(
         `INSERT INTO ${TABLES.pageTypes}
            (name, label, help, allowed_blocks, required_blocks, block_limits,
-            json_schema, schema_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            json_schema, schema_hash, fields, fields_json_schema)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
         [
           name,
           schema.label ?? null,
@@ -434,6 +515,8 @@ const syncPageTypes = async (
           schema.limits,
           schema.jsonSchema,
           schema.schemaHash,
+          schema.fields ?? null,
+          schema.fieldsJsonSchema ?? null,
         ],
       );
       changed = true;
@@ -445,8 +528,9 @@ const syncPageTypes = async (
         `UPDATE ${TABLES.pageTypes}
          SET label = $1, help = $2, allowed_blocks = $3, required_blocks = $4,
              block_limits = $5, json_schema = $6, schema_hash = $7,
+             fields = $8, fields_json_schema = $9,
              removed_at = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE name = $8`,
+         WHERE name = $10`,
         [
           schema.label ?? null,
           schema.help ?? null,
@@ -455,6 +539,8 @@ const syncPageTypes = async (
           schema.limits,
           schema.jsonSchema,
           schema.schemaHash,
+          schema.fields ?? null,
+          schema.fieldsJsonSchema ?? null,
           name,
         ],
       );
@@ -597,6 +683,71 @@ const syncSections = async (
     TABLES.pageSections,
     existing,
     new Set(sections.map(({ name }) => name)),
+    removedAt,
+  );
+  return { changed: changed || removed > 0, removed };
+};
+
+const syncCollections = async (
+  tx: SQL,
+  collections: readonly CollectionDefinition[],
+  removedAt: Date,
+): Promise<SyncResult> => {
+  const desired = new Map<string, StoredCollection>();
+  for (const definition of collections) {
+    desired.set(definition.name, collectionStoredSchema(definition));
+  }
+
+  const existing = (await tx.unsafe(
+    `SELECT name, schema_hash, removed_at FROM ${TABLES.collections}`,
+  )) as CollectionRow[];
+
+  let changed = false;
+  for (const [name, stored] of desired) {
+    const current = existing.find((row) => row.name === name);
+    const values = [
+      stored.label,
+      stored.help ?? null,
+      stored.titleField,
+      stored.order.field,
+      stored.order.direction,
+      stored.previewPath,
+      stored.jsonSchema,
+      stored.fields,
+      stored.schemaHash,
+      name,
+    ];
+    if (current === undefined) {
+      await tx.unsafe(
+        `INSERT INTO ${TABLES.collections}
+           (label, help, title_field, order_field, order_direction,
+            preview_path, json_schema, fields, schema_hash, name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        values,
+      );
+      changed = true;
+    } else if (
+      current.schema_hash !== stored.schemaHash ||
+      current.removed_at !== null
+    ) {
+      await tx.unsafe(
+        `UPDATE ${TABLES.collections}
+         SET label = $1, help = $2, title_field = $3, order_field = $4,
+             order_direction = $5, preview_path = $6, json_schema = $7,
+             fields = $8, schema_hash = $9,
+             removed_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE name = $10`,
+        values,
+      );
+      changed = true;
+    }
+  }
+
+  const removed = await markMissingRemoved(
+    tx,
+    TABLES.collections,
+    existing,
+    new Set(desired.keys()),
     removedAt,
   );
   return { changed: changed || removed > 0, removed };

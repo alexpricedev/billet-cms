@@ -25,11 +25,11 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // Phase 13 added the `video` field kind; an older CMS has no control to render
-  // a published video with, and an older site cannot validate content written
-  // against one, so both sides move together.
-  test("is the Phase 13 version", () => {
-    expect(CONTRACT_VERSION).toBe("0.13.0");
+  // Phase 14 added collections, records and five field kinds; an older CMS has
+  // no table to publish a collection into and no control for the new kinds, so
+  // both sides move together.
+  test("is the Phase 14 version", () => {
+    expect(CONTRACT_VERSION).toBe("0.14.0");
   });
 });
 
@@ -77,6 +77,8 @@ describe("TABLES", () => {
       media: "cms_media",
       exportTokens: "cms_export_tokens",
       audit: "cms_audit",
+      collections: "cms_collections",
+      records: "cms_records",
     });
   });
 });

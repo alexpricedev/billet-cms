@@ -59,8 +59,14 @@ import { createHash } from "node:crypto";
  * kind and its stored `{ provider, id, title }` value: an older CMS reading a
  * published `video` has no control to render it with, and an older site cannot
  * validate content written against one, so both sides must move together.
+ * Phase 14 adds collections: `cms_collections` and `cms_records`, the `record`
+ * revision and preview subject, the `date`, `number`, `boolean`, `select` and
+ * `ref` field kinds, and a page type's typed `fields`, stored in a page's
+ * revision beside `blocks`. An older CMS has no table to publish collections
+ * into and no control for the new kinds; an older site cannot validate content
+ * written with them. The export document moves to version 2 to carry records.
  */
-export const CONTRACT_VERSION = "0.13.0";
+export const CONTRACT_VERSION = "0.14.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -228,6 +234,12 @@ export interface MediaVariant {
  * `GET /export`: hashed, export-only (there is no other scope) and revocable.
  * `audit` is the append-only record of them — created, revoked and read — kept
  * so an operator can see who pulled content and when.
+ *
+ * `collections` holds what a deploy publishes for each `collection()` (its
+ * schema, field metadata, title field and default order), and `records` is one
+ * row per record in one: its manual position, a copy of its title and a
+ * pointer at its published revision. A record's content is a revision with
+ * `target_type = 'record'`, drafted and published like a slot's.
  */
 export const TABLES = {
   migrations: "cms_migrations",
@@ -248,6 +260,8 @@ export const TABLES = {
   media: "cms_media",
   exportTokens: "cms_export_tokens",
   audit: "cms_audit",
+  collections: "cms_collections",
+  records: "cms_records",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];
@@ -311,7 +325,18 @@ export type FieldKind =
   | "video"
   | "link"
   | "list"
-  | "group";
+  | "group"
+  | "date"
+  | "number"
+  | "boolean"
+  | "select"
+  | "ref";
+
+/** One choice a `select` field offers: the stored value and the editor's label. */
+export interface SelectOption {
+  value: string;
+  label: string;
+}
 
 /** Upload guidance for an image field, checked by the CMS when an editor uploads. */
 export interface ImageGuidance {
@@ -333,16 +358,35 @@ export interface ImageGuidance {
 export interface FieldMetadata {
   /** The field name as it appears in the block's stored content. */
   name: string;
-  /** The vocabulary kind: text, richText, image, video, link, list or group. */
+  /**
+   * The vocabulary kind: text, richText, image, video, link, list, group,
+   * date, number, boolean, select or ref.
+   */
   kind: FieldKind;
   label?: string;
   help?: string;
   /** Whether the field must be present in stored content. */
   required: boolean;
-  /** Present for text fields (characters) and list fields (entries). */
+  /**
+   * The upper bound: characters for text, entries for a list or a many
+   * select/ref, and the largest value for a number.
+   */
   max?: number;
-  /** Present for list fields: the fewest entries allowed. */
+  /**
+   * The lower bound: entries for a list or a many select/ref, and the smallest
+   * value for a number.
+   */
   min?: number;
+  /** Present for date fields: true when the value carries a wall-clock time. */
+  time?: boolean;
+  /** Present for number fields: true when only whole numbers are allowed. */
+  integer?: boolean;
+  /** Present for select fields: the choices, in declared order. */
+  options?: SelectOption[];
+  /** Present for select and ref fields: true when the value is an array. */
+  many?: boolean;
+  /** Present for ref fields: the collection the referenced records belong to. */
+  collection?: string;
   /** Present for image fields: the upload guidance. */
   image?: ImageGuidance;
   /** Present for list fields: the metadata of the repeated item. */
@@ -395,7 +439,52 @@ export interface StoredPageType {
   limits: Record<string, BlockLimit>;
   /** JSON Schema for a page's content, generated from the allowed blocks. */
   jsonSchema: Record<string, unknown>;
+  /**
+   * The page type's own typed fields (an article's kind, date, author and
+   * summary), when it declares any. They are stored in the page's revision
+   * under `fields`, beside `blocks`, so they draft, preview and publish with
+   * the page, and `listPages` filters on the published values.
+   */
+  fields?: FieldMetadata[];
+  /** JSON Schema for the page's `fields` object, present with `fields`. */
+  fieldsJsonSchema?: Record<string, unknown>;
   /** SHA-256 of the definition, for change detection on re-publish. */
+  schemaHash: string;
+}
+
+/**
+ * How a collection's records are ordered when nothing else is asked for: in
+ * the order editors arranged them (`field: null`), or by one field.
+ */
+export interface CollectionOrder {
+  /** The field to sort by, or `null` for the editors' manual order. */
+  field: string | null;
+  direction: "asc" | "desc";
+}
+
+/**
+ * The document published for one collection: a list of records many pages
+ * share (FAQs, people, events), each edited, drafted and published on its own.
+ */
+export interface StoredCollection {
+  format: typeof STORED_SCHEMA_FORMAT;
+  version: typeof STORED_SCHEMA_FORMAT_VERSION;
+  name: string;
+  /** The human name shown in the CMS ("FAQs"). */
+  label: string;
+  help?: string;
+  /**
+   * The text field that names a record in the editor's list, its search and
+   * every ref picker.
+   */
+  titleField: string;
+  order: CollectionOrder;
+  /** The site path the CMS's Preview button opens for one of its records. */
+  previewPath: string;
+  /** JSON Schema for one record's content. */
+  jsonSchema: Record<string, unknown>;
+  /** The field metadata tree, used to build the record form. */
+  fields: FieldMetadata[];
   schemaHash: string;
 }
 

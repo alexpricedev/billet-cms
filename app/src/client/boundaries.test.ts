@@ -114,7 +114,14 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // It measures 16,840, so the old budget had no room for this. 17,200 keeps a
 // few lines' headroom; the number moving is still the signal, so raise it again
 // only with the same arithmetic written down.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 17_200;
+//
+// This rise, 17,200 → 18,000, is collections (contract 0.14): five new field
+// kinds read back from their one input each (date, number, yes/no, select and
+// ref — a many ref reuses the list control), and Up/Down on a list row, which
+// moves a neighbour around the row so nothing is rebuilt or renumbered. It
+// measures 17,763, so the old budget had no room for this. 18,000 keeps a few
+// lines' headroom; raise it again only with the same arithmetic written down.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_000;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,

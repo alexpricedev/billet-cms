@@ -495,6 +495,41 @@ const videoValue = (control: Element): unknown => {
   return keepEmpty ? { url: "", title: "" } : undefined;
 };
 
+const inputIn = (control: Element, selector: string): string =>
+  control.querySelector<HTMLInputElement | HTMLSelectElement>(selector)
+    ?.value ?? "";
+
+/** A date or a pick from a fixed set: the control's string, or nothing. */
+const stringValue = (control: Element, selector: string): string | undefined =>
+  inputIn(control, selector) || undefined;
+
+/**
+ * A number input's value. Something the browser could not read as a number
+ * is posted as the text, so the save is refused with the field named rather
+ * than the field quietly saving as empty.
+ */
+const numberValue = (control: Element): number | string | undefined => {
+  const raw = inputIn(control, "[data-number-input]").trim();
+  if (raw === "") return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : raw;
+};
+
+const booleanValue = (control: Element): boolean =>
+  control.querySelector<HTMLInputElement>("[data-boolean-input]")?.checked ===
+  true;
+
+/** A select: one value, or with `many` the ticked values in declared order. */
+const selectValue = (control: Element): unknown =>
+  control.hasAttribute("data-select-many")
+    ? Array.from(
+        control.querySelectorAll<HTMLInputElement>(
+          "[data-select-option]:checked",
+        ),
+        (box) => box.value,
+      )
+    : stringValue(control, "[data-select-input]");
+
 const listValue = (control: Element): unknown[] => {
   // `:scope >` so a nested list's items are not read as this list's own; a
   // plain descendant selector matches them too, and one list would swallow the
@@ -552,6 +587,16 @@ const readControl = (control: Element): unknown => {
       return listValue(control);
     case "group":
       return groupValue(control);
+    case "date":
+      return stringValue(control, "[data-date-input]");
+    case "number":
+      return numberValue(control);
+    case "boolean":
+      return booleanValue(control);
+    case "select":
+      return selectValue(control);
+    case "ref":
+      return stringValue(control, "[data-ref-input]");
     default:
       return undefined;
   }
@@ -1026,6 +1071,23 @@ const wireControls = (form: HTMLFormElement): void => {
       if (block && next) {
         block.parentElement?.insertBefore(next, block);
         firstControl(block)?.focus();
+      }
+      return;
+    }
+
+    // A list row moves by moving its neighbour around it, so the row — and
+    // the button the editor pressed — never leaves the document and keeps
+    // focus for the next press.
+    const rowMove = target.closest("[data-list-up], [data-list-down]");
+    if (rowMove) {
+      event.preventDefault();
+      const item = rowMove.closest("[data-list-item]");
+      if (rowMove.hasAttribute("data-list-up")) {
+        const previous = item?.previousElementSibling;
+        if (item && previous) item.after(previous);
+      } else {
+        const next = item?.nextElementSibling;
+        if (item && next) item.before(next);
       }
       return;
     }

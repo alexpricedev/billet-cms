@@ -35,13 +35,15 @@ const describe = (summary: PublishSummary): string => {
     count(summary.pageTypes, "page type"),
     count(summary.slots, "slot"),
     count(summary.sections, "section"),
+    count(summary.collections, "collection"),
   ].join(", ");
 
   const removedTotal =
     summary.removedBlocks +
     summary.removedPageTypes +
     summary.removedSlots +
-    summary.removedSections;
+    summary.removedSections +
+    summary.removedCollections;
   const removed =
     removedTotal > 0
       ? ` Marked ${count(removedTotal, "definition")} removed.`

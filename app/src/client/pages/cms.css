@@ -799,6 +799,58 @@ h1 {
   justify-self: start;
 }
 
+/* Up, Down and Remove share the foot of a row; Up and Down borrow Remove's
+   quiet button so the row's own fields stay the loudest thing in it. */
+.cms-list-actions,
+.cms-list-move {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.cms-list-move-button {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  height: 26px;
+  padding: 0 var(--space-2);
+
+  &:hover,
+  &:focus {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+  }
+}
+
+.cms-list-item:first-child .cms-list-move-button[data-list-up],
+.cms-list-item:last-child .cms-list-move-button[data-list-down] {
+  color: var(--text-disabled);
+}
+
+/* A yes/no field is one checkbox whose words are its label. */
+.cms-boolean,
+.cms-choice {
+  align-items: center;
+  display: inline-flex;
+  font-size: 14px;
+  gap: var(--space-2);
+}
+
+.cms-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cms-date-input,
+.cms-number-input {
+  max-width: 16rem;
+}
+
 /* The Add button at the list maximum is announced with `aria-disabled`, which
    changes nothing on its own: without this it looks exactly like an enabled
    one. `:disabled` is kept too so a plain `disabled` in an older fixture reads

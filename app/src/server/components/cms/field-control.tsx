@@ -10,6 +10,7 @@ import {
 import { renderCmsVideo } from "@alexpricedev/billet-cms/server";
 import type { ComponentChildren, JSX } from "preact";
 import type { PageOption } from "../../services/content/pages";
+import type { RecordOptions } from "../../services/content/record-options";
 import { ImagePicker, type PickerImage } from "./image-picker";
 import { RichTextView } from "./rich-text";
 
@@ -96,6 +97,8 @@ export interface FieldControlProps {
   inGroup?: boolean;
   /** The CMS pages a `link` field may point at, for the internal-link picker. */
   pages?: PageOption[];
+  /** The records a `ref` field may point at, keyed by collection name. */
+  refOptions?: RecordOptions;
   /**
    * The uploads the form's `image` fields currently reference, keyed by media
    * id. One read covers every field and list row; an id with no entry is an
@@ -461,6 +464,7 @@ const ListItemControl = ({
   nameScope,
   placeholder = false,
   pages,
+  refOptions,
   pickerImages,
   uploadCsrfToken,
 }: {
@@ -477,6 +481,7 @@ const ListItemControl = ({
    */
   placeholder?: boolean;
   pages?: PageOption[];
+  refOptions?: RecordOptions;
   pickerImages?: Map<string, PickerImage>;
   uploadCsrfToken: string;
 }): JSX.Element => (
@@ -491,19 +496,63 @@ const ListItemControl = ({
       labelOverride={listLabel}
       nameScope={nameScope}
       pages={pages}
+      refOptions={refOptions}
       pickerImages={pickerImages}
       uploadCsrfToken={uploadCsrfToken}
     />
-    <button
-      type="button"
-      className="cms-list-remove"
-      data-list-remove
-      aria-label={`Remove from ${listLabel}`}
-    >
-      Remove
-    </button>
+    {/* Up and Down move the row; the client reads rows in DOM order, so a
+        moved row saves in its new place with nothing renumbered. With
+        JavaScript off the buttons do nothing and the stored order stands. */}
+    <div className="cms-list-actions">
+      <div className="cms-list-move">
+        <button
+          type="button"
+          className="cms-list-move-button"
+          data-list-up
+          aria-label={`Move up in ${listLabel}`}
+        >
+          Up
+        </button>
+        <button
+          type="button"
+          className="cms-list-move-button"
+          data-list-down
+          aria-label={`Move down in ${listLabel}`}
+        >
+          Down
+        </button>
+      </div>
+      <button
+        type="button"
+        className="cms-list-remove"
+        data-list-remove
+        aria-label={`Remove from ${listLabel}`}
+      >
+        Remove
+      </button>
+    </div>
   </div>
 );
+
+/** The label of a single-input control, or its list-row stand-in. */
+const ControlLabel = ({
+  field,
+  controlId,
+  labelOverride,
+  inGroup,
+}: {
+  field: FieldMetadata;
+  controlId?: string;
+  labelOverride?: string;
+  inGroup: boolean;
+}): JSX.Element =>
+  labelOverride ? (
+    <span className="cms-field-label">{labelOverride}</span>
+  ) : (
+    <label className="cms-field-label" htmlFor={controlId}>
+      <FieldLabelText field={field} inGroup={inGroup} />
+    </label>
+  );
 
 export const FieldControl = ({
   field,
@@ -514,6 +563,7 @@ export const FieldControl = ({
   nameScope,
   inGroup = false,
   pages,
+  refOptions,
   pickerImages,
   uploadCsrfToken,
 }: FieldControlProps): JSX.Element => {
@@ -1160,6 +1210,298 @@ export const FieldControl = ({
       );
     }
 
+    case "date": {
+      // `date` and `datetime-local` both submit exactly the stored shapes —
+      // `YYYY-MM-DD` and `YYYY-MM-DDTHH:mm` — so the value goes in and comes
+      // out untouched, with no time zone anywhere (see the plugin's `date.ts`).
+      const time = field.time === true;
+      return (
+        <div
+          className="cms-field"
+          data-field
+          data-field-kind="date"
+          data-field-name={field.name}
+        >
+          <ControlLabel
+            field={field}
+            controlId={controlId}
+            labelOverride={labelOverride}
+            inGroup={inGroup}
+          />
+          <input
+            type={time ? "datetime-local" : "date"}
+            step={time ? 60 : undefined}
+            className="cms-date-input"
+            id={controlId}
+            data-date-input
+            value={asString(value)}
+            aria-label={labelOverride}
+            aria-required={required ? "true" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          />
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={field.help} id={helpId} />
+        </div>
+      );
+    }
+
+    case "number": {
+      const range = [
+        field.min === undefined ? null : `From ${field.min}`,
+        field.max === undefined
+          ? null
+          : `${field.min === undefined ? "Up to" : "to"} ${field.max}`,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const help = [field.help, range ? `${range}.` : null]
+        .filter(Boolean)
+        .join(" ");
+      return (
+        <div
+          className="cms-field"
+          data-field
+          data-field-kind="number"
+          data-field-name={field.name}
+        >
+          <ControlLabel
+            field={field}
+            controlId={controlId}
+            labelOverride={labelOverride}
+            inGroup={inGroup}
+          />
+          <input
+            type="number"
+            className="cms-number-input"
+            inputMode={field.integer ? "numeric" : "decimal"}
+            step={field.integer ? 1 : "any"}
+            min={field.min}
+            max={field.max}
+            id={controlId}
+            data-number-input
+            value={typeof value === "number" ? String(value) : asString(value)}
+            aria-label={labelOverride}
+            aria-required={required ? "true" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={describedBy(
+              help ? helpId : undefined,
+              invalid ? errorId : undefined,
+            )}
+          />
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={help || undefined} id={helpId} />
+        </div>
+      );
+    }
+
+    case "boolean": {
+      // A checkbox is the label: the box and the words are one control, and an
+      // unticked box saves `false` rather than leaving the field out.
+      return (
+        <div
+          className="cms-field cms-field-boolean"
+          data-field
+          data-field-kind="boolean"
+          data-field-name={field.name}
+        >
+          <label className="cms-boolean">
+            <input
+              type="checkbox"
+              id={controlId}
+              data-boolean-input
+              checked={value === true}
+              aria-invalid={invalid ? "true" : undefined}
+              aria-describedby={described}
+            />
+            <span>{labelOverride ?? fieldName(field)}</span>
+          </label>
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={field.help} id={helpId} />
+        </div>
+      );
+    }
+
+    case "select": {
+      const options = field.options ?? [];
+      if (field.many) {
+        const chosen = new Set(
+          Array.isArray(value)
+            ? value.filter((v) => typeof v === "string")
+            : [],
+        );
+        return (
+          <fieldset
+            className="cms-field cms-field-choices"
+            data-field
+            data-field-kind="select"
+            data-field-name={field.name}
+            data-select-many
+            id={controlId}
+            aria-label={labelOverride}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          >
+            {labelOverride ? (
+              <span className="cms-field-label">{labelOverride}</span>
+            ) : (
+              <legend className="cms-field-label">
+                <FieldLabelText field={field} inGroup={inGroup} />
+              </legend>
+            )}
+            <div className="cms-choices">
+              {options.map((option) => (
+                <label key={option.value} className="cms-choice">
+                  <input
+                    type="checkbox"
+                    value={option.value}
+                    data-select-option
+                    checked={chosen.has(option.value)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+            <FieldErrors errors={errors} id={errorId} />
+            <FieldHelp help={field.help} id={helpId} />
+          </fieldset>
+        );
+      }
+
+      const current = asString(value);
+      // A stored value the deploy no longer offers stays selected, named as
+      // such, so a save doesn't silently swap it for the first choice.
+      const unknown =
+        current !== "" && !options.some((option) => option.value === current);
+      return (
+        <div
+          className="cms-field"
+          data-field
+          data-field-kind="select"
+          data-field-name={field.name}
+        >
+          <ControlLabel
+            field={field}
+            controlId={controlId}
+            labelOverride={labelOverride}
+            inGroup={inGroup}
+          />
+          <select
+            id={controlId}
+            data-select-input
+            aria-label={labelOverride}
+            aria-required={required ? "true" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          >
+            <option value="" selected={current === ""}>
+              Choose…
+            </option>
+            {unknown && (
+              <option value={current} selected>
+                {current} (no longer offered)
+              </option>
+            )}
+            {options.map((option) => (
+              <option
+                key={option.value}
+                value={option.value}
+                selected={option.value === current}
+              >
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={field.help} id={helpId} />
+        </div>
+      );
+    }
+
+    case "ref": {
+      if (field.many) {
+        // An ordered list of single picks: the list control already adds,
+        // removes and reorders rows without a round trip, and its value is the
+        // array of ids in row order — exactly what a many ref stores.
+        return (
+          <FieldControl
+            field={{
+              ...field,
+              kind: "list",
+              many: undefined,
+              of: {
+                name: "item",
+                kind: "ref",
+                required: true,
+                collection: field.collection,
+              },
+            }}
+            value={value}
+            idBase={idBase}
+            errors={errors}
+            labelOverride={labelOverride}
+            nameScope={nameScope}
+            inGroup={inGroup}
+            pages={pages}
+            refOptions={refOptions}
+            pickerImages={pickerImages}
+            uploadCsrfToken={uploadCsrfToken}
+          />
+        );
+      }
+
+      const records = refOptions?.get(field.collection ?? "") ?? [];
+      const current = asString(value);
+      const missing =
+        current !== "" && !records.some((record) => record.id === current);
+      return (
+        <div
+          className="cms-field"
+          data-field
+          data-field-kind="ref"
+          data-field-name={field.name}
+        >
+          <ControlLabel
+            field={field}
+            controlId={controlId}
+            labelOverride={labelOverride}
+            inGroup={inGroup}
+          />
+          <select
+            id={controlId}
+            data-ref-input
+            aria-label={labelOverride}
+            aria-required={required ? "true" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          >
+            <option value="" selected={current === ""}>
+              Choose…
+            </option>
+            {/* A record deleted since this was saved: kept selected and named,
+                so the editor sees the gap. The site already skips it. */}
+            {missing && (
+              <option value={current} selected>
+                A deleted record
+              </option>
+            )}
+            {records.map((record) => (
+              <option
+                key={record.id}
+                value={record.id}
+                selected={record.id === current}
+              >
+                {record.title || "Untitled"}
+                {record.published ? "" : " (not published)"}
+              </option>
+            ))}
+          </select>
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={field.help} id={helpId} />
+        </div>
+      );
+    }
+
     case "group": {
       const children = field.fields ?? [];
       if (children.length === 0) {
@@ -1226,6 +1568,7 @@ export const FieldControl = ({
                       : undefined
                 }
                 pages={pages}
+                refOptions={refOptions}
                 pickerImages={pickerImages}
                 uploadCsrfToken={uploadCsrfToken}
               />
@@ -1300,6 +1643,7 @@ export const FieldControl = ({
                 nameScope={`${scopeBase}-${itemField.name}-${index}`}
                 placeholder={items.length === 0}
                 pages={pages}
+                refOptions={refOptions}
                 pickerImages={pickerImages}
                 uploadCsrfToken={uploadCsrfToken}
               />
@@ -1314,6 +1658,7 @@ export const FieldControl = ({
               listLabel={listLabel}
               nameScope={`${scopeBase}-${itemField.name}-template`}
               pages={pages}
+              refOptions={refOptions}
               pickerImages={pickerImages}
               uploadCsrfToken={uploadCsrfToken}
             />

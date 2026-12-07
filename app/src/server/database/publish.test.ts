@@ -7,10 +7,14 @@ import {
 } from "@alexpricedev/billet-cms/cli/publish";
 import {
   block,
+  collection,
+  date,
   image,
   link,
   pageType,
+  ref,
   section,
+  select,
   slot,
   text,
 } from "@alexpricedev/billet-cms/fields";
@@ -548,6 +552,120 @@ describe("publish", () => {
         expect((error as Error).message).toContain("0.0.1");
         expect((error as Error).message).toMatch(/mismatch/i);
       }
+    });
+  });
+
+  test("writes collections and a page type's own fields, and marks a dropped collection removed", async () => {
+    await withDatabase("collections", async (sql) => {
+      const people = collection("people", {
+        fields: { name: text(), role: text({ required: false }) },
+      });
+      const events = collection("events", {
+        fields: {
+          title: text(),
+          start: date({ time: true }),
+          speaker: ref("people", { required: false }),
+        },
+        order: { field: "start" },
+        previewPath: "/events",
+      });
+      const article = pageType("article", {
+        allowedBlocks: [hero],
+        fields: {
+          kind: select({ options: ["news", "guide"] }),
+          author: ref("people"),
+        },
+      });
+      const site: SiteDefinitions = {
+        blocks: [hero],
+        pageTypes: [article],
+        slots: [],
+        collections: [people, events],
+      };
+
+      const first = await publish(sql, site);
+      expect(first).toMatchObject({
+        collections: 2,
+        removedCollections: 0,
+        changed: true,
+      });
+
+      const rows = (await sql`
+        SELECT name, label, title_field, order_field, order_direction,
+               preview_path, fields, removed_at
+        FROM cms_collections ORDER BY name
+      `) as {
+        name: string;
+        label: string;
+        title_field: string;
+        order_field: string | null;
+        order_direction: string;
+        preview_path: string;
+        fields: { name: string; kind: string; collection?: string }[];
+        removed_at: Date | null;
+      }[];
+      expect(rows.map(({ fields: _fields, ...row }) => row)).toEqual([
+        {
+          name: "events",
+          label: "Events",
+          title_field: "title",
+          order_field: "start",
+          order_direction: "asc",
+          preview_path: "/events",
+          removed_at: null,
+        },
+        {
+          name: "people",
+          label: "People",
+          title_field: "name",
+          order_field: null,
+          order_direction: "asc",
+          preview_path: "/",
+          removed_at: null,
+        },
+      ]);
+      expect(rows[0].fields[2]).toMatchObject({
+        name: "speaker",
+        kind: "ref",
+        collection: "people",
+      });
+
+      const [pageTypeRow] = (await sql`
+        SELECT fields, fields_json_schema FROM cms_page_types WHERE name = 'article'
+      `) as { fields: { name: string }[]; fields_json_schema: unknown }[];
+      expect(pageTypeRow.fields.map(({ name }) => name)).toEqual([
+        "kind",
+        "author",
+      ]);
+      expect(pageTypeRow.fields_json_schema).toMatchObject({ type: "object" });
+
+      expect((await publish(sql, site)).changed).toBe(false);
+
+      const dropped = await publish(sql, {
+        ...site,
+        pageTypes: [],
+        collections: [people],
+      });
+      expect(dropped.removedCollections).toBe(1);
+      const [removed] = (await sql`
+        SELECT removed_at FROM cms_collections WHERE name = 'events'
+      `) as { removed_at: Date | null }[];
+      expect(removed.removed_at).not.toBeNull();
+    });
+  });
+
+  test("refuses a ref to a collection the publish doesn't declare", async () => {
+    await withDatabase("dangling-ref", async (sql) => {
+      const faqBlock = block(
+        "faq",
+        { label: "FAQ" },
+        { questions: ref("faqs", { many: true }) },
+      );
+      await expect(
+        publish(sql, { blocks: [faqBlock], pageTypes: [], slots: [] }),
+      ).rejects.toThrow(
+        'Block "faq" has a ref to collection "faqs", which this publish doesn\'t declare',
+      );
     });
   });
 });
