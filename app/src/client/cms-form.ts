@@ -746,18 +746,16 @@ const canAddRow = (list: Element, items: Element): boolean => {
  * programmatic click ignores `aria-disabled` just as it ignores `disabled`.
  */
 const syncListAdd = (list: Element, items?: Element | null): void => {
-  const add = list.querySelector<HTMLButtonElement>(":scope > [data-list-add]");
-  if (!add) return;
   const max = listMax(list);
-  if (max === null) {
-    add.removeAttribute("aria-disabled");
-    return;
-  }
-  const container = items ?? listRows(list);
-  if ((container?.children.length ?? 0) >= max) {
-    add.setAttribute("aria-disabled", "true");
-  } else {
-    add.removeAttribute("aria-disabled");
+  const count = (items ?? listRows(list))?.children.length ?? 0;
+  // A ref list's Add all is at its limit exactly when Add is.
+  for (const add of Array.from(
+    list.querySelectorAll(
+      ":scope > [data-list-add], :scope > [data-list-add-all]",
+    ),
+  )) {
+    if (max !== null && count >= max) add.setAttribute("aria-disabled", "true");
+    else add.removeAttribute("aria-disabled");
   }
 };
 
@@ -968,6 +966,43 @@ const wireControls = (form: HTMLFormElement): void => {
           editor,
         );
       }
+      return;
+    }
+
+    // A ref list's Add all: every record the picker offers that no row holds
+    // yet, filling an empty row before adding one, up to the list's maximum.
+    const addAll = target.closest("[data-list-add-all]");
+    if (addAll) {
+      event.preventDefault();
+      const list = addAll.closest("[data-list]");
+      const items = list && listRows(list);
+      const template = list?.querySelector<HTMLTemplateElement>(
+        ":scope > [data-list-template]",
+      );
+      if (!list || !items || !template) return;
+      const pickers = () =>
+        Array.from(
+          items.querySelectorAll<HTMLSelectElement>(
+            ":scope > [data-list-item] > [data-field] > [data-ref-input]",
+          ),
+        );
+      const held = new Set(pickers().map((picker) => picker.value));
+      for (const option of Array.from(
+        template.content.querySelectorAll("option"),
+      )) {
+        if (!option.value || held.has(option.value)) continue;
+        let picker = pickers().find((candidate) => !candidate.value);
+        if (!picker) {
+          if (!canAddRow(list, items)) break;
+          items.append(template.content.cloneNode(true));
+          picker = pickers().pop();
+        }
+        if (!picker) break;
+        picker.value = option.value;
+        // So the preview guard sees the form change, as a pick would.
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      syncListAdd(list, items);
       return;
     }
 

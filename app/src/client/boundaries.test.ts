@@ -121,7 +121,14 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // moves a neighbour around the row so nothing is rebuilt or renumbered. It
 // measures 17,763, so the old budget had no room for this. 18,000 keeps a few
 // lines' headroom; raise it again only with the same arithmetic written down.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_000;
+//
+// This rise, 18,000 → 18,600, is a many ref's Add all: one click fills the
+// list with every record its picker offers, filling empty rows before adding
+// one, skipping records already picked and stopping at the maximum, and the
+// Add-limit state now covers that button as well. It measured 17,866 before
+// and 18,476 after. 18,600 keeps a few lines' headroom; raise it again only
+// with the same arithmetic written down.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_600;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,

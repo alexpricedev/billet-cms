@@ -162,6 +162,32 @@ describe("ref", () => {
     click(rows[0].querySelector("[data-list-down]"));
     expect(read()).toEqual({ speakers: [C, A, B] });
   });
+
+  test("Add all fills the empty row, then adds every record not yet picked", () => {
+    render(ref("people", { many: true }).metadata("speakers"), []);
+    click(document.querySelector("[data-list-add-all]"));
+    expect(read()).toEqual({ speakers: [A, B, C] });
+
+    render(ref("people", { many: true }).metadata("speakers"), [C]);
+    click(document.querySelector("[data-list-add-all]"));
+    expect(read()).toEqual({ speakers: [C, A, B] });
+  });
+
+  test("Add all stops at the maximum and marks both buttons", () => {
+    render(ref("people", { many: true, max: 2 }).metadata("speakers"), [B]);
+    click(document.querySelector("[data-list-add-all]"));
+    expect(read()).toEqual({ speakers: [B, A] });
+    for (const button of Array.from(
+      document.querySelectorAll("[data-list-add], [data-list-add-all]"),
+    )) {
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+    }
+  });
+
+  test("only a ref list gets Add all", () => {
+    render(list(text()).metadata("tags"), ["one"]);
+    expect(document.querySelector("[data-list-add-all]")).toBeNull();
+  });
 });
 
 describe("list rows move up and down", () => {

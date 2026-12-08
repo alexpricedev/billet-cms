@@ -817,6 +817,20 @@ h1 {
   }
 }
 
+/* A ref list carries Add all beside Add: two columns, with every other part
+   of the field (rows, errors, help) spanning both. */
+.cms-field:has(> [data-list-add-all]) {
+  grid-template-columns: auto 1fr;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > .cms-list-add {
+    grid-column: auto;
+  }
+}
+
 /* The list field is a grid, so a button that doesn't say otherwise stretches to
    the full column width. */
 .cms-list-add,

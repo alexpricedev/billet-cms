@@ -1674,6 +1674,20 @@ export const FieldControl = ({
           >
             Add item
           </button>
+          {/* A many ref is a list of single picks, so "every record" is one
+              click: the client fills empty rows, then adds rows, skipping
+              records already picked and stopping at the maximum. */}
+          {itemField.kind === "ref" && (
+            <button
+              type="button"
+              className="cms-list-add"
+              data-list-add-all
+              aria-disabled={atMax ? "true" : undefined}
+              aria-label={`Add every record to ${listLabel}`}
+            >
+              Add all
+            </button>
+          )}
           <FieldErrors errors={errors} id={errorId} />
           <FieldHelp help={help} id={helpId} />
         </fieldset>
