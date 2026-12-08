@@ -139,12 +139,13 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // later blocks, the Add block control) slides up into the gap. It measured
 // 18,767 before and 18,933 after.
 //
-// This rise, 19,100 → 19,800, is the removed row or block fading out: an
-// inert, aria-hidden copy outside the form fades where it stood (its selects'
-// choices copied across, which a clone drops, and its ids and `data-*` hooks
-// stripped so no query counts it) while the content below slides up. The real
-// element is gone before the fade starts. It measured 18,933 before and 19,634
-// after.
+// This rise, 19,100 → 19,800, is the removed row or block's exit: an inert,
+// aria-hidden copy takes its place, fades, then closes its gap, so what was
+// below moves up with the space rather than over it. Its selects' choices are
+// copied across (a clone drops them) and its ids, names and `data-*` hooks are
+// stripped so nothing counts or submits it; the Add limit counts real rows for
+// the same reason. The real element is gone before the copy appears. It
+// measured 18,933 before and 19,700 after.
 const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_800;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the

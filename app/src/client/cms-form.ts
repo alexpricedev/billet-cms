@@ -745,60 +745,63 @@ const slideFrom = (els: Element[], change: () => void): void => {
 };
 
 /**
- * Remove `el` at once, leaving a copy of it fading out where it was while what
- * was below slides up. The copy is inert, hidden from assistive tech and
- * outside the form, so nothing reads or submits it; the real element is
- * already gone, so a save mid-fade does not include it.
+ * Remove `el` at once, leaving a copy in its place that fades and then closes
+ * its gap, so what was below moves up only as the space shrinks and nothing
+ * overlaps. The real element is gone before the copy appears, so a save
+ * mid-animation does not include it; the copy is inert, hidden from assistive
+ * tech, and carries no id, `name` or `data-*` hook, so nothing reads, counts
+ * or submits it. Skipped under reduced motion and where `animate` is missing
+ * (the tests' DOM).
  */
 const removeWithFade = (el: Element, remove: () => void): void => {
-  const box = el.getBoundingClientRect();
   const ghost = el.cloneNode(true) as HTMLElement;
-  slideFrom(below(el), remove);
-  if (!ghost.animate || matchMedia("(prefers-reduced-motion: reduce)").matches)
-    return;
+  const height = el.getBoundingClientRect().height;
+  const animate =
+    "animate" in ghost &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (animate) el.before(ghost);
+  remove();
+  if (!animate) return;
   // A clone keeps inputs' values but not a select's current choice.
   const picks = el.querySelectorAll("select");
   ghost.querySelectorAll("select").forEach((select, i) => {
     select.value = picks[i]?.value ?? "";
   });
-  // Picture only: no id or `data-*` hook, so no query that counts blocks,
-  // rows or fields anywhere on the page finds the copy.
   for (const node of [ghost, ...Array.from(ghost.querySelectorAll("*"))]) {
     for (const { name } of Array.from(node.attributes)) {
-      if (name === "id" || name.startsWith("data-")) node.removeAttribute(name);
+      if (/^(id|name|data-.*)$/.test(name)) node.removeAttribute(name);
     }
   }
   ghost.inert = true;
   ghost.setAttribute("aria-hidden", "true");
   Object.assign(ghost.style, {
-    left: `${box.left}px`,
-    margin: "0",
+    boxSizing: "border-box",
+    overflow: "hidden",
     pointerEvents: "none",
-    position: "fixed",
-    top: `${box.top}px`,
-    width: `${box.width}px`,
   });
-  document.body.append(ghost);
-  ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 180,
-    easing: "ease-out",
-  }).onfinish = () => ghost.remove();
+  const shut = {
+    borderBottomWidth: "0px",
+    borderTopWidth: "0px",
+    height: "0px",
+    marginBottom: "0px",
+    marginTop: "0px",
+    opacity: 0,
+    paddingBottom: "0px",
+    paddingTop: "0px",
+  };
+  ghost.animate(
+    [
+      { height: `${height}px`, opacity: 1 },
+      { height: `${height}px`, offset: 0.4, opacity: 0 },
+      shut,
+    ],
+    { duration: 300, easing: "ease-in-out" },
+  ).onfinish = () => ghost.remove();
 };
 
-/**
- * What moves up when `el` goes: its later siblings, then its container's (a
- * list's Add buttons, the Add block control), so nothing under it jumps into
- * the place a sliding row still occupies.
- */
-const below = (el: Element): Element[] => {
-  const out: Element[] = [];
-  for (const start of [el, el.parentElement]) {
-    for (let n = start?.nextElementSibling; n; n = n.nextElementSibling) {
-      out.push(n);
-    }
-  }
-  return out;
-};
+/** Real rows only: a removed row's fading copy is not one. */
+const rowCount = (items: Element): number =>
+  items.querySelectorAll(":scope > [data-list-item]").length;
 
 /** The rows container and parsed maximum of a list element. */
 const listRows = (list: Element): Element | null =>
@@ -812,7 +815,7 @@ const listMax = (list: Element): number | null => {
 /** A list at its maximum can't take another row. */
 const canAddRow = (list: Element, items: Element): boolean => {
   const max = listMax(list);
-  return max === null || items.children.length < max;
+  return max === null || rowCount(items) < max;
 };
 
 /**
@@ -826,7 +829,8 @@ const canAddRow = (list: Element, items: Element): boolean => {
  */
 const syncListAdd = (list: Element, items?: Element | null): void => {
   const max = listMax(list);
-  const count = (items ?? listRows(list))?.children.length ?? 0;
+  const container = items ?? listRows(list);
+  const count = container ? rowCount(container) : 0;
   // A ref list's Add all is at its limit exactly when Add is.
   for (const add of Array.from(
     list.querySelectorAll(
