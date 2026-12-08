@@ -721,6 +721,30 @@ const FOCUSABLE = "input, select, textarea, button, [contenteditable], a[href]";
 const firstControl = (row: Element | null): HTMLElement | null =>
   row ? row.querySelector<HTMLElement>(FOCUSABLE) : null;
 
+/**
+ * Swap two siblings with `move`, then slide each from where it was to where
+ * it now is (measure, move, animate the difference back to zero). Motion only:
+ * the DOM order is already final, so a save mid-slide reads the new order.
+ * Skipped when the reader asked for less motion, and where `animate` is
+ * missing (the tests' DOM).
+ */
+const slideSwap = (a: Element, b: Element, move: () => void): void => {
+  const was = [a, b].map((el) => el.getBoundingClientRect().top);
+  move();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  [a, b].forEach((el, i) => {
+    el.animate?.(
+      [
+        {
+          transform: `translateY(${was[i] - el.getBoundingClientRect().top}px)`,
+        },
+        { transform: "none" },
+      ],
+      { duration: 180, easing: "ease-out" },
+    );
+  });
+};
+
 /** The rows container and parsed maximum of a list element. */
 const listRows = (list: Element): Element | null =>
   list.querySelector(":scope > [data-list-items]");
@@ -1105,7 +1129,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveUp.closest("[data-cms-block]");
       const previous = block?.previousElementSibling;
       if (block && previous) {
-        block.parentElement?.insertBefore(block, previous);
+        slideSwap(block, previous, () => block.after(previous));
         firstControl(block)?.focus();
       }
       return;
@@ -1117,7 +1141,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveDown.closest("[data-cms-block]");
       const next = block?.nextElementSibling;
       if (block && next) {
-        block.parentElement?.insertBefore(next, block);
+        slideSwap(block, next, () => block.before(next));
         firstControl(block)?.focus();
       }
       return;
@@ -1132,10 +1156,12 @@ const wireControls = (form: HTMLFormElement): void => {
       const item = rowMove.closest("[data-list-item]");
       if (rowMove.hasAttribute("data-list-up")) {
         const previous = item?.previousElementSibling;
-        if (item && previous) item.after(previous);
+        if (item && previous) {
+          slideSwap(item, previous, () => item.after(previous));
+        }
       } else {
         const next = item?.nextElementSibling;
-        if (item && next) item.before(next);
+        if (item && next) slideSwap(item, next, () => item.before(next));
       }
       return;
     }

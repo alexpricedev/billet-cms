@@ -128,7 +128,12 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // Add-limit state now covers that button as well. It measured 17,866 before
 // and 18,476 after. 18,600 keeps a few lines' headroom; raise it again only
 // with the same arithmetic written down.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_600;
+//
+// This rise, 18,600 → 18,900, is the slide on Up/Down: a moved row or block
+// animates from where it was (measure, swap, `animate` the offset back to
+// zero), skipped under reduced motion. Presentation only; the DOM order is
+// final before it starts. It measured 18,476 before and 18,767 after.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_900;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,
