@@ -63,6 +63,8 @@ const pageTypeRecord = (
   requiredBlocks: [],
   limits: {},
   jsonSchema: {},
+  fields: [],
+  fieldsJsonSchema: null,
   removedAt: null,
 });
 

@@ -495,6 +495,41 @@ const videoValue = (control: Element): unknown => {
   return keepEmpty ? { url: "", title: "" } : undefined;
 };
 
+const inputIn = (control: Element, selector: string): string =>
+  control.querySelector<HTMLInputElement | HTMLSelectElement>(selector)
+    ?.value ?? "";
+
+/** A date or a pick from a fixed set: the control's string, or nothing. */
+const stringValue = (control: Element, selector: string): string | undefined =>
+  inputIn(control, selector) || undefined;
+
+/**
+ * A number input's value. Something the browser could not read as a number
+ * is posted as the text, so the save is refused with the field named rather
+ * than the field quietly saving as empty.
+ */
+const numberValue = (control: Element): number | string | undefined => {
+  const raw = inputIn(control, "[data-number-input]").trim();
+  if (raw === "") return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : raw;
+};
+
+const booleanValue = (control: Element): boolean =>
+  control.querySelector<HTMLInputElement>("[data-boolean-input]")?.checked ===
+  true;
+
+/** A select: one value, or with `many` the ticked values in declared order. */
+const selectValue = (control: Element): unknown =>
+  control.hasAttribute("data-select-many")
+    ? Array.from(
+        control.querySelectorAll<HTMLInputElement>(
+          "[data-select-option]:checked",
+        ),
+        (box) => box.value,
+      )
+    : stringValue(control, "[data-select-input]");
+
 const listValue = (control: Element): unknown[] => {
   // `:scope >` so a nested list's items are not read as this list's own; a
   // plain descendant selector matches them too, and one list would swallow the
@@ -552,6 +587,16 @@ const readControl = (control: Element): unknown => {
       return listValue(control);
     case "group":
       return groupValue(control);
+    case "date":
+      return stringValue(control, "[data-date-input]");
+    case "number":
+      return numberValue(control);
+    case "boolean":
+      return booleanValue(control);
+    case "select":
+      return selectValue(control);
+    case "ref":
+      return stringValue(control, "[data-ref-input]");
     default:
       return undefined;
   }
@@ -599,7 +644,20 @@ export const buildContent = (form: HTMLFormElement): Record<string, unknown> =>
  */
 export const buildPageContent = (
   form: HTMLFormElement,
-): Record<string, unknown> => ({ blocks: readPageBlocks(form).blocks });
+): Record<string, unknown> =>
+  withPageFields(form, { blocks: readPageBlocks(form).blocks });
+
+/**
+ * Add the page type's own fields, read from their Details section, when the
+ * form has one. A page type without fields posts `{ blocks }` as it always did.
+ */
+const withPageFields = (
+  form: HTMLFormElement,
+  content: Record<string, unknown>,
+): Record<string, unknown> => {
+  const scope = form.querySelector("[data-cms-page-fields]");
+  return scope ? { ...content, fields: readFieldsIn(scope, false) } : content;
+};
 
 const readPageBlocks = (
   form: HTMLFormElement,
@@ -663,6 +721,88 @@ const FOCUSABLE = "input, select, textarea, button, [contenteditable], a[href]";
 const firstControl = (row: Element | null): HTMLElement | null =>
   row ? row.querySelector<HTMLElement>(FOCUSABLE) : null;
 
+/**
+ * Run `change`, then slide each of `els` from where it was to where it now is
+ * (measure, change, animate the difference back to zero): a swapped pair on
+ * Up/Down, and what follows a removed row or block. Motion only: the DOM is
+ * already final, so a save mid-slide reads the new content. Skipped when the
+ * reader asked for less motion, and where `animate` is missing (the tests'
+ * DOM).
+ */
+const slideFrom = (els: Element[], change: () => void): void => {
+  const was = els.map((el) => el.getBoundingClientRect().top);
+  change();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  els.forEach((el, i) => {
+    const by = was[i] - el.getBoundingClientRect().top;
+    if (by) {
+      el.animate?.(
+        [{ transform: `translateY(${by}px)` }, { transform: "none" }],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
+  });
+};
+
+/**
+ * Remove `el` at once, leaving a copy in its place that fades and then closes
+ * its gap, so what was below moves up only as the space shrinks and nothing
+ * overlaps. The real element is gone before the copy appears, so a save
+ * mid-animation does not include it; the copy is inert, hidden from assistive
+ * tech, and carries no id, `name` or `data-*` hook, so nothing reads, counts
+ * or submits it. Skipped under reduced motion and where `animate` is missing
+ * (the tests' DOM).
+ */
+const removeWithFade = (el: Element, remove: () => void): void => {
+  const ghost = el.cloneNode(true) as HTMLElement;
+  const height = el.getBoundingClientRect().height;
+  const animate =
+    "animate" in ghost &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (animate) el.before(ghost);
+  remove();
+  if (!animate) return;
+  // A clone keeps inputs' values but not a select's current choice.
+  const picks = el.querySelectorAll("select");
+  ghost.querySelectorAll("select").forEach((select, i) => {
+    select.value = picks[i]?.value ?? "";
+  });
+  for (const node of [ghost, ...Array.from(ghost.querySelectorAll("*"))]) {
+    for (const { name } of Array.from(node.attributes)) {
+      if (/^(id|name|data-.*)$/.test(name)) node.removeAttribute(name);
+    }
+  }
+  ghost.inert = true;
+  ghost.setAttribute("aria-hidden", "true");
+  Object.assign(ghost.style, {
+    boxSizing: "border-box",
+    overflow: "hidden",
+    pointerEvents: "none",
+  });
+  const shut = {
+    borderBottomWidth: "0px",
+    borderTopWidth: "0px",
+    height: "0px",
+    marginBottom: "0px",
+    marginTop: "0px",
+    opacity: 0,
+    paddingBottom: "0px",
+    paddingTop: "0px",
+  };
+  ghost.animate(
+    [
+      { height: `${height}px`, opacity: 1 },
+      { height: `${height}px`, offset: 0.4, opacity: 0 },
+      shut,
+    ],
+    { duration: 300, easing: "ease-in-out" },
+  ).onfinish = () => ghost.remove();
+};
+
+/** Real rows only: a removed row's fading copy is not one. */
+const rowCount = (items: Element): number =>
+  items.querySelectorAll(":scope > [data-list-item]").length;
+
 /** The rows container and parsed maximum of a list element. */
 const listRows = (list: Element): Element | null =>
   list.querySelector(":scope > [data-list-items]");
@@ -675,7 +815,7 @@ const listMax = (list: Element): number | null => {
 /** A list at its maximum can't take another row. */
 const canAddRow = (list: Element, items: Element): boolean => {
   const max = listMax(list);
-  return max === null || items.children.length < max;
+  return max === null || rowCount(items) < max;
 };
 
 /**
@@ -688,18 +828,17 @@ const canAddRow = (list: Element, items: Element): boolean => {
  * programmatic click ignores `aria-disabled` just as it ignores `disabled`.
  */
 const syncListAdd = (list: Element, items?: Element | null): void => {
-  const add = list.querySelector<HTMLButtonElement>(":scope > [data-list-add]");
-  if (!add) return;
   const max = listMax(list);
-  if (max === null) {
-    add.removeAttribute("aria-disabled");
-    return;
-  }
   const container = items ?? listRows(list);
-  if ((container?.children.length ?? 0) >= max) {
-    add.setAttribute("aria-disabled", "true");
-  } else {
-    add.removeAttribute("aria-disabled");
+  const count = container ? rowCount(container) : 0;
+  // A ref list's Add all is at its limit exactly when Add is.
+  for (const add of Array.from(
+    list.querySelectorAll(
+      ":scope > [data-list-add], :scope > [data-list-add-all]",
+    ),
+  )) {
+    if (max !== null && count >= max) add.setAttribute("aria-disabled", "true");
+    else add.removeAttribute("aria-disabled");
   }
 };
 
@@ -913,6 +1052,43 @@ const wireControls = (form: HTMLFormElement): void => {
       return;
     }
 
+    // A ref list's Add all: every record the picker offers that no row holds
+    // yet, filling an empty row before adding one, up to the list's maximum.
+    const addAll = target.closest("[data-list-add-all]");
+    if (addAll) {
+      event.preventDefault();
+      const list = addAll.closest("[data-list]");
+      const items = list && listRows(list);
+      const template = list?.querySelector<HTMLTemplateElement>(
+        ":scope > [data-list-template]",
+      );
+      if (!list || !items || !template) return;
+      const pickers = () =>
+        Array.from(
+          items.querySelectorAll<HTMLSelectElement>(
+            ":scope > [data-list-item] > [data-field] > [data-ref-input]",
+          ),
+        );
+      const held = new Set(pickers().map((picker) => picker.value));
+      for (const option of Array.from(
+        template.content.querySelectorAll("option"),
+      )) {
+        if (!option.value || held.has(option.value)) continue;
+        let picker = pickers().find((candidate) => !candidate.value);
+        if (!picker) {
+          if (!canAddRow(list, items)) break;
+          items.append(template.content.cloneNode(true));
+          picker = pickers().pop();
+        }
+        if (!picker) break;
+        picker.value = option.value;
+        // So the preview guard sees the form change, as a pick would.
+        picker.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      syncListAdd(list, items);
+      return;
+    }
+
     const add = target.closest("[data-list-add]");
     if (add) {
       event.preventDefault();
@@ -997,11 +1173,13 @@ const wireControls = (form: HTMLFormElement): void => {
       const pageContent = block.closest("[data-cms-page-content]");
       // A flagged block is uneditable, so its removal is recorded as a marker
       // rather than by serializing it; everything else is simply detached.
-      if (block.hasAttribute("data-block-unavailable")) {
-        markBlockRemoved(form, block);
-      } else {
-        block.remove();
-      }
+      removeWithFade(block, () => {
+        if (block.hasAttribute("data-block-unavailable")) {
+          markBlockRemoved(form, block);
+        } else {
+          block.remove();
+        }
+      });
       syncBlockAdds(pageContent);
       return;
     }
@@ -1012,7 +1190,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveUp.closest("[data-cms-block]");
       const previous = block?.previousElementSibling;
       if (block && previous) {
-        block.parentElement?.insertBefore(block, previous);
+        slideFrom([block, previous], () => block.after(previous));
         firstControl(block)?.focus();
       }
       return;
@@ -1024,8 +1202,27 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveDown.closest("[data-cms-block]");
       const next = block?.nextElementSibling;
       if (block && next) {
-        block.parentElement?.insertBefore(next, block);
+        slideFrom([block, next], () => block.before(next));
         firstControl(block)?.focus();
+      }
+      return;
+    }
+
+    // A list row moves by moving its neighbour around it, so the row — and
+    // the button the editor pressed — never leaves the document and keeps
+    // focus for the next press.
+    const rowMove = target.closest("[data-list-up], [data-list-down]");
+    if (rowMove) {
+      event.preventDefault();
+      const item = rowMove.closest("[data-list-item]");
+      if (rowMove.hasAttribute("data-list-up")) {
+        const previous = item?.previousElementSibling;
+        if (item && previous) {
+          slideFrom([item, previous], () => item.after(previous));
+        }
+      } else {
+        const next = item?.nextElementSibling;
+        if (item && next) slideFrom([item, next], () => item.before(next));
       }
       return;
     }
@@ -1044,7 +1241,7 @@ const wireControls = (form: HTMLFormElement): void => {
     // around it rather than nothing (the row is detached afterwards).
     const next = item.nextElementSibling;
     const previous = item.previousElementSibling;
-    item.remove();
+    removeWithFade(item, () => item.remove());
     if (list) syncListAdd(list);
 
     const nextFocus: HTMLElement | null | undefined =
@@ -1423,7 +1620,7 @@ const wireForm = (form: HTMLFormElement): void => {
     // A page form's content is `{ blocks: [...] }`; a slot form's is its fields.
     if (form.querySelector("[data-cms-page-content]")) {
       const { blocks, dropped } = readPageBlocks(form);
-      hidden.value = JSON.stringify({ blocks });
+      hidden.value = JSON.stringify(withPageFields(form, { blocks }));
       // Tell the server which empty blocks were left out, so it can say so.
       const droppedField =
         form.querySelector<HTMLInputElement>("[data-cms-dropped]");

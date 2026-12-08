@@ -9,9 +9,11 @@
 import { z } from "zod";
 import {
   type BlockLimit,
+  type CollectionOrder,
   hashJson,
   STORED_SCHEMA_FORMAT,
   STORED_SCHEMA_FORMAT_VERSION,
+  type StoredCollection,
   type StoredPageType,
   type StoredSchema,
 } from "../contract";
@@ -202,6 +204,12 @@ export interface PageTypeOptions {
   requiredBlocks?: readonly BlockDefinitionShape[];
   /** Per-block limits, such as `{ hero: { max: 1, position: "top" } }`. */
   limits?: Record<string, BlockLimit>;
+  /**
+   * Typed fields every page of this type carries beside its blocks: an
+   * article's kind, date, author and summary. They draft and publish with the
+   * page, and `listPages` can filter and sort on them.
+   */
+  fields?: BlockFields;
 }
 
 export interface PageTypeDefinition {
@@ -212,6 +220,8 @@ export interface PageTypeDefinition {
   readonly allowedBlocks: readonly BlockDefinitionShape[];
   readonly requiredBlocks: readonly BlockDefinitionShape[];
   readonly limits: Record<string, BlockLimit>;
+  /** The page type's own fields; absent or empty when it declares none. */
+  readonly fields?: BlockFields;
 }
 
 /**
@@ -254,12 +264,18 @@ export const pageType = (
     assertMinMax(limit.min, limit.max, label);
   }
 
+  const fields = options.fields ?? {};
+  for (const fieldName of Object.keys(fields)) {
+    assertName(fieldName, "field", { context: `in page type "${name}"` });
+  }
+
   return {
     kind: "pageType",
     name,
     allowedBlocks,
     requiredBlocks,
     limits,
+    fields,
     ...(options.label !== undefined ? { label: options.label } : {}),
     ...(options.help !== undefined ? { help: options.help } : {}),
   };
@@ -335,6 +351,152 @@ export const section = (
     name,
     paths,
     ...(label !== undefined ? { label } : {}),
+  };
+};
+
+/** How a collection is ordered by default, as declared. */
+export type CollectionOrderOption =
+  | "manual"
+  | { field: string; direction?: "asc" | "desc" };
+
+export interface CollectionOptions<F extends BlockFields> {
+  /** The human name the CMS shows ("FAQs"). Defaults to the humanised name. */
+  label?: string;
+  help?: string;
+  /** The record's fields, declared with the same vocabulary as a block's. */
+  fields: F;
+  /**
+   * The text field that names a record in the CMS: its list, its search and
+   * every ref picker. Defaults to the first `text()` field.
+   */
+  title?: keyof F & string;
+  /**
+   * The default order: `"manual"` (editors drag records into order, the
+   * default) or a field to sort by, such as `{ field: "start" }` for events.
+   */
+  order?: CollectionOrderOption;
+  /**
+   * The site path the CMS's Preview button opens for a record, such as the
+   * page that lists the collection. Defaults to the site root.
+   */
+  previewPath?: string;
+}
+
+export interface CollectionDefinition<F extends BlockFields = BlockFields> {
+  readonly kind: "collection";
+  readonly name: string;
+  readonly label: string;
+  readonly help?: string;
+  readonly fields: F;
+  readonly titleField: string;
+  readonly order: CollectionOrder;
+  readonly previewPath: string;
+}
+
+/** The kinds a collection can sort by: values with a natural order. */
+const SORTABLE_KINDS = new Set(["text", "date", "number", "boolean", "select"]);
+
+const humaniseName = (name: string): string => {
+  const words = name.replace(/[-_]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * Define a collection: records many pages share, each with a stable id, edited
+ * on its own screen with draft, preview and publish per record.
+ *
+ * ```ts
+ * export const faqs = collection("faqs", {
+ *   label: "FAQs",
+ *   fields: {
+ *     question: text({ max: 200 }),
+ *     answer: richText(),
+ *     category: ref("faq-categories"),
+ *   },
+ * });
+ * ```
+ *
+ * A block points at records with `ref("faqs")`; the site reads them with
+ * `listRecords`, `getRecord` and `getRecords`.
+ */
+export const collection = <F extends BlockFields>(
+  name: string,
+  options: CollectionOptions<F>,
+): CollectionDefinition<F> => {
+  assertName(name, "collection");
+  const fields = options?.fields;
+  if (typeof fields !== "object" || fields === null) {
+    throw new Error(`Collection "${name}" must declare its fields`);
+  }
+  const entries = Object.entries(fields);
+  if (entries.length === 0) {
+    throw new Error(`Collection "${name}" needs at least one field`);
+  }
+  for (const [fieldName] of entries) {
+    assertName(fieldName, "field", { context: `in collection "${name}"` });
+  }
+
+  const label = options.label ?? humaniseName(name);
+  if (typeof label !== "string" || label.trim() === "") {
+    throw new Error(`Collection "${name}" must have a non-empty label`);
+  }
+
+  const titleField =
+    options.title ?? entries.find(([, field]) => field.kind === "text")?.[0];
+  if (titleField === undefined) {
+    throw new Error(
+      `Collection "${name}" has no text field to name its records; add one or set title`,
+    );
+  }
+  const title = fields[titleField];
+  if (title === undefined || title.kind !== "text") {
+    throw new Error(
+      `Collection "${name}" title "${titleField}" must name one of its text() fields`,
+    );
+  }
+
+  const declared = options.order ?? "manual";
+  let order: CollectionOrder;
+  if (declared === "manual") {
+    order = { field: null, direction: "asc" };
+  } else {
+    const field = fields[declared.field];
+    if (field === undefined) {
+      throw new Error(
+        `Collection "${name}" orders by "${declared.field}", which is not one of its fields`,
+      );
+    }
+    if (!SORTABLE_KINDS.has(field.kind) || field.metadata("x").many) {
+      throw new Error(
+        `Collection "${name}" cannot order by "${declared.field}": a ${field.kind} field has no single value to sort`,
+      );
+    }
+    const direction = declared.direction ?? "asc";
+    if (direction !== "asc" && direction !== "desc") {
+      throw new Error(
+        `Collection "${name}" order direction must be "asc" or "desc"`,
+      );
+    }
+    order = { field: declared.field, direction };
+  }
+
+  const previewPath = options.previewPath ?? "/";
+  if (sameOriginPath(previewPath) === null) {
+    throw new Error(
+      `Collection "${name}" has an invalid previewPath ${JSON.stringify(options.previewPath)}: ` +
+        'it must be a same-origin path starting with "/" (not "//" and without a backslash)',
+    );
+  }
+
+  return {
+    kind: "collection",
+    name,
+    label: label.trim(),
+    fields,
+    titleField,
+    order,
+    previewPath,
+    ...(options.help !== undefined ? { help: options.help } : {}),
   };
 };
 
@@ -431,6 +593,61 @@ export const blockStoredSchema = (
   };
 };
 
+/** The Zod schema for one record's stored content: just its fields. */
+export const collectionContentSchema = (
+  definition: Pick<CollectionDefinition, "fields">,
+): z.ZodType => z.strictObject(fieldShape(definition.fields));
+
+/** The same schema for a read: unknown keys are stripped (Q4). */
+export const collectionContentReadSchema = (
+  definition: Pick<CollectionDefinition, "fields">,
+): z.ZodType => z.object(readFieldShape(definition.fields));
+
+/** Flatten a collection to the document stored in `cms_collections`. */
+export const collectionStoredSchema = (
+  definition: CollectionDefinition,
+): StoredCollection => {
+  const jsonSchema = z.toJSONSchema(
+    collectionContentSchema(definition),
+  ) as Record<string, unknown>;
+  const fields = Object.entries(definition.fields).map(([name, field]) =>
+    field.metadata(name),
+  );
+  const { label, titleField, order, previewPath, help } = definition;
+
+  return {
+    format: STORED_SCHEMA_FORMAT,
+    version: STORED_SCHEMA_FORMAT_VERSION,
+    name: definition.name,
+    label,
+    titleField,
+    order,
+    previewPath,
+    jsonSchema,
+    fields,
+    schemaHash: hashJson({
+      jsonSchema,
+      fields,
+      label,
+      help,
+      titleField,
+      order,
+      previewPath,
+    }),
+    ...(help !== undefined ? { help } : {}),
+  };
+};
+
+/** The Zod schema for a page's own `fields` object. */
+export const pageFieldsSchema = (
+  definition: Pick<PageTypeDefinition, "fields">,
+): z.ZodType => z.strictObject(fieldShape(definition.fields ?? {}));
+
+/** The same schema for a read: unknown keys are stripped (Q4). */
+export const pageFieldsReadSchema = (
+  definition: Pick<PageTypeDefinition, "fields">,
+): z.ZodType => z.object(readFieldShape(definition.fields ?? {}));
+
 /** Flatten a page type to the document stored in `cms_page_types`. */
 export const pageTypeStoredSchema = (
   definition: PageTypeDefinition,
@@ -441,6 +658,19 @@ export const pageTypeStoredSchema = (
   const allowedBlocks = definition.allowedBlocks.map(({ name }) => name);
   const requiredBlocks = definition.requiredBlocks.map(({ name }) => name);
   const { limits } = definition;
+  const declaredFields = Object.entries(definition.fields ?? {});
+  // Only a page type that declares fields carries them, so the hash of one
+  // that doesn't — every page type before contract 0.14 — is unchanged and an
+  // upgrade does not republish it for nothing.
+  const typed =
+    declaredFields.length > 0
+      ? {
+          fields: declaredFields.map(([name, field]) => field.metadata(name)),
+          fieldsJsonSchema: z.toJSONSchema(
+            pageFieldsSchema(definition),
+          ) as Record<string, unknown>,
+        }
+      : {};
 
   return {
     format: STORED_SCHEMA_FORMAT,
@@ -457,7 +687,9 @@ export const pageTypeStoredSchema = (
       limits,
       label: definition.label,
       help: definition.help,
+      ...typed,
     }),
+    ...typed,
     ...(definition.label !== undefined ? { label: definition.label } : {}),
     ...(definition.help !== undefined ? { help: definition.help } : {}),
   };

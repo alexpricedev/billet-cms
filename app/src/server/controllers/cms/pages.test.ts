@@ -6,6 +6,7 @@ import {
   image,
   link,
   MAX_RICH_TEXT_LIST_DEPTH,
+  number,
   type PageTypeDefinition,
   pageType,
   richText,
@@ -100,6 +101,12 @@ const photos = block(
 );
 const gallery: PageTypeDefinition = pageType("gallery", {
   allowedBlocks: [photos],
+});
+
+// A page type with fields of its own, edited in the Details section.
+const priced: PageTypeDefinition = pageType("priced", {
+  allowedBlocks: [prose],
+  fields: { price: number({ min: 0, label: "Ticket price" }) },
 });
 
 const document = {
@@ -358,6 +365,50 @@ describe("Pages controller", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("About Northwind already uses /about.");
+  });
+
+  test("edits a page type's own fields in Details, with errors beside them", async () => {
+    await seedBlockType(db, prose);
+    await seedPageType(db, priced);
+    const created = await createPage({
+      pageType: "priced",
+      url: "/tickets",
+      title: "Tickets",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const pageId = created.page.id;
+
+    const form = await pages.form(
+      createBunRequest(
+        `${ORIGIN}/cms/pages/${pageId}`,
+        { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
+        { id: pageId },
+      ),
+    );
+    const html = await form.text();
+    expect(html).toContain("data-cms-page-fields");
+    expect(html).toContain("Ticket price");
+
+    const res = await pages.save(
+      await post(
+        `/cms/pages/${pageId}`,
+        {
+          pageType: "priced",
+          url: "/tickets",
+          title: "Tickets",
+          content: JSON.stringify({
+            blocks: [{ type: "prose", body: "Hi" }],
+            fields: { price: -5 },
+          }),
+          base_revision: "",
+        },
+        `/cms/pages/${pageId}`,
+        { id: pageId },
+      ),
+    );
+    const refused = await res.text();
+    expect(refused).toContain("Use 0 or more.");
+    expect(refused).toContain('href="#cms-page-field-price"');
   });
 
   test("builds the editor from the page type's blocks and the page's settings", async () => {
@@ -1367,7 +1418,7 @@ describe("Pages controller", () => {
       `href="#block-2">Block 2 (hero): Rich text lists may nest at most ${MAX_RICH_TEXT_LIST_DEPTH} deep.</a>`,
     );
     expect(html).toMatch(
-      /id="block-2"[\s\S]{0,600}class="cms-block-alert-message" role="alert">Rich text lists may nest/,
+      /id="block-2"[\s\S]{0,1200}class="cms-block-alert-message" role="alert">Rich text lists may nest/,
     );
     // The issue is whole-block, so no field is marked and the banner must not
     // promise fields to fix.
@@ -1539,7 +1590,7 @@ describe("Pages controller", () => {
       'href="#block-2">Block 2 (hero): The hero block has to be first. Use the ↑ arrow to move it up.</a>',
     );
     expect(html).toMatch(
-      /id="block-2"[\s\S]{0,600}role="alert">The hero block has to be first. Use the ↑ arrow to move it up.</,
+      /id="block-2"[\s\S]{0,1200}role="alert">The hero block has to be first. Use the ↑ arrow to move it up.</,
     );
     // The prose block first is fine on its own; only the hero is flagged.
     expect(html).not.toMatch(
@@ -2729,13 +2780,40 @@ describe("Pages controller", () => {
 
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("<code>/about</code>");
-    expect(html).toContain("<strong>1</strong> redirect points");
-    expect(html).toContain("<strong>1</strong> page links");
-    expect(html).toContain("Other");
+    expect(html).toContain("Delete “About us”?");
+    expect(html).toContain("<code>/about</code> stops answering");
+    expect(html).toContain("1 redirect points here");
+    expect(html).toContain("<code>/old-about</code>");
+    expect(html).toContain("1 page links here");
+    expect(html).toContain(`<a href="/cms/pages/${other.page.id}">Other</a>`);
     expect(html).toContain("<code>/other</code>");
     // It confirms rather than blocks: the button posts to the delete route.
     expect(html).toContain(`action="/cms/pages/${pageId}/delete"`);
+  });
+
+  test("the delete confirm step says when nothing points at the page", async () => {
+    const created = await createPage({
+      pageType: "landing",
+      url: "/lonely",
+      title: "Lonely",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const pageId = created.page.id;
+
+    const res = await pages.confirmDelete(
+      createBunRequest(
+        `${ORIGIN}/cms/pages/${pageId}/delete`,
+        {
+          method: "GET",
+          headers: { cookie: `cms_session=${sessionId}` },
+        },
+        { id: pageId },
+      ),
+    );
+
+    const html = await res.text();
+    expect(html).toContain("Nothing else points here.");
+    expect(html).not.toContain("cms-delete-list");
   });
 
   test("the confirm step's button deletes the page", async () => {

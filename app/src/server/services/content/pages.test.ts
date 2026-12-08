@@ -418,7 +418,7 @@ describe("getPageUsage", () => {
     });
 
     const usage = await getPageUsage(target.page.id);
-    expect(usage.redirectCount).toBe(1);
+    expect(usage.redirects).toEqual(["/old-about"]);
     expect(usage.linkingPages.map((page) => page.title)).toEqual(["Other"]);
   });
 
@@ -431,7 +431,7 @@ describe("getPageUsage", () => {
     if (!page.ok) throw new Error("create failed");
 
     expect(await getPageUsage(page.page.id)).toEqual({
-      redirectCount: 0,
+      redirects: [],
       linkingPages: [],
     });
   });

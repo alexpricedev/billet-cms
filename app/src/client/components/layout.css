@@ -2,7 +2,8 @@
    The rail is the same <nav> on every page; only its variant changes.
 
    Layout contract (see components/layouts.tsx):
-   - body[data-shell="app"]  grid: rail column + content column
+   - body[data-shell="app"]  grid: rail column + content column; a footer
+     (only on Account) takes a second row under the content
    - body[data-shell="plain"] block: a quiet top bar, content, footer
    - < 900px the rail collapses into that same top bar with a menu panel. */
 
@@ -27,7 +28,7 @@
 body[data-shell="app"][data-component="layout"] {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr;
 }
 
 body[data-shell="app"] > [data-component="nav"] {
@@ -49,7 +50,7 @@ body[data-shell="app"] > .app-main:has(.cms-actions) {
 }
 
 /* Every editor ends its flow with the action bar, so the pane's own bottom
-   padding would leave a strip between the bar and the footer at full scroll.
+   padding would leave a strip under the bar at full scroll.
    Only the pane carrying the bar drops it, scoped with `:has()` so every other
    page keeps `.app-main`'s breathing room, including at the narrower
    breakpoints that redefine its padding. */
@@ -62,18 +63,18 @@ body[data-shell="app"] > .app-main:has(.cms-actions) {
   max-width: var(--content-max);
 }
 
-/* The grid above is `1fr auto`, so a pane shorter than the window is stretched
-   to fill it and the footer sits at the bottom — but that spare height lands
-   *below* the content column, a band of page between the bar and the footer
-   even with the padding gone. The column fills the pane instead and the form
-   takes the slack, so the flow's last element — the bar, on every editor —
-   closes on the footer at every scroll position. A long form has no slack: it
+/* The grid above is one `1fr` row, so a pane shorter than the window is
+   stretched to fill it — but that spare height lands *below* the content
+   column, a band of page under the bar even with the padding gone. The column
+   fills the pane instead and the form takes the slack, so the flow's last
+   element — the bar, on every editor — closes on the window's bottom edge at
+   every scroll position. A long form has no slack: it
    stays its natural height and the bar keeps its own `margin-top` above it.
 
    Only above the breakpoint: `min-height: 100%` needs `.app-main` to have a
    definite height, which it has as a stretched grid item. At 900px and below
-   the shell is `display: block`, the footer follows the content instead of the
-   window, and there is no spare row for the band to occupy — so the percentage
+   the shell is `display: block` and there is no spare row for the band to
+   occupy — so the percentage
    would resolve against `auto` and do nothing at best. `901px`, not `> 900px`:
    the last width the block shell owns is 900. */
 @media (width >= 901px) {
@@ -107,9 +108,13 @@ body[data-shell="app"] > .app-main:has(.cms-actions) {
   padding: var(--space-4) var(--space-10);
 }
 
-/* The footer takes the content row of the app shell's grid; in the block shell
-   it follows the content instead. Declared after the base rule above so the
-   specificity climbs, not falls. */
+/* Signed in, only Account carries the footer: it takes a row of its own under
+   the content column. Declared after the base rule above so the specificity
+   climbs, not falls. */
+body[data-shell="app"][data-component="layout"]:has(> footer) {
+  grid-template-rows: 1fr auto;
+}
+
 body[data-shell="app"] > footer {
   grid-column: 2;
   grid-row: 2;

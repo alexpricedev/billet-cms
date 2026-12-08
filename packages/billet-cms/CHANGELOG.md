@@ -1,5 +1,131 @@
 # Changelog
 
+## 0.7.0
+
+A site can declare **collections** — records many pages share, such as FAQs,
+people or events — and read them with `listRecords`, `getRecord` and
+`getRecords`. Five field kinds arrive with them: `date()`, `number()`,
+`boolean()`, `select()` and `ref()`. A page type can declare **typed fields of
+its own**, and `listPages` queries pages by them. The contract version moves to
+`0.14.0`, so deploy the CMS and the site together, CMS first.
+
+### Collections
+
+`collection(name, { label?, help?, fields, title?, order?, previewPath? })`
+declares one, beside the site's blocks and page types, and the publish step
+writes it to `cms_collections`:
+
+```ts
+import { collection, date, ref, richText, text } from "@alexpricedev/billet-cms/fields";
+
+export const faqs = collection("faqs", {
+  label: "FAQs",
+  fields: {
+    question: text({ max: 200 }),
+    answer: richText(),
+    category: ref("faq-categories"),
+  },
+});
+
+export const events = collection("events", {
+  order: { field: "start" },
+  previewPath: "/events",
+  fields: { title: text({ max: 120 }), start: date({ time: true }) },
+});
+
+export const collections = [faqs, events];
+```
+
+`cms.config.ts` exports `collections` beside `blocks`, `slots` and `pageTypes`.
+`title` names the field the CMS lists records by (the first text field when
+omitted). `order` is `"manual"` (the default: editors move records up and down)
+or a sortable field. `previewPath` is the site page Preview opens for a record.
+
+Each collection gets its own screen in the CMS: a searchable list, and a form
+per record with Save, Publish, Preview, Unpublish and Delete. A record has a
+stable id, and is drafted and published on its own.
+
+### New field kinds
+
+- `date()` stores `"2026-03-12"`; `date({ time: true })` stores wall-clock
+  `"2026-03-12T18:30"` with no time zone. `formatCmsDate` builds the same text
+  from a `Date`, for a filter.
+- `number({ min?, max?, integer? })`.
+- `boolean()`, a checkbox.
+- `select({ options, many?, min?, max? })` stores the option's value: one, or an
+  array with `many`. An option is a slug, or `{ value, label }`.
+- `ref(collection, { many?, min?, max? })` stores a record id, or an array of
+  them in the editor's order. A save refuses an id that names no record in that
+  collection, and a publish refuses a ref to a collection the publish doesn't
+  declare.
+
+A `list()` in a block or a record can now be reordered: each row has Up and
+Down.
+
+### Reading records on the site
+
+```ts
+import { getRecords, listRecords } from "@alexpricedev/billet-cms/server";
+
+const { records, total } = await listRecords(sql, listings, {
+  where: { directory: "ecologists", regions: "wales", cieem: true },
+  orderBy: { field: "name" },
+  limit: 20,
+  offset: 20,
+});
+
+const questions = await getRecords(sql, faqs, block.questions);
+```
+
+`where` takes equality, membership on a `many` field (a bare value), `{ in }`,
+and `gt`/`gte`/`lt`/`lte` on a number, date or text field. A filter on a field
+the collection does not declare throws. Only published records are read; a
+deleted or unpublished record drops out of `getRecords` rather than breaking the
+page. Passing the definition (not the name) types the result and parses each
+record against it. A preview token for a record shows that record's draft.
+
+### Typed page fields and `listPages`
+
+```ts
+export const article = pageType("article", {
+  allowedBlocks: [prose],
+  fields: { kind: select({ options: ["news", "guide"] }), published: date() },
+});
+
+const { pages, total } = await listPages(sql, {
+  type: "article",
+  where: { kind: "news" },
+  orderBy: { field: "published", direction: "desc" },
+  limit: 12,
+});
+```
+
+The fields draft, preview and publish with the page's blocks, under `fields` in
+the revision, and the editor fills them in a Details section. `CmsPage.fields`
+holds them.
+
+### MCP
+
+`list_collections`, `list_records`, `get_record`, `save_record` and
+`publish_record` let a script load a collection: `save_record` with no id
+creates a record. `save_page` takes `fields`. Each write counts against the
+per-grant limit of 30 a minute.
+
+### Breaking changes
+
+- **The contract version is `0.14.0`.** The CMS's boot migration creates
+  `cms_collections` and `cms_records` and adds `fields` to `cms_page_types`; a
+  site on an older plugin is refused by the new CMS, and a site on this plugin
+  is refused by an older one.
+- **`CmsPage` has a required `fields` property.** A site that builds a
+  `CmsPage` by hand (a test fixture, say) adds `fields: {}`.
+- **The preview subject can be `"record"`.** `PreviewAccess.subjectType` and
+  `ExportedRevision.targetType` are `"page" | "slot" | "record"`; code that
+  switches over them exhaustively handles the new case.
+- **The export format is version 2** and carries `records`. `cms:pull` refuses
+  a version 1 document, and `PullSummary` gains `records`.
+- **`PublishSummary` gains `collections` and `removedCollections`.**
+
 ## 0.6.0
 
 A site can declare **sections** — headings the CMS's Pages list groups pages

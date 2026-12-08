@@ -82,14 +82,18 @@ export const pickerOptionJson = (
  * image used by one page never reads "1 pages and 0 slots".
  */
 const usageSummary = (usage: MediaUsage[]): string => {
-  const pages = usage.filter((entry) => entry.kind === "page").length;
-  const slots = usage.filter((entry) => entry.kind === "slot").length;
-  return [
-    pages > 0 ? `${pages} ${pages === 1 ? "page" : "pages"}` : null,
-    slots > 0 ? `${slots} ${slots === 1 ? "slot" : "slots"}` : null,
-  ]
-    .filter(Boolean)
-    .join(" and ");
+  const counted = (kind: MediaUsage["kind"], one: string, many: string) => {
+    const count = usage.filter((entry) => entry.kind === kind).length;
+    return count > 0 ? `${count} ${count === 1 ? one : many}` : null;
+  };
+  const parts = [
+    counted("page", "page", "pages"),
+    counted("slot", "slot", "slots"),
+    counted("record", "record", "records"),
+  ].filter((part): part is string => part !== null);
+  return parts.length <= 2
+    ? parts.join(" and ")
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 };
 const FOCAL_PICKER_WIDTH = 32 * 16;
 // The picker is a click target, not a full-bleed image, so it stops at the 960
@@ -413,7 +417,7 @@ export const MediaDetail = ({
             {usage.map((entry) => (
               <li key={`${entry.kind}:${entry.id}`}>
                 <a
-                  href={`/cms/${entry.kind === "page" ? "pages" : "slots"}/${entry.id}`}
+                  href={`/cms/${{ page: "pages", slot: "slots", record: "records" }[entry.kind]}/${entry.id}`}
                 >
                   {entry.label}
                 </a>{" "}
@@ -450,7 +454,13 @@ export interface MediaDeleteConfirmProps {
   media: MediaRecord;
 }
 
-/** The confirm step before an unused image is deleted. */
+/**
+ * The confirm step before an unused image is deleted.
+ *
+ * The same card as a page's confirm step. Nothing published uses the image —
+ * the controller sends a used one back to its detail page — so there is no
+ * list here, only what the delete does.
+ */
 export const MediaDeleteConfirm = ({
   user,
   csrfToken,
@@ -476,25 +486,38 @@ export const MediaDeleteConfirm = ({
       }
       title="Delete this image?"
     />
-    <img
-      className="cms-media-delete-preview"
-      src={variantForDisplay(media, DELETE_PREVIEW_WIDTH)?.fallbackUrl ?? ""}
-      alt={media.alt}
-      width={media.width}
-      height={media.height}
-    />
-    <p>
-      This removes the image and every rendition from the bucket. It can't be
-      undone.
-    </p>
-    <form method="POST" action={`/cms/media/${media.id}/delete`}>
-      <input type="hidden" name="_csrf" value={csrfToken} />
-      <button type="submit" className="cms-delete-button">
-        Delete image
-      </button>
-      <a className="cms-delete-cancel" href={`/cms/media/${media.id}`}>
-        Cancel
-      </a>
-    </form>
+
+    <section className="cms-delete" aria-label="Confirm delete">
+      <img
+        className="cms-media-delete-preview"
+        src={variantForDisplay(media, DELETE_PREVIEW_WIDTH)?.fallbackUrl ?? ""}
+        alt={media.alt}
+        width={media.width}
+        height={media.height}
+      />
+      <ul className="cms-delete-effects">
+        <li>
+          The image and every resized copy are removed from the bucket. This
+          can't be undone.
+        </li>
+        <li>
+          A draft that still uses it asks for another image before it can
+          publish.
+        </li>
+      </ul>
+      <p className="cms-delete-none">Nothing published uses it.</p>
+
+      <div className="cms-delete-actions">
+        <form method="POST" action={`/cms/media/${media.id}/delete`}>
+          <input type="hidden" name="_csrf" value={csrfToken} />
+          <button type="submit" className="btn btn-danger-solid">
+            Delete image
+          </button>
+        </form>
+        <a className="btn btn-secondary" href={`/cms/media/${media.id}`}>
+          Cancel
+        </a>
+      </div>
+    </section>
   </Layout>
 );

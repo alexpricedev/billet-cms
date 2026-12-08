@@ -16,6 +16,10 @@
  *    transaction, under a row lock on the slot, so two saves can't both pass.
  */
 import {
+  DATE_MESSAGE,
+  DATE_PATTERN,
+  DATE_TIME_MESSAGE,
+  DATE_TIME_PATTERN,
   linkTextIssues,
   normaliseVideoContent,
   URL_PATTERN,
@@ -31,6 +35,7 @@ import { findUserById } from "../auth";
 import { db } from "../database";
 import { checkImageGuidance } from "../media/guidance";
 import { type BlockTypeRecord, getBlockTypeByName } from "./definitions";
+import { refIssues } from "./refs";
 import {
   createRevision,
   getLatestRevision,
@@ -130,6 +135,22 @@ const plainMessage = (message: string): string => {
   if (/^Invalid input: expected string, received/.test(message)) {
     return "Enter text.";
   }
+  const numberBound = message.match(
+    /^Too (big|small): expected number to be [<>]=?(-?[\d.]+)/,
+  );
+  if (numberBound) {
+    const [, which, limit] = numberBound;
+    return which === "big" ? `Use ${limit} or less.` : `Use ${limit} or more.`;
+  }
+  if (/^Invalid input: expected int, received number/.test(message)) {
+    return "Use a whole number.";
+  }
+  if (/^Invalid input: expected number, received/.test(message)) {
+    return "Enter a number.";
+  }
+  if (/^Invalid (input|option): expected (one of )?"/.test(message)) {
+    return "Choose one of the options.";
+  }
   const unknown = message.match(/^Unrecognized keys?: (.+)$/);
   if (unknown) return `Unknown field: ${unknown[1]}.`;
   if (message === "Invalid UUID") return "Enter a valid id.";
@@ -139,6 +160,8 @@ const plainMessage = (message: string): string => {
     // when it is that allowlist that failed, rather than a generic "expected
     // format" that hides what a usable link looks like.
     if (message.includes(URL_PATTERN.source)) return URL_PATTERN_MESSAGE;
+    if (message.includes(DATE_TIME_PATTERN.source)) return DATE_TIME_MESSAGE;
+    if (message.includes(DATE_PATTERN.source)) return DATE_MESSAGE;
     return "This value isn't in the expected format.";
   }
   return "This value isn't valid.";
@@ -442,6 +465,16 @@ export const saveSlotDraft = async (
       return { kind: "conflict" as const, newer: latest };
     }
 
+    // A ref has to name a record in its collection, unless the draft this
+    // save replaces already held it (`./refs`).
+    const refs = await refIssues(
+      blockType.fields,
+      content,
+      latest?.content ?? null,
+      tx,
+    );
+    if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+
     const stored = await carryRemovedFields(
       content,
       slot,
@@ -463,6 +496,9 @@ export const saveSlotDraft = async (
     return { kind: "saved" as const, revision };
   });
 
+  if (outcome.kind === "invalid") {
+    return { ok: false, reason: "invalid", issues: outcome.issues };
+  }
   if (outcome.kind === "conflict") {
     return {
       ok: false,

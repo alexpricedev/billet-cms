@@ -24,7 +24,8 @@ import {
   listPageTypes,
   listRedirects,
   listSections,
-  type PageBlock,
+  loadRecordOptions,
+  type PageContent,
   type PageRecord,
   type PageSettingsInput,
   type PageTypeRecord,
@@ -282,10 +283,11 @@ export const renderPageForm = async (
   ctx: SessionContext,
   page: PageRecord,
   pageType: PageTypeRecord | null,
-  content: PageBlock[],
+  pageContent: PageContent,
   baseRevisionId: string | null,
   extras: FormExtras = {},
 ): Promise<Response> => {
+  const content = pageContent.blocks;
   const sessionId = ctx.sessionId as string;
   const user = ctx.user as NonNullable<SessionContext["user"]>;
 
@@ -301,7 +303,7 @@ export const renderPageForm = async (
       listBlockTypes(),
       listPageTypes(),
       listPageOptions(),
-      listPickerImages(content),
+      listPickerImages(pageContent),
       getLatestRevision("page", page.id),
       pickerImageFor(socialImageId),
     ]);
@@ -346,6 +348,29 @@ export const renderPageForm = async (
   );
   const { byBlock, alerts, list } = blockErrors(contentIssues);
 
+  // A page field's issue (`fields.price`) is marked beside its control in the
+  // Details section, keyed by the top-level field that owns the control.
+  const pageFieldErrors = new Map<string, FieldError[]>();
+  for (const issue of contentIssues) {
+    const match = /^fields\.(.+)$/.exec(issue.path);
+    if (!match) continue;
+    const name = match[1].split(".")[0];
+    const errors = pageFieldErrors.get(name) ?? [];
+    errors.push({ path: match[1], message: issue.message });
+    pageFieldErrors.set(name, errors);
+  }
+
+  // The records every `ref` the form can show offers: the page's own fields
+  // and every block type the page type allows, so a block added in the
+  // browser has its options too.
+  const allowed = new Set(pageType.allowedBlocks);
+  const refOptions = await loadRecordOptions([
+    ...pageType.fields,
+    ...blockTypes
+      .filter((blockType) => allowed.has(blockType.name))
+      .flatMap((blockType) => blockType.fields),
+  ]);
+
   const settingsErrors = new Map<string, FieldError[]>();
   for (const issue of settingsIssues) {
     const list = settingsErrors.get(issue.path) ?? [];
@@ -365,6 +390,13 @@ export const renderPageForm = async (
       pageType={pageType}
       blockTypes={blockTypes}
       content={content}
+      pageFields={
+        pageType.fields.length > 0 || pageContent.fields
+          ? (pageContent.fields ?? {})
+          : undefined
+      }
+      pageFieldErrors={pageFieldErrors}
+      refOptions={refOptions}
       unavailable={findUnavailableBlocks(
         pageType,
         content,
@@ -447,13 +479,13 @@ const renderNewPageForm = async (
 const baseContent = async (
   baseRevisionId: string | null,
   page: PageRecord,
-): Promise<PageBlock[]> => {
-  if (!baseRevisionId) return [];
+): Promise<PageContent> => {
+  if (!baseRevisionId) return { blocks: [] };
   const revision = await getRevisionById(baseRevisionId);
-  if (!revision) return [];
+  if (!revision) return { blocks: [] };
   if (revision.targetType !== "page" || revision.targetId !== page.id)
-    return [];
-  return asPageContent(revision.content).blocks;
+    return { blocks: [] };
+  return asPageContent(revision.content);
 };
 
 /** The settings fields, as the form sends them. */
@@ -585,7 +617,7 @@ export const pages = {
 
     const pageType = await getPageTypeByName(page.pageType);
     const latest = await getLatestRevision("page", page.id);
-    const content = latest ? asPageContent(latest.content).blocks : [];
+    const content = latest ? asPageContent(latest.content) : { blocks: [] };
     const params = new URL(req.url).searchParams;
 
     return renderPageForm(
@@ -620,7 +652,7 @@ export const pages = {
 
     const pageType = await getPageTypeByName(page.pageType);
     if (!pageType || pageType.removedAt) {
-      return renderPageForm(ctx, page, null, [], null);
+      return renderPageForm(ctx, page, null, { blocks: [] }, null);
     }
 
     const formData = await req.formData();
@@ -657,7 +689,7 @@ export const pages = {
         page,
         formType,
         submitted.ok
-          ? asPageContent(submitted.value).blocks
+          ? asPageContent(submitted.value)
           : await baseContent(baseRevisionId, page),
         baseRevisionId,
         {
@@ -697,7 +729,7 @@ export const pages = {
       );
     }
 
-    const content: PageBlock[] = asPageContent(submitted.value).blocks;
+    const content = asPageContent(submitted.value);
 
     // Settings and content are validated together and written in one
     // transaction: an invalid block must not leave the URL renamed or a 301
@@ -706,7 +738,7 @@ export const pages = {
       pageId: page.id,
       page,
       settings: typed,
-      content: { blocks: content },
+      content,
       baseRevisionId,
       removedBlockIndexes: removedBlocks,
       actorId: ctx.user.id,

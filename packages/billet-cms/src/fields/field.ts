@@ -13,7 +13,14 @@ import {
   type FieldMetadata,
   type ImageGuidance,
   MAX_ALT_LENGTH,
+  type SelectOption,
 } from "../contract";
+import {
+  DATE_MESSAGE,
+  DATE_PATTERN,
+  DATE_TIME_MESSAGE,
+  DATE_TIME_PATTERN,
+} from "./date";
 import { assertName } from "./name";
 import { assertMinMax, assertNonNegativeInteger } from "./options";
 import { type RichTextDocument, richTextSchema } from "./rich-text";
@@ -326,6 +333,277 @@ export const link = <O extends LinkOptions = DefaultOptions>(
   schema: optional(linkValue, options),
   metadata: (name) => baseMetadata(name, "link", options),
 });
+
+export interface DateOptions extends FieldOptions {
+  /**
+   * Store a wall-clock time as well as the day: `"2026-03-12T18:30"` rather
+   * than `"2026-03-12"`. No time zone is stored either way (see `./date`).
+   */
+  time?: boolean;
+}
+
+/** The value a date field stores: `YYYY-MM-DD`, or `YYYY-MM-DDTHH:mm` with `time`. */
+export type DateValue = string;
+
+/**
+ * A calendar day, optionally with a time.
+ *
+ * Stored as fixed-width text so values sort and compare as dates — the
+ * property `listRecords` relies on for "the next event" and "posts this year".
+ */
+export const date = <O extends DateOptions = DefaultOptions>(
+  options: O = {} as O,
+): Field<FieldValue<DateValue, O>> => {
+  const time = options.time === true;
+  const schema = time
+    ? z.string().regex(DATE_TIME_PATTERN, DATE_TIME_MESSAGE)
+    : z.string().regex(DATE_PATTERN, DATE_MESSAGE);
+  return {
+    kind: "date",
+    required: options.required !== false,
+    schema: optional(schema, options),
+    metadata: (name) => {
+      const metadata = baseMetadata(name, "date", options);
+      if (time) metadata.time = true;
+      return metadata;
+    },
+  };
+};
+
+export interface NumberOptions extends FieldOptions {
+  /** The smallest value allowed. */
+  min?: number;
+  /** The largest value allowed. */
+  max?: number;
+  /** Only whole numbers. */
+  integer?: boolean;
+}
+
+const assertFinite = (value: number, label: string): void => {
+  if (!Number.isFinite(value)) {
+    throw new Error(`${label} must be a finite number, got ${value}`);
+  }
+};
+
+/** A number, optionally whole and bounded. */
+export const number = <O extends NumberOptions = DefaultOptions>(
+  options: O = {} as O,
+): Field<FieldValue<number, O>> => {
+  if (options.min !== undefined) assertFinite(options.min, "number min");
+  if (options.max !== undefined) assertFinite(options.max, "number max");
+  assertMinMax(options.min, options.max, "number");
+
+  let schema = options.integer === true ? z.int() : z.number();
+  if (options.min !== undefined) schema = schema.min(options.min);
+  if (options.max !== undefined) schema = schema.max(options.max);
+
+  return {
+    kind: "number",
+    required: options.required !== false,
+    schema: optional(schema, options),
+    metadata: (name) => {
+      const metadata = baseMetadata(name, "number", options);
+      if (options.min !== undefined) metadata.min = options.min;
+      if (options.max !== undefined) metadata.max = options.max;
+      if (options.integer === true) metadata.integer = true;
+      return metadata;
+    },
+  };
+};
+
+/**
+ * A yes/no switch.
+ *
+ * Required by default like every field, which for a checkbox means the stored
+ * value is always `true` or `false`: the editor's unticked box saves `false`.
+ */
+export const boolean = <O extends FieldOptions = DefaultOptions>(
+  options: O = {} as O,
+): Field<FieldValue<boolean, O>> => ({
+  kind: "boolean",
+  required: options.required !== false,
+  schema: optional(z.boolean(), options),
+  metadata: (name) => baseMetadata(name, "boolean", options),
+});
+
+/** A select choice as declared: a bare value, or a value with its own label. */
+export type SelectChoice<V extends string = string> =
+  | V
+  | { readonly value: V; readonly label: string };
+
+export interface SelectOptions<V extends string = string> extends FieldOptions {
+  /** The fixed set of choices, in the order the editor sees them. */
+  options: readonly SelectChoice<V>[];
+  /** Store an array of chosen values instead of one. */
+  many?: boolean;
+  /** With `many`: the fewest choices allowed. */
+  min?: number;
+  /** With `many`: the most choices allowed. */
+  max?: number;
+}
+
+/** The stored value of one declared choice. */
+export type ChoiceValue<C> = C extends string
+  ? C
+  : C extends { readonly value: infer V extends string }
+    ? V
+    : never;
+
+/** A select's stored value: one choice, or an array of them with `many`. */
+export type SelectValue<V extends string, O> = O extends { many: true }
+  ? V[]
+  : V;
+
+/** The shape a select value must take: a short slug the site can branch on. */
+export const SELECT_VALUE_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$/;
+
+/** Turn `value` into "Words like this", for a bare choice's label. */
+const humanise = (value: string): string => {
+  const words = value.replace(/[-_.]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/**
+ * One of a fixed set of choices, or several with `many`.
+ *
+ * ```ts
+ * directory: select({ options: ["ecologists", "planners"] }),
+ * regions: select({ options: REGIONS, many: true, min: 1 }),
+ * ```
+ *
+ * A choice is stored by its value, so renaming a label is free and renaming a
+ * value is a content migration. Values are slugs (`SELECT_VALUE_PATTERN`).
+ */
+export const select = <const O extends SelectOptions>(
+  options: O,
+): Field<FieldValue<SelectValue<ChoiceValue<O["options"][number]>, O>, O>> => {
+  type V = ChoiceValue<O["options"][number]>;
+  const choices: SelectOption[] = (options?.options ?? []).map((choice) =>
+    typeof choice === "string"
+      ? { value: choice, label: humanise(choice) }
+      : { value: choice.value, label: choice.label },
+  );
+  if (choices.length === 0) {
+    throw new Error("select() needs at least one option");
+  }
+  const seen = new Set<string>();
+  for (const { value, label } of choices) {
+    if (typeof value !== "string" || !SELECT_VALUE_PATTERN.test(value)) {
+      throw new Error(
+        `select() option values must match ${SELECT_VALUE_PATTERN}, got ${JSON.stringify(value)}`,
+      );
+    }
+    if (typeof label !== "string" || label.trim() === "") {
+      throw new Error(`select() option "${value}" must have a non-empty label`);
+    }
+    if (seen.has(value)) {
+      throw new Error(`select() option "${value}" is declared twice`);
+    }
+    seen.add(value);
+  }
+  const many = options.many === true;
+  if (!many && (options.min !== undefined || options.max !== undefined)) {
+    throw new Error("select() min and max only apply with many: true");
+  }
+  if (options.min !== undefined)
+    assertNonNegativeInteger(options.min, "select min");
+  if (options.max !== undefined)
+    assertNonNegativeInteger(options.max, "select max");
+  assertMinMax(options.min, options.max, "select");
+
+  const values = choices.map(({ value }) => value) as [V, ...V[]];
+  const one = z.enum(values);
+  let schema: z.ZodType = one;
+  if (many) {
+    let array = z.array(one);
+    if (options.min !== undefined) array = array.min(options.min);
+    if (options.max !== undefined) array = array.max(options.max);
+    schema = array;
+  }
+
+  return {
+    kind: "select",
+    required: options.required !== false,
+    schema: optional<SelectValue<V, O>, O>(
+      schema as z.ZodType<SelectValue<V, O>>,
+      options,
+    ),
+    metadata: (name) => {
+      const metadata = baseMetadata(name, "select", options);
+      metadata.options = choices.map((choice) => ({ ...choice }));
+      if (many) metadata.many = true;
+      if (options.min !== undefined) metadata.min = options.min;
+      if (options.max !== undefined) metadata.max = options.max;
+      return metadata;
+    },
+  };
+};
+
+export interface RefOptions extends FieldOptions {
+  /** Store an ordered array of record ids instead of one. */
+  many?: boolean;
+  /** With `many`: the fewest records allowed. */
+  min?: number;
+  /** With `many`: the most records allowed. */
+  max?: number;
+}
+
+/** A ref's stored value: one record id, or an ordered array of them with `many`. */
+export type RefValue<O> = O extends { many: true } ? string[] : string;
+
+/**
+ * A reference to records in a collection, by id.
+ *
+ * ```ts
+ * questions: ref("faqs", { many: true, max: 8 }),
+ * author: ref("people"),
+ * ```
+ *
+ * The stored value is the record id (or ids, in the order the editor set), so
+ * a record can be edited without touching anything that points at it. The
+ * site resolves ids with `getRecords`, which returns only published records:
+ * a record that was deleted or unpublished drops out of the list rather than
+ * breaking the page. The publish step refuses a ref to a collection the site
+ * does not declare.
+ */
+export const ref = <O extends RefOptions = DefaultOptions>(
+  collection: string,
+  options: O = {} as O,
+): Field<FieldValue<RefValue<O>, O>> => {
+  assertName(collection, "ref collection");
+  const many = options.many === true;
+  if (!many && (options.min !== undefined || options.max !== undefined)) {
+    throw new Error("ref() min and max only apply with many: true");
+  }
+  if (options.min !== undefined)
+    assertNonNegativeInteger(options.min, "ref min");
+  if (options.max !== undefined)
+    assertNonNegativeInteger(options.max, "ref max");
+  assertMinMax(options.min, options.max, "ref");
+
+  const id = z.uuid();
+  let schema: z.ZodType = id;
+  if (many) {
+    let array = z.array(id);
+    if (options.min !== undefined) array = array.min(options.min);
+    if (options.max !== undefined) array = array.max(options.max);
+    schema = array;
+  }
+
+  return {
+    kind: "ref",
+    required: options.required !== false,
+    schema: optional(schema as z.ZodType<RefValue<O>>, options),
+    metadata: (name) => {
+      const metadata = baseMetadata(name, "ref", options);
+      metadata.collection = collection;
+      if (many) metadata.many = true;
+      if (options.min !== undefined) metadata.min = options.min;
+      if (options.max !== undefined) metadata.max = options.max;
+      return metadata;
+    },
+  };
+};
 
 /**
  * How deeply `list()` fields may nest.

@@ -377,12 +377,10 @@ describe("cms.css media layout", () => {
     expect(css).toMatch(/\.cms-media-alt\s*\{[^}]*overflow-wrap:\s*anywhere/);
   });
 
-  test("caps the delete preview at the viewport and spaces it below itself", () => {
+  // The confirm card's grid gap spaces it from the text below.
+  test("caps the delete preview at the viewport", () => {
     expect(css).toMatch(
       /\.cms-media-delete-preview\s*\{[^}]*max-width:\s*min\(24rem,\s*100%\)/,
-    );
-    expect(css).toMatch(
-      /\.cms-media-delete-preview\s*\{[^}]*margin-bottom:\s*1rem/,
     );
   });
 

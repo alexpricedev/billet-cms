@@ -114,7 +114,39 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // It measures 16,840, so the old budget had no room for this. 17,200 keeps a
 // few lines' headroom; the number moving is still the signal, so raise it again
 // only with the same arithmetic written down.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 17_200;
+//
+// This rise, 17,200 → 18,000, is collections (contract 0.14): five new field
+// kinds read back from their one input each (date, number, yes/no, select and
+// ref — a many ref reuses the list control), and Up/Down on a list row, which
+// moves a neighbour around the row so nothing is rebuilt or renumbered. It
+// measures 17,763, so the old budget had no room for this. 18,000 keeps a few
+// lines' headroom; raise it again only with the same arithmetic written down.
+//
+// This rise, 18,000 → 18,600, is a many ref's Add all: one click fills the
+// list with every record its picker offers, filling empty rows before adding
+// one, skipping records already picked and stopping at the maximum, and the
+// Add-limit state now covers that button as well. It measured 17,866 before
+// and 18,476 after. 18,600 keeps a few lines' headroom; raise it again only
+// with the same arithmetic written down.
+//
+// This rise, 18,600 → 18,900, is the slide on Up/Down: a moved row or block
+// animates from where it was (measure, swap, `animate` the offset back to
+// zero), skipped under reduced motion. Presentation only; the DOM order is
+// final before it starts. It measured 18,476 before and 18,767 after.
+//
+// This rise, 18,900 → 19,100, is the same slide on Remove: the row or block
+// leaves at once, and what was below it (later rows, the list's Add buttons,
+// later blocks, the Add block control) slides up into the gap. It measured
+// 18,767 before and 18,933 after.
+//
+// This rise, 19,100 → 19,800, is the removed row or block's exit: an inert,
+// aria-hidden copy takes its place, fades, then closes its gap, so what was
+// below moves up with the space rather than over it. Its selects' choices are
+// copied across (a clone drops them) and its ids, names and `data-*` hooks are
+// stripped so nothing counts or submits it; the Add limit counts real rows for
+// the same reason. The real element is gone before the copy appears. It
+// measured 18,933 before and 19,700 after.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_800;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,

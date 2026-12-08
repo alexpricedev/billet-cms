@@ -37,8 +37,7 @@ h1 {
 .cms-slot-list,
 .cms-page-list,
 .cms-redirect-list,
-.cms-media-usage,
-.cms-delete-usage {
+.cms-media-usage {
   display: grid;
   gap: var(--space-2);
   list-style: none;
@@ -285,6 +284,22 @@ h1 {
   gap: var(--field-gap);
 }
 
+/* A fieldset's legend is not a grid item, so the field's own gap never
+   reaches whatever follows it: rich text's toolbar, a multi-select's choices,
+   a list's rows and a group's fields all sat flush under their label while a
+   <label>-headed field got 6px. The first box after the legend carries the
+   gap itself — 6px like any label, `--space-3` under a group heading. Image,
+   video and link fields space their own parts (see their sections). */
+.cms-field
+  > legend.cms-field-label
+  + :is(.cms-rte-toolbar, .cms-choices, [data-list-items], .cms-field-help) {
+  margin-top: 6px;
+}
+
+.cms-field-group > legend.cms-field-label + [data-group-fields] {
+  margin-top: var(--space-3);
+}
+
 .cms-required {
   color: var(--danger);
   font-weight: 500;
@@ -366,6 +381,13 @@ h1 {
    other image heading gets. */
 .cms-image-parts-after-label {
   margin-top: calc(var(--space-3) - 6px);
+}
+
+/* In a list row that label is visually hidden and out of flow, so there is no
+   heading above the parts to clear. */
+.cms-list-item > .cms-field > .cms-image-parts-after-label,
+.cms-list-item > .cms-field > .cms-video-parts-after-label {
+  margin-top: 0;
 }
 
 /* Help and the wrapper are both grid items, so their 6px gap is the rhythm
@@ -771,9 +793,17 @@ h1 {
   width: fit-content;
 }
 
+/* Each toolbar button is one Lucide icon (`components/icons.tsx`), named by its
+   `aria-label`; the flex centring keeps the 16px icon in the 26px button. */
+.cms-rte-toolbar button {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  min-width: 28px;
+}
+
 .cms-rte-toolbar button,
-.cms-list-add,
-.cms-list-remove {
+.cms-list-add {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -792,11 +822,69 @@ h1 {
   }
 }
 
+/* A ref list carries Add all beside Add: two columns, with every other part
+   of the field (rows, errors, help) spanning both. */
+.cms-field:has(> [data-list-add-all]) {
+  grid-template-columns: auto 1fr;
+
+  > * {
+    grid-column: 1 / -1;
+  }
+
+  > .cms-list-add {
+    grid-column: auto;
+  }
+}
+
 /* The list field is a grid, so a button that doesn't say otherwise stretches to
    the full column width. */
-.cms-list-add,
-.cms-list-remove {
+.cms-list-add {
   justify-self: start;
+}
+
+/* A row's Up, Down and Remove are a block's controls (`.cms-block-move`,
+   `.cms-block-remove`) one size down, so a row still reads as sitting inside
+   its block. They sit beside the row's fields, at the top. */
+.cms-list-actions {
+  align-self: start;
+  display: flex;
+  gap: var(--space-1);
+}
+
+.cms-row-control {
+  font-size: 12px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
+}
+
+/* The first row has no Up and the last no Down; the record list's form
+   buttons say so with `disabled`. */
+.cms-list-item:first-child > .cms-list-actions > [data-list-up],
+.cms-list-item:last-child > .cms-list-actions > [data-list-down],
+.cms-row-control:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+/* A yes/no field is one checkbox whose words are its label. */
+.cms-boolean,
+.cms-choice {
+  align-items: center;
+  display: inline-flex;
+  font-size: 14px;
+  gap: var(--space-2);
+}
+
+.cms-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cms-date-input,
+.cms-number-input {
+  max-width: 16rem;
 }
 
 /* The Add button at the list maximum is announced with `aria-disabled`, which
@@ -813,13 +901,30 @@ h1 {
 }
 
 .cms-list-item {
+  align-items: start;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   display: grid;
   gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
   margin-bottom: var(--space-2);
   padding: var(--space-3);
+}
+
+/* A row's label is the list's own name again ("Questions" under
+   "Questions"), so it is kept for assistive tech only: the same rules as
+   `.sr-only`. Out of flow, so the field's gap does not reserve its line.
+   Matched on classes, not `[data-field]`: a removed row's fading copy has its
+   `data-*` hooks stripped and must still look like the row it replaces. */
+.cms-list-item > .cms-field > .cms-field-label,
+.cms-list-item > .cms-field > .cms-field-label-row > .cms-field-label {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .cms-list-title {
@@ -1417,8 +1522,78 @@ h1 {
   justify-self: start;
 }
 
-.cms-delete-cancel {
-  margin-left: var(--space-3);
+/* The confirm step is one card: what the delete does, what points at the
+   page (each kind a short list, like the Pages list's rows), and the two
+   actions at its foot, the destructive one first and solid. */
+.cms-delete {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--space-5);
+  max-width: 40rem;
+  padding: var(--space-5);
+}
+
+.cms-delete-effects {
+  color: var(--text-secondary);
+  display: grid;
+  font-size: 14px;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.cms-delete-group {
+  display: grid;
+  gap: var(--space-2);
+
+  h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.cms-delete-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    font-size: 14px;
+    gap: var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.cms-delete-none,
+.cms-delete-note {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* The note belongs to the lists above it, not to the actions below. */
+.cms-delete-note {
+  margin-top: calc(var(--space-3) * -1);
+}
+
+.cms-delete-actions {
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
 }
 
 /* ---- Media ------------------------------------------------------------- */
@@ -1800,18 +1975,7 @@ h1 {
   border-radius: var(--radius-sm);
   display: block;
   height: auto;
-  margin-bottom: 1rem;
   max-width: min(24rem, 100%);
-}
-
-.cms-delete-usage li {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.cms-delete-usage strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Confirm dialog ---------------------------------------------------- */
@@ -2373,4 +2537,39 @@ h1 {
     gap: var(--space-2);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* A collection's record list: the search box above it, and a manual
+   collection's Up and Down at the end of each row. */
+.cms-record-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+
+  & input[type="search"] {
+    flex: 1 1 16rem;
+    max-width: 28rem;
+  }
+}
+
+.cms-record-move {
+  display: inline-flex;
+  gap: var(--space-1);
+
+  & form {
+    display: inline;
+  }
+
+  & button:disabled {
+    color: var(--text-disabled);
+    cursor: default;
+  }
+}
+
+/* The page editor's main column: the page type's own fields, then its blocks. */
+.cms-page-main {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
 }

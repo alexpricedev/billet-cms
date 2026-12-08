@@ -47,6 +47,18 @@ describe("Layout", () => {
     expect(html).toContain("/assets/main.js");
   });
 
+  test("keeps the footer off every signed-in screen but Account", () => {
+    // Signed in, the editor's height is the scarce thing.
+    expect(html).toContain("<footer>");
+    expect(render("system")).toContain("<footer>");
+    const editorScreen = renderToString(
+      <Layout title="Pages" name="cms-pages" user={editor()}>
+        <p>body</p>
+      </Layout>,
+    );
+    expect(editorScreen).not.toContain("<footer>");
+  });
+
   test("ships its JSON-LD as a data block", () => {
     // `application/ld+json` is never executed and CSP does not check it, which
     // is why `script-src` needs no 'unsafe-inline'. It renders only when

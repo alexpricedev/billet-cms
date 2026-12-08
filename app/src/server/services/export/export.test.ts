@@ -189,7 +189,7 @@ describe("export document", () => {
 
     // Envelope.
     expect(document.format).toBe("billet-cms/export");
-    expect(document.version).toBe(1);
+    expect(document.version).toBe(2);
     // The constant, not a literal: the assertion is that the export stamps the
     // contract it was written against, and pinning the number here only means
     // a bump fails a test about something else.
@@ -203,6 +203,7 @@ describe("export document", () => {
       "format",
       "media",
       "pages",
+      "records",
       "redirects",
       "revisions",
       "slots",
@@ -241,6 +242,37 @@ describe("export document", () => {
     expect(document.media[0].variants[0].fallbackUrl).toBe(
       "https://bucket.example/media/x/960.jpg",
     );
+  });
+
+  test("carries published records and their revisions, never a draft record", async () => {
+    const rows = (await db`
+      INSERT INTO cms_records (collection, title, position)
+      VALUES ('faqs', 'Live?', 1), ('faqs', 'Draft?', 2)
+      RETURNING id, title
+    `) as { id: string; title: string }[];
+    const live = rows.find((row) => row.title === "Live?") as { id: string };
+    const draft = rows.find((row) => row.title === "Draft?") as { id: string };
+    const published = (await db`
+      INSERT INTO cms_revisions (target_type, target_id, content)
+      VALUES ('record', ${live.id}, ${jsonbValue({ question: "Live?" })})
+      RETURNING id
+    `) as { id: string }[];
+    await db`
+      INSERT INTO cms_revisions (target_type, target_id, content)
+      VALUES ('record', ${draft.id}, ${jsonbValue({ question: "Draft?" })})
+    `;
+    await db`
+      UPDATE cms_records SET published_revision_id = ${published[0].id}
+      WHERE id = ${live.id}
+    `;
+
+    const document = await buildExport();
+
+    expect(document.records.map((record) => record.title)).toEqual(["Live?"]);
+    expect(document.records[0].publishedRevisionId).toBe(published[0].id);
+    expect(document.revisions.map((revision) => revision.id)).toEqual([
+      published[0].id,
+    ]);
   });
 
   // The whole document is one snapshot: every read runs in a single read-only

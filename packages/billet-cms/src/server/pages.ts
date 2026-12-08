@@ -34,7 +34,7 @@
  * published from the cache.
  */
 import type { SQL } from "bun";
-import { PREVIEW_QUERY_PARAM, TABLES } from "../contract";
+import { type FieldMetadata, PREVIEW_QUERY_PARAM, TABLES } from "../contract";
 import type { LinkValue } from "../fields/field";
 import { sameOriginPath } from "../fields/path";
 import type { PreviewAccess } from "../preview";
@@ -45,6 +45,16 @@ import {
   ContentCache,
   readerCacheOptions,
 } from "./cache";
+import {
+  type FieldOrder,
+  FieldQueryError,
+  type FieldWhere,
+  orderConditions,
+  orderList,
+  pagingClauses,
+  Query,
+  whereConditions,
+} from "./field-query";
 import { defaultSkipLogger, type SkipLogger } from "./log";
 import { latestRevisionId } from "./revisions";
 
@@ -69,8 +79,34 @@ export interface CmsPage {
   socialImageId: string | null;
   pageType: string;
   blocks: CmsPageBlock[];
+  /**
+   * The page type's own typed fields (`pageType(..., { fields })`), validated
+   * against what the site published. Empty when the page type declares none,
+   * or when the stored values no longer validate (that is logged).
+   */
+  fields: Record<string, unknown>;
   /** When the page row last changed, for a sitemap `lastmod`. */
   lastModified: Date;
+}
+
+/** What `listPages` reads: one page type's published pages, by their fields. */
+export interface ListPagesOptions {
+  /** The page type, by name. */
+  type: string;
+  /** Conditions on the page type's fields, the same vocabulary `listRecords` takes. */
+  where?: FieldWhere;
+  /** Order by the page type's fields; ties, and the default, go by URL. */
+  orderBy?: FieldOrder | readonly FieldOrder[];
+  limit?: number;
+  offset?: number;
+  /** A page token shows that page's draft, in filters and order as well as content. */
+  preview?: PreviewAccess | null;
+}
+
+/** A page of pages, and how many matched before `limit` and `offset`. */
+export interface CmsPageList {
+  pages: CmsPage[];
+  total: number;
 }
 
 /** One entry the site merges into its own `sitemap.xml`. */
@@ -131,6 +167,12 @@ export interface CmsPagesReader {
   /** The published pages a site merges into its sitemap, in URL order. */
   listSitemapEntries(): Promise<CmsSitemapEntry[]>;
   /**
+   * One page type's published pages, filtered and ordered by its typed fields,
+   * with the total they were paged from. A filter naming a field the page type
+   * does not declare throws, as `listRecords` does.
+   */
+  listPages(options: ListPagesOptions): Promise<CmsPageList>;
+  /**
    * A hard reset: drop every cached entry and re-read `content_version` on the
    * next read.
    */
@@ -157,6 +199,11 @@ interface BlockTypeRow {
   name: string;
   json_schema: Record<string, unknown>;
   removed_at: Date | null;
+}
+
+interface PageTypeFieldsRow {
+  fields: FieldMetadata[] | null;
+  fields_json_schema: Record<string, unknown> | null;
 }
 
 /**
@@ -375,7 +422,123 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
       socialImageId: page.social_image_id,
       pageType: page.page_type,
       blocks: rendered,
+      fields: await readFields(page, revision.content.fields),
       lastModified: page.updated_at,
+    };
+  };
+
+  /** The page type's declared fields, or `null` when it isn't published. */
+  const loadPageTypeFields = async (
+    name: string,
+  ): Promise<PageTypeFieldsRow | null> => {
+    const rows = (await sql.unsafe(
+      `SELECT fields, fields_json_schema FROM ${TABLES.pageTypes} WHERE name = $1`,
+      [name],
+    )) as PageTypeFieldsRow[];
+    return rows[0] ?? null;
+  };
+
+  /**
+   * A revision's page fields, validated against the page type's published
+   * schema. Values a deploy removed are tolerated in storage but left out
+   * here, and a page whose fields no longer validate still renders its blocks.
+   */
+  const readFields = async (
+    page: PageRow,
+    stored: unknown,
+  ): Promise<Record<string, unknown>> => {
+    const pageType = await loadPageTypeFields(page.page_type);
+    const schema = pageType?.fields_json_schema;
+    if (!schema) return {};
+    const value =
+      typeof stored === "object" && stored !== null && !Array.isArray(stored)
+        ? stored
+        : {};
+    const validation = validateContent(schema, value, {
+      allowAdditionalFields: true,
+    });
+    if (!validation.success) {
+      onSkip(`page "${page.url}" has fields that no longer validate`);
+      return {};
+    }
+    const declared = new Set((pageType.fields ?? []).map((f) => f.name));
+    return Object.fromEntries(
+      Object.entries(validation.data as Record<string, unknown>).filter(
+        ([name]) => declared.has(name),
+      ),
+    );
+  };
+
+  /** A page's newest draft, for the page a preview token names. */
+  const loadDraftPage = async (pageId: string): Promise<CmsPage | null> => {
+    const pages = (await sql.unsafe(
+      `SELECT ${PAGE_COLUMNS} FROM ${TABLES.pages} WHERE id = $1`,
+      [pageId],
+    )) as PageRow[];
+    const page = pages[0];
+    if (!page) return null;
+    const revisionId = await latestRevisionId(sql, "page", page.id);
+    return revisionId ? await renderPage(page, revisionId) : null;
+  };
+
+  interface ListSpec {
+    type: string;
+    where?: FieldWhere;
+    orderBy?: FieldOrder | readonly FieldOrder[];
+    limit?: number;
+    offset?: number;
+    previewId?: string | null;
+  }
+
+  /** The ids `listPages` matched, in order, and the total before paging. */
+  const loadList = async (
+    spec: ListSpec,
+  ): Promise<{ ids: string[]; total: number }> => {
+    const pageType = await loadPageTypeFields(spec.type);
+    if (!pageType) {
+      onSkip(`page type "${spec.type}" is not published`);
+      return { ids: [], total: 0 };
+    }
+    const fields = new Map((pageType.fields ?? []).map((f) => [f.name, f]));
+    const who = { fn: "listPages", owner: `page type "${spec.type}"` };
+
+    const query = new Query();
+    const typeParam = query.bind(spec.type);
+    const previewParam = query.bind(spec.previewId ?? null);
+    const conditions = whereConditions(query, who, fields, spec.where);
+    const order = [
+      ...orderConditions(query, who, fields, orderList(spec.orderBy)),
+      "url ASC",
+    ].join(", ");
+    const paging = pagingClauses(query, "listPages", spec.limit, spec.offset);
+
+    // `live` holds each page's fields as the site should see them: from the
+    // published revision, or the newest draft for the page a token names.
+    const rows = (await sql.unsafe(
+      `WITH live AS (
+         SELECT p.id, p.url,
+                COALESCE((CASE WHEN p.id::text = ${previewParam}::text THEN (
+                  SELECT content FROM ${TABLES.revisions}
+                  WHERE target_type = 'page' AND target_id = p.id
+                  ORDER BY created_at DESC, id DESC LIMIT 1
+                ) ELSE pub.content END) -> 'fields', '{}'::jsonb) AS content
+         FROM ${TABLES.pages} p
+         LEFT JOIN ${TABLES.revisions} pub ON pub.id = p.published_revision_id
+         WHERE p.page_type = ${typeParam}
+           AND (p.published_revision_id IS NOT NULL
+                OR p.id::text = ${previewParam}::text)
+       )
+       SELECT id, COUNT(*) OVER () AS total
+       FROM live
+       WHERE TRUE
+         ${conditions.map((c) => `AND (${c})`).join("\n         ")}
+       ORDER BY ${order}${paging}`,
+      query.params,
+    )) as { id: string; total: string | number }[];
+
+    return {
+      ids: rows.map((row) => row.id),
+      total: rows.length > 0 ? Number(rows[0].total) : 0,
     };
   };
 
@@ -455,6 +618,10 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     if (key === "routes") return await loadRoutes(sql);
     const prefix = "page:";
     if (key.startsWith(prefix)) return await loadPage(key.slice(prefix.length));
+    const list = "list:";
+    if (key.startsWith(list)) {
+      return await loadList(JSON.parse(key.slice(list.length)) as ListSpec);
+    }
     return null;
   };
 
@@ -607,6 +774,48 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
       }
     },
 
+    async listPages(listOptions: ListPagesOptions): Promise<CmsPageList> {
+      const preview = listOptions.preview;
+      const previewId =
+        preview?.subjectType === "page" ? preview.subjectId : null;
+      const spec: ListSpec = {
+        type: listOptions.type,
+        ...(listOptions.where ? { where: listOptions.where } : {}),
+        ...(listOptions.orderBy ? { orderBy: listOptions.orderBy } : {}),
+        ...(listOptions.limit !== undefined
+          ? { limit: listOptions.limit }
+          : {}),
+        ...(listOptions.offset !== undefined
+          ? { offset: listOptions.offset }
+          : {}),
+      };
+      try {
+        // A page token reads around the cache, as `getPage` does, so its draft
+        // fields can move the page into or out of the list.
+        const matched = previewId
+          ? await loadList({ ...spec, previewId })
+          : ((await cache.get(`list:${JSON.stringify(spec)}`)) as {
+              ids: string[];
+              total: number;
+            });
+        const pages: CmsPage[] = [];
+        for (const id of matched.ids) {
+          const page =
+            id === previewId
+              ? await loadDraftPage(id)
+              : ((await cache.get(`page:${id}`)) as CmsPage | null);
+          if (page) pages.push(page);
+        }
+        return { pages, total: matched.total };
+      } catch (error) {
+        if (error instanceof FieldQueryError) throw error;
+        onSkip(
+          `could not list pages of type "${listOptions.type}": ${describe(error)}`,
+        );
+        return { pages: [], total: 0 };
+      }
+    },
+
     invalidate(): void {
       cache.invalidate();
     },
@@ -746,3 +955,20 @@ export const getPage = (
 /** The published pages a site merges into its sitemap. */
 export const listSitemapEntries = (sql: SQL): Promise<CmsSitemapEntry[]> =>
   getCmsPagesReader(sql).listSitemapEntries();
+
+/**
+ * One page type's published pages, filtered and ordered by its typed fields.
+ *
+ * ```ts
+ * const { pages, total } = await listPages(sql, {
+ *   type: "event",
+ *   where: { start: { gte: formatCmsDate(new Date(), { time: true }) } },
+ *   orderBy: { field: "start" },
+ *   limit: 10,
+ * });
+ * ```
+ */
+export const listPages = (
+  sql: SQL,
+  options: ListPagesOptions,
+): Promise<CmsPageList> => getCmsPagesReader(sql).listPages(options);

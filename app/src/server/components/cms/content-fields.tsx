@@ -5,6 +5,7 @@ import {
 } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import type { PageOption } from "../../services/content/pages";
+import type { RecordOptions } from "../../services/content/record-options";
 
 export interface ContentFieldsProps {
   fields: FieldMetadata[];
@@ -13,6 +14,8 @@ export interface ContentFieldsProps {
   errorsByField?: Map<string, FieldError[]>;
   /** The CMS pages a `link` field's picker offers. */
   pages?: PageOption[];
+  /** The records a `ref` field's picker offers, keyed by collection. */
+  refOptions?: RecordOptions;
   /**
    * The uploads an `image` field currently references, keyed by media id. One
    * map serves every field (and every list row) on the form.
@@ -34,6 +37,7 @@ export const ContentFields = ({
   content,
   errorsByField,
   pages,
+  refOptions,
   pickerImages,
   uploadCsrfToken,
   idPrefix = "cms-field",
@@ -47,6 +51,7 @@ export const ContentFields = ({
         idBase={`${idPrefix}-${field.name}`}
         errors={errorsByField?.get(field.name)}
         pages={pages}
+        refOptions={refOptions}
         pickerImages={pickerImages}
         uploadCsrfToken={uploadCsrfToken}
       />

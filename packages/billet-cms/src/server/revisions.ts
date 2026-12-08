@@ -12,7 +12,7 @@ import { TABLES } from "../contract";
 /** The newest revision id for one page or slot, or `null` when it has none. */
 export const latestRevisionId = async (
   sql: SQL,
-  targetType: "page" | "slot",
+  targetType: "page" | "slot" | "record",
   targetId: string,
 ): Promise<string | null> => {
   const rows = (await sql.unsafe(

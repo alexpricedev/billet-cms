@@ -1,9 +1,11 @@
 import type {
   BlockDefinitionShape,
+  CollectionDefinition,
   PageTypeDefinition,
 } from "@alexpricedev/billet-cms/fields";
 import {
   blockStoredSchema,
+  collectionStoredSchema,
   pageTypeStoredSchema,
 } from "@alexpricedev/billet-cms/fields";
 import type { SQL } from "bun";
@@ -110,8 +112,8 @@ export const seedPageType = async (
   const rows = (await db.unsafe(
     `INSERT INTO cms_page_types
        (name, label, help, allowed_blocks, required_blocks, block_limits,
-        json_schema, schema_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        json_schema, schema_hash, fields, fields_json_schema)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING id`,
     [
       stored.name,
@@ -121,6 +123,39 @@ export const seedPageType = async (
       stored.requiredBlocks,
       stored.limits,
       stored.jsonSchema,
+      stored.schemaHash,
+      stored.fields ?? null,
+      stored.fieldsJsonSchema ?? null,
+    ],
+  )) as { id: string }[];
+  return rows[0].id;
+};
+
+/**
+ * Publish a collection into `cms_collections` the way a site's deploy would,
+ * from the plugin's own `collectionStoredSchema`.
+ */
+export const seedCollection = async (
+  db: SQL,
+  definition: CollectionDefinition,
+): Promise<string> => {
+  const stored = collectionStoredSchema(definition);
+  const rows = (await db.unsafe(
+    `INSERT INTO cms_collections
+       (name, label, help, title_field, order_field, order_direction,
+        preview_path, json_schema, fields, schema_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     RETURNING id`,
+    [
+      stored.name,
+      stored.label,
+      stored.help ?? null,
+      stored.titleField,
+      stored.order.field,
+      stored.order.direction,
+      stored.previewPath,
+      stored.jsonSchema,
+      stored.fields,
       stored.schemaHash,
     ],
   )) as { id: string }[];

@@ -12,6 +12,7 @@ const page = (overrides: Partial<CmsPage> = {}): CmsPage => ({
   socialImageId: null,
   pageType: "landing",
   blocks: [],
+  fields: {},
   lastModified: new Date("2026-10-10T09:00:00.000Z"),
   ...overrides,
 });

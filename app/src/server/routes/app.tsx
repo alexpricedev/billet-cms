@@ -8,12 +8,14 @@ import {
 } from "../controllers/app";
 import { account, handoff, logout, signIn } from "../controllers/auth";
 import {
+  collections,
   connectedApps,
   dashboard,
   exportTokens,
   media,
   pagePublish,
   pages,
+  records,
   slotForm,
   slotHistory,
   slotPublish,
@@ -61,6 +63,28 @@ export const appRoutes = {
     POST: slotPublish.restore,
   }),
   "/cms/slots/:id/history": slotHistory.index,
+  // Collections: records many pages share. A record's editor lives at its own
+  // id, beside the list it belongs to; every write is its own path, so its
+  // CSRF token is bound to that action alone.
+  "/cms/collections": collections.index,
+  "/cms/collections/:name": collections.records,
+  "/cms/collections/:name/new": createRouteHandler({
+    GET: collections.newRecord,
+    POST: collections.create,
+  }),
+  "/cms/collections/:name/move": createRouteHandler({
+    POST: collections.move,
+  }),
+  "/cms/records/:id": createRouteHandler({
+    GET: records.form,
+    POST: records.save,
+  }),
+  "/cms/records/:id/publish": createRouteHandler({ POST: records.publish }),
+  "/cms/records/:id/preview": createRouteHandler({ POST: records.preview }),
+  "/cms/records/:id/unpublish": createRouteHandler({
+    POST: records.unpublish,
+  }),
+  "/cms/records/:id/delete": createRouteHandler({ POST: records.remove }),
   // The CMS's own pages: created against a page type, served by the site's
   // catch-all at their URL, with the 301 a rename writes shown alongside.
   // `/cms/pages/new` is declared so the static segment wins over `:id`.

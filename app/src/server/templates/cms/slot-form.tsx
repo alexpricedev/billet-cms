@@ -2,12 +2,14 @@ import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
+import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import { getAssetUrl } from "../../services/assets";
 import type {
   BlockTypeRecord,
   FieldIssue,
+  RecordOptions,
   RevisionConflict,
   SlotRecord,
 } from "../../services/content";
@@ -52,6 +54,8 @@ export interface SlotFormProps {
    * id. One map serves the top-level fields and every list row.
    */
   pickerImages: Map<string, PickerImage>;
+  /** The records a `ref` field offers, keyed by collection name. */
+  refOptions?: RecordOptions;
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
   uploadCsrfToken: string;
   errors?: FieldIssue[];
@@ -84,6 +88,7 @@ export const SlotForm = ({
   publishedRevisionAt,
   removedFieldNames,
   pickerImages,
+  refOptions,
   uploadCsrfToken,
   errors,
   conflict,
@@ -269,6 +274,7 @@ export const SlotForm = ({
           content={content}
           errorsByField={errorsByField}
           pickerImages={pickerImages}
+          refOptions={refOptions}
           uploadCsrfToken={uploadCsrfToken}
         />
       </form>
@@ -339,7 +345,7 @@ export const SlotForm = ({
               aria-describedby={previewWhy ? "preview-reason" : undefined}
               data-preview-submit
             >
-              Preview draft <span aria-hidden="true">↗</span>
+              Preview draft <Icon name="external-link" size={14} />
               <span className="sr-only">(opens in a new tab)</span>
             </button>
           </form>

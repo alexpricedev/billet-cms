@@ -109,6 +109,9 @@ root:
 export { blocks, pageTypes, slots } from "./src/server/cms/definitions";
 ```
 
+A site with collections (§5, "Collections and records") exports `collections`
+from the same file; one without simply leaves it out.
+
 Rules that are easy to get wrong:
 
 - **Every block has a required label.** It is the second argument, between the
@@ -402,6 +405,40 @@ without branching. `applyPreview` sets the preview headers (`no-store`,
 the access-`null` case untouched. A CMS page that also mounts a slot can pass
 along the `preview` its render function received, which is how a slot preview
 shows inside a CMS-served page.
+
+### Collections and records
+
+A list many pages share — FAQs, people, events, directory listings — is a
+**collection**, declared beside the page types and exported from `cms.config.ts`
+as `collections`. Its records are edited on their own screen in the CMS, picked
+from blocks with `ref()`, and read with `listRecords`, `getRecord` and
+`getRecords`:
+
+```ts
+import { getRecords, listRecords } from "@alexpricedev/billet-cms/server";
+
+const questions = await getRecords(db, faqs, content.questions);
+const { records, total } = await listRecords(db, listings, {
+  where: { directory: "ecologists", regions: "wales" },
+  orderBy: { field: "name" },
+  limit: 20,
+  offset: page * 20,
+});
+```
+
+- Only published records are read. A ref to a record that was deleted or
+  unpublished drops out of `getRecords`, so the rest of the block still renders.
+- A filter on a field the collection doesn't declare **throws**: it is a bug in
+  the template, not an empty result. Everything else that can go wrong (a
+  missing table, an unreachable database) is logged and reads as an empty list.
+- A page type's own fields (`pageType(name, { fields })`) are read the same way
+  with `listPages(db, { type, where, orderBy, limit, offset })`, and are on
+  `CmsPage.fields`.
+- A record's Preview opens the collection's `previewPath`; pass the request's
+  preview access to the reads on that page (`{ preview }`) so the draft shows.
+
+The plugin's README has the field kinds (`date`, `number`, `boolean`, `select`,
+`ref`), the full `where` vocabulary and the ordering rules.
 
 ## 6. Mount CMS sign-in
 

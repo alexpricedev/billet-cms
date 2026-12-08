@@ -33,6 +33,14 @@ export interface PageTypeRecord {
   requiredBlocks: string[];
   limits: Record<string, unknown>;
   jsonSchema: Record<string, unknown>;
+  /**
+   * The page's own typed fields (`pageType(..., { fields })`), drafted and
+   * published with its blocks under `fields` in the revision. Empty when the
+   * page type declares none.
+   */
+  fields: FieldMetadata[];
+  /** Their JSON Schema, or `null` when the page type declares no fields. */
+  fieldsJsonSchema: Record<string, unknown> | null;
   removedAt: Date | null;
 }
 
@@ -55,6 +63,8 @@ interface PageTypeRow {
   required_blocks: string[];
   block_limits: Record<string, unknown>;
   json_schema: Record<string, unknown>;
+  fields: FieldMetadata[] | null;
+  fields_json_schema: Record<string, unknown> | null;
   removed_at: Date | null;
 }
 
@@ -77,6 +87,8 @@ const toPageType = (row: PageTypeRow): PageTypeRecord => ({
   requiredBlocks: row.required_blocks,
   limits: row.block_limits,
   jsonSchema: row.json_schema,
+  fields: row.fields ?? [],
+  fieldsJsonSchema: row.fields_json_schema,
   removedAt: row.removed_at,
 });
 
@@ -103,7 +115,7 @@ export const getBlockTypeByName = async (
 export const listPageTypes = async (): Promise<PageTypeRecord[]> => {
   const rows = (await db`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
-           block_limits, json_schema, removed_at
+           block_limits, json_schema, fields, fields_json_schema, removed_at
     FROM cms_page_types
     ORDER BY name
   `) as PageTypeRow[];
@@ -115,7 +127,7 @@ export const getPageTypeByName = async (
 ): Promise<PageTypeRecord | null> => {
   const rows = (await db`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
-           block_limits, json_schema, removed_at
+           block_limits, json_schema, fields, fields_json_schema, removed_at
     FROM cms_page_types
     WHERE name = ${name}
   `) as PageTypeRow[];

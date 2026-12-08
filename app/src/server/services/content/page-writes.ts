@@ -34,11 +34,13 @@ import {
   type BlockTypeRecord,
   getPageTypeByName,
   listBlockTypes,
+  type PageTypeRecord,
 } from "./definitions";
 import type { FieldIssue, RevisionConflict } from "./drafts";
 import { firstTextField, pageExcerpt } from "./history-excerpt";
 import {
   asPageContent,
+  carryRemovedPageFields,
   findUnavailableBlocks,
   mergeUnavailableBlocks,
   type PageContent,
@@ -64,6 +66,7 @@ import {
   HISTORY_PAGE_SIZE,
   readContentVersion,
 } from "./publishing";
+import { collectRefs, missingRefIssues } from "./refs";
 import {
   createRevision,
   getLatestRevision,
@@ -78,6 +81,43 @@ const blockTypesByName = async (): Promise<Map<string, BlockTypeRecord>> =>
   );
 
 /**
+ * Every set of fields a page's content holds, with the path prefix its issues
+ * carry: one per block whose type is published (`blocks.N.`), then the page
+ * type's own fields (`fields.`). The image, deleted-image and ref checks all
+ * walk the same list, so a page field is checked exactly as a block field is.
+ */
+const fieldSources = (
+  pageType: PageTypeRecord,
+  blockTypes: Map<string, BlockTypeRecord>,
+  content: PageContent,
+): {
+  prefix: string;
+  fields: BlockTypeRecord["fields"];
+  content: Record<string, unknown>;
+}[] => {
+  const sources = content.blocks.flatMap((block, index) => {
+    const blockType = blockTypes.get(block.type);
+    if (!blockType) return [];
+    const { type: _type, ...fields } = block;
+    return [
+      {
+        prefix: `blocks.${index}.`,
+        fields: blockType.fields,
+        content: fields as Record<string, unknown>,
+      },
+    ];
+  });
+  if (pageType.fields.length > 0 && content.fields) {
+    sources.push({
+      prefix: "fields.",
+      fields: pageType.fields,
+      content: content.fields,
+    });
+  }
+  return sources;
+};
+
+/**
  * Enforce every block's image guidance across a page's content.
  *
  * Each block is checked against its own metadata tree, and a finding is reported
@@ -90,24 +130,15 @@ const blockTypesByName = async (): Promise<Map<string, BlockTypeRecord>> =>
  * as a warning beside it (part 10).
  */
 const blockImageGuidance = async (
+  pageType: PageTypeRecord,
   blockTypes: Map<string, BlockTypeRecord>,
   content: PageContent,
   sql?: SQL,
 ): Promise<ImageGuidance> => {
-  const blocks: {
-    index: number;
-    fields: BlockTypeRecord["fields"];
-    content: Record<string, unknown>;
-  }[] = [];
+  const sources = fieldSources(pageType, blockTypes, content);
   const ids = new Set<string>();
-
-  for (const [index, block] of content.blocks.entries()) {
-    const blockType = blockTypes.get(block.type);
-    if (!blockType) continue;
-    const { type: _type, ...fields } = block;
-    const blockContent = fields as Record<string, unknown>;
-    blocks.push({ index, fields: blockType.fields, content: blockContent });
-    for (const id of referencedMediaIds(blockType.fields, blockContent)) {
+  for (const source of sources) {
+    for (const id of referencedMediaIds(source.fields, source.content)) {
       ids.add(id);
     }
   }
@@ -115,17 +146,17 @@ const blockImageGuidance = async (
   const sizes = await loadMediaSizes([...ids], sql);
   const issues: FieldIssue[] = [];
   const warnings: FieldIssue[] = [];
-  for (const block of blocks) {
-    const guidance = findImageGuidance(block.fields, block.content, sizes);
+  for (const source of sources) {
+    const guidance = findImageGuidance(source.fields, source.content, sizes);
     for (const issue of guidance.issues) {
       issues.push({
-        path: `blocks.${block.index}.${issue.path}`,
+        path: `${source.prefix}${issue.path}`,
         message: issue.message,
       });
     }
     for (const warning of guidance.warnings) {
       warnings.push({
-        path: `blocks.${block.index}.${warning.path}`,
+        path: `${source.prefix}${warning.path}`,
         message: warning.message,
       });
     }
@@ -144,28 +175,19 @@ const blockImageGuidance = async (
  * this costs a map lookup per reference, not a query per block.
  */
 const blockDeletedImageIssues = (
+  pageType: PageTypeRecord,
   blockTypes: Map<string, BlockTypeRecord>,
   content: PageContent,
   existing: ReadonlySet<string>,
-): FieldIssue[] => {
-  const issues: FieldIssue[] = [];
-  content.blocks.forEach((block, index) => {
-    const blockType = blockTypes.get(block.type);
-    if (!blockType) return;
-    const { type: _type, ...fields } = block;
-    for (const issue of findDeletedImageIssues(
-      blockType.fields,
-      fields as Record<string, unknown>,
-      existing,
-    )) {
-      issues.push({
-        path: `blocks.${index}.${issue.path}`,
+): FieldIssue[] =>
+  fieldSources(pageType, blockTypes, content).flatMap((source) =>
+    findDeletedImageIssues(source.fields, source.content, existing).map(
+      (issue) => ({
+        path: `${source.prefix}${issue.path}`,
         message: issue.message,
-      });
-    }
-  });
-  return issues;
-};
+      }),
+    ),
+  );
 
 export type SavePageDraftResult =
   | {
@@ -245,16 +267,48 @@ const carryUnavailableBlocks = async (
   if (base?.targetType !== "page" || base.targetId !== page.id)
     return submitted;
 
-  const baseBlocks = asPageContent(base.content).blocks;
+  const baseContent = asPageContent(base.content);
+  const baseBlocks = baseContent.blocks;
   const unavailable = findUnavailableBlocks(pageType, baseBlocks, blockTypes);
-  return {
-    blocks: mergeUnavailableBlocks(
-      submitted.blocks,
-      baseBlocks,
-      unavailable,
-      removedBlockIndexes,
-    ),
-  };
+  const blocks = mergeUnavailableBlocks(
+    submitted.blocks,
+    baseBlocks,
+    unavailable,
+    removedBlockIndexes,
+  );
+  const fields = carryRemovedPageFields(
+    pageType,
+    submitted.fields,
+    baseContent.fields,
+  );
+  return fields ? { blocks, fields } : { blocks };
+};
+
+/**
+ * Issues for the refs across a page's blocks that name no record in their
+ * collection, skipping ids the revision this save replaces already held.
+ */
+const pageRefIssues = async (
+  pageType: PageTypeRecord,
+  blockTypes: Map<string, BlockTypeRecord>,
+  content: PageContent,
+  previous: unknown,
+  sql: SQL,
+): Promise<FieldIssue[]> => {
+  const uses = (value: PageContent) =>
+    fieldSources(pageType, blockTypes, value).flatMap((source) =>
+      collectRefs(source.fields, source.content).map((use) => ({
+        ...use,
+        path: `${source.prefix}${use.path}`,
+      })),
+    );
+  const carried = new Set(
+    (previous
+      ? uses(asPageContent(previous as Record<string, unknown>))
+      : []
+    ).map(({ id }) => id),
+  );
+  return missingRefIssues(uses(content), carried, sql);
 };
 
 /**
@@ -286,7 +340,7 @@ export const savePageDraft = async (
   // `{url, title}` the form posted must not reach the revision.
   const content = validation.content;
 
-  const guidance = await blockImageGuidance(blockTypes, content);
+  const guidance = await blockImageGuidance(pageType, blockTypes, content);
   if (guidance.issues.length > 0) {
     return { ok: false, reason: "invalid", issues: guidance.issues };
   }
@@ -304,22 +358,29 @@ export const savePageDraft = async (
       return { kind: "conflict" as const, newer: latest };
     }
 
+    const refs = await pageRefIssues(
+      pageType,
+      blockTypes,
+      content,
+      latest?.content ?? null,
+      tx,
+    );
+    if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+
     const revision = await createRevision(
       {
         targetType: "page",
         targetId: page.id,
         content: {
-          blocks: (
-            await carryUnavailableBlocks(
-              page,
-              pageType,
-              blockTypes,
-              content,
-              input.baseRevisionId,
-              input.removedBlockIndexes ?? [],
-              tx,
-            )
-          ).blocks,
+          ...(await carryUnavailableBlocks(
+            page,
+            pageType,
+            blockTypes,
+            content,
+            input.baseRevisionId,
+            input.removedBlockIndexes ?? [],
+            tx,
+          )),
         },
         createdBy: input.actorId,
       },
@@ -329,6 +390,9 @@ export const savePageDraft = async (
     return { kind: "saved" as const, revision };
   });
 
+  if (outcome.kind === "invalid") {
+    return { ok: false, reason: "invalid", issues: outcome.issues };
+  }
   if (outcome.kind === "conflict") {
     return {
       ok: false,
@@ -409,7 +473,11 @@ export const savePage = async (
   // the write below must use it rather than the raw `{url, title}` input.
   const normalised: SavePageInput = { ...input, content: validation.content };
 
-  const guidance = await blockImageGuidance(blockTypes, normalised.content);
+  const guidance = await blockImageGuidance(
+    pageType,
+    blockTypes,
+    normalised.content,
+  );
   if (guidance.issues.length > 0) {
     return { ok: false, reason: "invalid", issues: guidance.issues };
   }
@@ -422,6 +490,9 @@ export const savePage = async (
     normalised,
   );
 
+  if (outcome.kind === "invalid") {
+    return { ok: false, reason: "invalid", issues: outcome.issues };
+  }
   if (outcome.kind === "duplicate" || outcome.kind === "settings") {
     return { ok: false, reason: "settings", issues: [outcome.issue] };
   }
@@ -444,6 +515,7 @@ export const savePage = async (
 
 type PageWriteOutcome =
   | { kind: "saved"; revision: RevisionRecord; page: PageRecord }
+  | { kind: "invalid"; issues: FieldIssue[] }
   | { kind: "conflict"; newer: RevisionRecord }
   | { kind: "duplicate"; issue: FieldSettingIssue }
   /** A settings field stopped the write (the social image disappeared). */
@@ -478,6 +550,15 @@ const writePage = async (
         return { kind: "conflict" as const, newer: latest };
       }
 
+      const refs = await pageRefIssues(
+        pageType,
+        blockTypes,
+        input.content,
+        latest?.content ?? null,
+        tx,
+      );
+      if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+
       const applied = await applyPageSettings(
         tx,
         page.id,
@@ -500,7 +581,7 @@ const writePage = async (
         {
           targetType: "page",
           targetId: page.id,
-          content: { blocks: carried.blocks },
+          content: { ...carried },
           createdBy: input.actorId,
         },
         tx,
@@ -652,6 +733,7 @@ export const publishPage = async (
       // Saving the same draft stayed legal, so the editor can still choose another.
       const existingMedia = await lockReferencedMedia(tx, revision.content);
       const deletedImages = blockDeletedImageIssues(
+        pageType,
         blockTypes,
         asPageContent(revision.content),
         existingMedia,
@@ -669,6 +751,7 @@ export const publishPage = async (
       // just stopped making. The warning rides back so the editor is told what is
       // live. The read joins the transaction that already holds the rows.
       const guidance = await blockImageGuidance(
+        pageType,
         blockTypes,
         asPageContent(revision.content),
         tx,

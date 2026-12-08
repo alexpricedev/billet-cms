@@ -9,13 +9,19 @@
  */
 import {
   block,
+  boolean,
+  collection,
+  date,
   group,
   image,
   link,
   list,
+  number,
   pageType,
+  ref,
   richText,
   section,
+  select,
   slot,
   text,
   video,
@@ -154,9 +160,84 @@ export const feature = block(
   },
 );
 
+/**
+ * Four collections, so the sandbox has records to edit: people (manual order,
+ * a portrait), FAQ categories and FAQs (a ref, a `many` select), and events
+ * (sorted by a date with a time, a boolean, a number).
+ */
+export const people = collection("people", {
+  label: "People",
+  fields: {
+    name: text({ max: 80, label: "Name" }),
+    role: text({ max: 80, label: "Role", required: false }),
+    portrait: image({ label: "Portrait", required: false }),
+  },
+});
+
+export const faqCategories = collection("faq-categories", {
+  label: "FAQ categories",
+  fields: { name: text({ max: 60, label: "Name" }) },
+});
+
+export const faqs = collection("faqs", {
+  label: "FAQs",
+  previewPath: "/about",
+  fields: {
+    question: text({ max: 200, label: "Question" }),
+    answer: richText({ label: "Answer" }),
+    category: ref("faq-categories", { label: "Category" }),
+    audience: select({
+      label: "Audience",
+      options: [
+        { value: "clients", label: "Clients" },
+        { value: "partners", label: "Partners" },
+      ],
+      many: true,
+      required: false,
+    }),
+  },
+});
+
+export const events = collection("events", {
+  label: "Events",
+  order: { field: "start" },
+  fields: {
+    title: text({ max: 120, label: "Title" }),
+    start: date({ time: true, label: "Starts" }),
+    online: boolean({ label: "Online", required: false }),
+    capacity: number({
+      integer: true,
+      min: 1,
+      label: "Capacity",
+      required: false,
+    }),
+    host: ref("people", { label: "Host", required: false }),
+  },
+});
+
+/** A block that shows records: a heading and FAQs picked in order. */
+export const faqBlock = block(
+  "faq",
+  { label: "FAQ" },
+  {
+    heading: text({ max: 120, label: "Heading" }),
+    questions: ref("faqs", { many: true, label: "Questions" }),
+  },
+);
+
 export const landing = pageType("landing", {
   label: "Landing",
-  allowedBlocks: [hero, textBlock, gallery, quote, cta, steps, banner, feature],
+  allowedBlocks: [
+    hero,
+    textBlock,
+    gallery,
+    quote,
+    cta,
+    steps,
+    banner,
+    feature,
+    faqBlock,
+  ],
   requiredBlocks: [],
   limits: { hero: { max: 1, position: "top" } },
 });
@@ -165,6 +246,16 @@ export const article = pageType("article", {
   label: "Article",
   allowedBlocks: [textBlock, quote, gallery],
   requiredBlocks: [textBlock],
+  // Optional, so the fixture's existing articles stay valid without them.
+  fields: {
+    kind: select({
+      label: "Kind",
+      options: ["note", "case-study"],
+      required: false,
+    }),
+    publishedOn: date({ label: "Published on", required: false }),
+    author: ref("people", { label: "Author", required: false }),
+  },
 });
 
 /**
@@ -185,8 +276,19 @@ export const sections = [
 ];
 
 export const siteDefinitions = {
-  blocks: [hero, textBlock, gallery, quote, cta, steps, banner, feature],
+  blocks: [
+    hero,
+    textBlock,
+    gallery,
+    quote,
+    cta,
+    steps,
+    banner,
+    feature,
+    faqBlock,
+  ],
   slots: [homeHero, footerCta],
   pageTypes: [landing, article],
   sections,
+  collections: [people, faqCategories, faqs, events],
 };

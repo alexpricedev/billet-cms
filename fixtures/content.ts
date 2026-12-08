@@ -48,7 +48,7 @@ const revisionId = (n: number): string =>
 
 export interface FixtureRevision {
   id: string;
-  targetType: "page" | "slot";
+  targetType: "page" | "slot" | "record";
   targetId: string;
   content: Record<string, unknown>;
   createdBy: string;
@@ -348,5 +348,260 @@ export const EXPORT_TOKENS = [
 ] as const;
 
 /** Every definition row's fixed `created_at`/`updated_at`. */
+/**
+ * Records in the four sandbox collections (`e2e/cms.config.ts`). Most are
+ * published; one FAQ has a newer draft ("changed"), one is a draft that was
+ * never published, and one event is unpublished, so the Collections screen
+ * shows every state.
+ */
+export const RECORD_IDS = {
+  priya: "80000000-0000-4000-8000-000000000001",
+  leo: "80000000-0000-4000-8000-000000000002",
+  buying: "80000000-0000-4000-8000-000000000011",
+  working: "80000000-0000-4000-8000-000000000012",
+  faqCost: "80000000-0000-4000-8000-000000000021",
+  faqTimeline: "80000000-0000-4000-8000-000000000022",
+  faqHosting: "80000000-0000-4000-8000-000000000023",
+  faqDraft: "80000000-0000-4000-8000-000000000024",
+  meetup: "80000000-0000-4000-8000-000000000031",
+  webinar: "80000000-0000-4000-8000-000000000032",
+  openDay: "80000000-0000-4000-8000-000000000033",
+} as const;
+
+export interface FixtureRecord {
+  id: string;
+  collection: string;
+  title: string;
+  position: number;
+  /** Every revision, oldest first. */
+  revisions: { content: Record<string, unknown>; createdBy: string }[];
+  /** Which revision (index into `revisions`) is live, or null for none. */
+  published: number | null;
+}
+
+const RECORD_SPECS: readonly FixtureRecord[] = [
+  {
+    id: RECORD_IDS.priya,
+    collection: "people",
+    title: "Priya Shah",
+    position: 1,
+    revisions: [
+      {
+        content: {
+          name: "Priya Shah",
+          role: "Studio lead",
+          portrait: photo("portrait"),
+        },
+        createdBy: persona("priya"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.leo,
+    collection: "people",
+    title: "Leo Marsh",
+    position: 2,
+    revisions: [
+      {
+        content: { name: "Leo Marsh", role: "Designer" },
+        createdBy: persona("priya"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.buying,
+    collection: "faq-categories",
+    title: "Starting a project",
+    position: 1,
+    revisions: [
+      { content: { name: "Starting a project" }, createdBy: persona("priya") },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.working,
+    collection: "faq-categories",
+    title: "Working together",
+    position: 2,
+    revisions: [
+      { content: { name: "Working together" }, createdBy: persona("priya") },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.faqCost,
+    collection: "faqs",
+    title: "What does a website cost?",
+    position: 1,
+    revisions: [
+      {
+        content: {
+          question: "What does a website cost?",
+          answer: doc("Most projects land between £8k and £20k."),
+          category: RECORD_IDS.buying,
+          audience: ["clients"],
+        },
+        createdBy: persona("priya"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.faqTimeline,
+    collection: "faqs",
+    title: "How long does it take?",
+    position: 2,
+    revisions: [
+      {
+        content: {
+          question: "How long does it take?",
+          answer: doc("Six to ten weeks from kickoff to launch."),
+          category: RECORD_IDS.buying,
+          audience: ["clients"],
+        },
+        createdBy: persona("priya"),
+      },
+      {
+        content: {
+          question: "How long does a project take?",
+          answer: doc("Usually six to ten weeks, sometimes faster."),
+          category: RECORD_IDS.buying,
+          audience: ["clients", "partners"],
+        },
+        createdBy: persona("leo"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.faqHosting,
+    collection: "faqs",
+    title: "Do you host the site?",
+    position: 3,
+    revisions: [
+      {
+        content: {
+          question: "Do you host the site?",
+          answer: doc("Yes, or we hand it over to your own team."),
+          category: RECORD_IDS.working,
+          audience: ["clients", "partners"],
+        },
+        createdBy: persona("leo"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.faqDraft,
+    collection: "faqs",
+    title: "Can you work with our agency?",
+    position: 4,
+    revisions: [
+      {
+        content: {
+          question: "Can you work with our agency?",
+          answer: doc("Draft: check with Priya before publishing."),
+          category: RECORD_IDS.working,
+          audience: ["partners"],
+        },
+        createdBy: persona("zofia"),
+      },
+    ],
+    published: null,
+  },
+  {
+    id: RECORD_IDS.meetup,
+    collection: "events",
+    title: "Harbour design meetup",
+    position: 1,
+    revisions: [
+      {
+        content: {
+          title: "Harbour design meetup",
+          start: "2027-02-11T18:30",
+          online: false,
+          capacity: 40,
+          host: RECORD_IDS.priya,
+        },
+        createdBy: persona("priya"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.webinar,
+    collection: "events",
+    title: "Accessible websites webinar",
+    position: 2,
+    revisions: [
+      {
+        content: {
+          title: "Accessible websites webinar",
+          start: "2027-01-20T12:00",
+          online: true,
+          host: RECORD_IDS.leo,
+        },
+        createdBy: persona("leo"),
+      },
+    ],
+    published: 0,
+  },
+  {
+    id: RECORD_IDS.openDay,
+    collection: "events",
+    title: "Studio open day",
+    position: 3,
+    revisions: [
+      {
+        content: {
+          title: "Studio open day",
+          start: "2027-03-06T10:00",
+          online: false,
+          capacity: 25,
+        },
+        createdBy: persona("zofia"),
+      },
+    ],
+    published: null,
+  },
+];
+
+const RECORD_REVISION_BASE = 100;
+const RECORDS_AT = Date.parse("2026-01-15T09:00:00.000Z");
+
+/** Each record's revisions, with fixed ids and timestamps a minute apart. */
+export const RECORD_REVISIONS: readonly FixtureRevision[] = (() => {
+  let n = RECORD_REVISION_BASE;
+  return RECORD_SPECS.flatMap((record) =>
+    record.revisions.map((revision) => {
+      n += 1;
+      return {
+        id: revisionId(n),
+        targetType: "record" as const,
+        targetId: record.id,
+        content: revision.content,
+        createdBy: revision.createdBy,
+        createdAt: new Date(
+          RECORDS_AT + (n - RECORD_REVISION_BASE) * 60_000,
+        ).toISOString(),
+      };
+    }),
+  );
+})();
+
+export const RECORDS = RECORD_SPECS.map((record) => {
+  const revisions = RECORD_REVISIONS.filter((r) => r.targetId === record.id);
+  return {
+    ...record,
+    publishedRevisionId:
+      record.published === null ? null : revisions[record.published].id,
+    createdBy: record.revisions[0].createdBy,
+    createdAt: revisions[0].createdAt,
+    updatedAt: revisions[revisions.length - 1].createdAt,
+  };
+});
+
 export const DEFINITIONS_AT = "2026-01-05T09:00:00.000Z";
 export const CONTENT_VERSION = 42;

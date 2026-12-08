@@ -795,8 +795,8 @@ export const resolvePageUrl = async (
 
 /** What deleting a page would leave behind, for the delete confirm step. */
 export interface PageUsage {
-  /** Redirects that currently point at this page. */
-  redirectCount: number;
+  /** The paths of the redirects that currently point at this page. */
+  redirects: string[];
   /** Other pages whose current or published content links to this page. */
   linkingPages: PageOption[];
 }
@@ -831,10 +831,11 @@ interface UsageRow {
  */
 export const getPageUsage = async (pageId: string): Promise<PageUsage> => {
   const redirects = (await db`
-    SELECT COUNT(*)::int AS count
+    SELECT from_path
     FROM cms_redirects
     WHERE to_page_id = ${pageId}
-  `) as { count: number }[];
+    ORDER BY from_path
+  `) as { from_path: string }[];
 
   const rows = (await db`
     SELECT p.id, p.title, p.url,
@@ -862,5 +863,8 @@ export const getPageUsage = async (pageId: string): Promise<PageUsage> => {
     )
     .map((row) => ({ id: row.id, title: row.title, url: row.url }));
 
-  return { redirectCount: redirects[0]?.count ?? 0, linkingPages };
+  return {
+    redirects: redirects.map((redirect) => redirect.from_path),
+    linkingPages,
+  };
 };

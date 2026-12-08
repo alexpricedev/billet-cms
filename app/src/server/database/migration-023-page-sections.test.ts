@@ -160,6 +160,9 @@ describe("023_add_page_sections", () => {
         SELECT conname, contype
         FROM pg_constraint
         WHERE conrelid = 'cms_page_sections'::regclass
+          -- Postgres 18 lists each NOT NULL here too (contype 'n'); older
+          -- versions don't, so leave them out to read the same on both.
+          AND contype <> 'n'
         ORDER BY conname
       `) as { conname: string; contype: string }[];
       expect(constraints).toEqual([

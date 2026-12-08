@@ -1,8 +1,8 @@
 # @alexpricedev/billet-cms
 
 The block plugin a [Billet](https://github.com/alexpricedev/Billet) site installs, and the contract the site and the
-`billet-cms` service share. A site declares its blocks, slots, page types and
-sections with the field vocabulary and publishes them on deploy; the CMS service
+`billet-cms` service share. A site declares its blocks, slots, page types,
+sections and collections with the field vocabulary and publishes them on deploy; the CMS service
 reads those rows and never imports site code.
 
 ```ts
@@ -59,6 +59,111 @@ to the humanised name.
 A section with no matching pages is not shown. Removing a section from the
 config, or removing a page's last matching section, leaves it to its page type on
 the next publish.
+
+## Field kinds
+
+`text`, `richText`, `image`, `video`, `link`, `list` and `group`, and five for
+structured data:
+
+- `date()` stores `"2026-03-12"`; `date({ time: true })` stores wall-clock
+  `"2026-03-12T18:30"`, with no time zone. `formatCmsDate(date, { time, timeZone })`
+  builds the same text, for comparing.
+- `number({ min?, max?, integer? })`.
+- `boolean()`.
+- `select({ options, many?, min?, max? })`: one option's value, or an array of
+  them with `many`. An option is a slug (`"talk"`, labelled "Talk") or
+  `{ value, label }`.
+- `ref(collection, { many?, min?, max? })`: a record's id, or an array of ids in
+  the order the editor set.
+
+Every field takes `label`, `help` and `required` (default `true`).
+
+## Collections
+
+A collection is a list of records many pages share: FAQs, people, events,
+directory listings. Declare it beside the page types and export it from
+`cms.config.ts` as `collections`:
+
+```ts
+import { collection, date, ref, richText, text } from "@alexpricedev/billet-cms/fields";
+
+export const faqs = collection("faqs", {
+  label: "FAQs",
+  fields: {
+    question: text({ max: 200 }),
+    answer: richText(),
+    category: ref("faq-categories"),
+  },
+});
+
+export const events = collection("events", {
+  order: { field: "start" },
+  previewPath: "/events",
+  fields: { title: text({ max: 120 }), start: date({ time: true }) },
+});
+```
+
+`title` names the field the CMS lists records by (the first text field by
+default). `order` is `"manual"` (editors move records up and down; the default)
+or `{ field, direction? }` on a text, number, date, boolean or single select.
+`previewPath` is the site page a record's Preview opens.
+
+Each record has a stable id and is drafted, previewed and published on its own.
+A block or page picks records with `ref()`; the CMS refuses a save naming a
+record that doesn't exist, and a publish naming a collection the site doesn't
+declare.
+
+```ts
+import { formatCmsDate } from "@alexpricedev/billet-cms/fields";
+import { getRecords, listRecords } from "@alexpricedev/billet-cms/server";
+
+// The records a block picked, in its order. Deleted or unpublished ones drop out.
+const questions = await getRecords(sql, faqs, content.questions);
+
+// A filtered, ordered, paged query, and the total it was paged from.
+const { records, total } = await listRecords(sql, events, {
+  where: { start: { gte: formatCmsDate(new Date(), { time: true, timeZone: "Europe/London" }) } },
+  limit: 1,
+});
+```
+
+`where` names the collection's fields. A bare value is equality, or membership on
+a `many` select or ref (`{ regions: "wales" }`). `{ in: [...] }` matches any of
+several values, and `gt`, `gte`, `lt` and `lte` compare a number, date or text
+field. Every condition must hold. A field the collection doesn't declare, or an
+operator its kind can't answer, throws: that is a bug in the site, not an empty
+list. `orderBy` takes `{ field, direction? }` or a list of them, and defaults to
+the collection's own order. Passing the definition rather than its name types
+the result and parses each record against it.
+
+Reads are cached against `cms_meta.content_version` like every other reader. A
+preview token for a record (`{ preview }`) shows that record's newest draft, in
+the filters and the order as well as the content.
+
+### Page fields and `listPages`
+
+A page type can declare fields of its own, outside its blocks:
+
+```ts
+export const article = pageType("article", {
+  allowedBlocks: [prose],
+  fields: { kind: select({ options: ["news", "guide"] }), published: date() },
+});
+```
+
+They are drafted, previewed and published with the page's blocks, and the
+editor fills them in. `CmsPage.fields` holds them, and `listPages` queries a page
+type's published pages by them, with the same `where` and `orderBy`:
+
+```ts
+const { pages, total } = await listPages(sql, {
+  type: "article",
+  where: { kind: "news" },
+  orderBy: { field: "published", direction: "desc" },
+  limit: 12,
+  offset: 0,
+});
+```
 
 ## Reading published content on the site
 
@@ -381,8 +486,8 @@ Add the convenience script to the site's `package.json`:
 
 The token comes from `CMS_EXPORT_TOKEN` (preferred) or `--token`; an admin
 creates it in the CMS under **Export**. The command fetches `GET /export` and **replaces** local
-`cms_` content (pages, slots, published revisions, redirects, media rows) with
-what came back. It is one-way and the export never contains drafts, definitions,
+`cms_` content (pages, slots, collection records, published revisions,
+redirects, media rows) with what came back. It is one-way and the export never contains drafts, definitions,
 users, sessions or tokens — but because it replaces local content wholesale, it
 **discards local drafts** too: anything unpublished in the local CMS is gone
 after a pull. Images keep pointing at the production bucket, and it **refuses to

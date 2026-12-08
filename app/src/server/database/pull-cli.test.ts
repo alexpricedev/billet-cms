@@ -51,7 +51,27 @@ const document: CmsExport = {
       updatedAt: "2026-10-02T00:00:00.000Z",
     },
   ],
+  records: [
+    {
+      id: "77777777-7777-4777-8777-777777777777",
+      collection: "faqs",
+      title: "Pulled question?",
+      position: 1,
+      publishedRevisionId: "88888888-8888-4888-8888-888888888888",
+      createdBy: null,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-02T00:00:00.000Z",
+    },
+  ],
   revisions: [
+    {
+      id: "88888888-8888-4888-8888-888888888888",
+      targetType: "record",
+      targetId: "77777777-7777-4777-8777-777777777777",
+      content: { question: "Pulled question?" },
+      createdBy: null,
+      createdAt: "2026-10-02T00:00:00.000Z",
+    },
     {
       id: "22222222-2222-4222-8222-222222222222",
       targetType: "page",
@@ -192,7 +212,8 @@ describe("cms:pull", () => {
       expect(summary).toEqual({
         pages: 1,
         slots: 1,
-        revisions: 2,
+        records: 1,
+        revisions: 3,
         redirects: 1,
         media: 1,
         contentVersion: Number(before[0].content_version) + 1,
@@ -209,6 +230,17 @@ describe("cms:pull", () => {
         name: string;
       }[];
       expect(slots.map((slot) => slot.name)).toEqual(["home.hero"]);
+
+      // The published record came across, pointing at its revision.
+      const records = (await sql`
+        SELECT title, published_revision_id FROM cms_records
+      `) as { title: string; published_revision_id: string }[];
+      expect(records).toEqual([
+        {
+          title: "Pulled question?",
+          published_revision_id: "88888888-8888-4888-8888-888888888888",
+        },
+      ]);
 
       // Images keep pointing at the production bucket.
       const media = (await sql`SELECT variants FROM cms_media`) as {
