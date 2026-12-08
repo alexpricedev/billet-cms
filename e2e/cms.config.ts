@@ -162,8 +162,8 @@ export const feature = block(
 
 /**
  * Four collections, so the sandbox has records to edit: people (manual order,
- * a portrait), FAQ categories and FAQs (a ref, a `many` select, a number), and
- * events (sorted by a date with a time, a boolean).
+ * a portrait), FAQ categories and FAQs (a ref, a `many` select), and events
+ * (sorted by a date with a time, a boolean, a number).
  */
 export const people = collection("people", {
   label: "People",
@@ -195,7 +195,6 @@ export const faqs = collection("faqs", {
       many: true,
       required: false,
     }),
-    weight: number({ integer: true, min: 0, label: "Weight", required: false }),
   },
 });
 
@@ -206,6 +205,12 @@ export const events = collection("events", {
     title: text({ max: 120, label: "Title" }),
     start: date({ time: true, label: "Starts" }),
     online: boolean({ label: "Online", required: false }),
+    capacity: number({
+      integer: true,
+      min: 1,
+      label: "Capacity",
+      required: false,
+    }),
     host: ref("people", { label: "Host", required: false }),
   },
 });
