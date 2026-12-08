@@ -2780,13 +2780,40 @@ describe("Pages controller", () => {
 
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("<code>/about</code>");
-    expect(html).toContain("<strong>1</strong> redirect points");
-    expect(html).toContain("<strong>1</strong> page links");
-    expect(html).toContain("Other");
+    expect(html).toContain("Delete “About us”?");
+    expect(html).toContain("<code>/about</code> stops answering");
+    expect(html).toContain("1 redirect points here");
+    expect(html).toContain("<code>/old-about</code>");
+    expect(html).toContain("1 page links here");
+    expect(html).toContain(`<a href="/cms/pages/${other.page.id}">Other</a>`);
     expect(html).toContain("<code>/other</code>");
     // It confirms rather than blocks: the button posts to the delete route.
     expect(html).toContain(`action="/cms/pages/${pageId}/delete"`);
+  });
+
+  test("the delete confirm step says when nothing points at the page", async () => {
+    const created = await createPage({
+      pageType: "landing",
+      url: "/lonely",
+      title: "Lonely",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const pageId = created.page.id;
+
+    const res = await pages.confirmDelete(
+      createBunRequest(
+        `${ORIGIN}/cms/pages/${pageId}/delete`,
+        {
+          method: "GET",
+          headers: { cookie: `cms_session=${sessionId}` },
+        },
+        { id: pageId },
+      ),
+    );
+
+    const html = await res.text();
+    expect(html).toContain("Nothing else points here.");
+    expect(html).not.toContain("cms-delete-list");
   });
 
   test("the confirm step's button deletes the page", async () => {

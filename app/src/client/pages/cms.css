@@ -37,8 +37,7 @@ h1 {
 .cms-slot-list,
 .cms-page-list,
 .cms-redirect-list,
-.cms-media-usage,
-.cms-delete-usage {
+.cms-media-usage {
   display: grid;
   gap: var(--space-2);
   list-style: none;
@@ -1527,6 +1526,80 @@ h1 {
   margin-left: var(--space-3);
 }
 
+/* The confirm step is one card: what the delete does, what points at the
+   page (each kind a short list, like the Pages list's rows), and the two
+   actions at its foot, the destructive one first and solid. */
+.cms-delete {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--space-5);
+  max-width: 40rem;
+  padding: var(--space-5);
+}
+
+.cms-delete-effects {
+  color: var(--text-secondary);
+  display: grid;
+  font-size: 14px;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.cms-delete-group {
+  display: grid;
+  gap: var(--space-2);
+
+  h2 {
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0;
+  }
+}
+
+.cms-delete-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    align-items: center;
+    display: flex;
+    font-size: 14px;
+    gap: var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.cms-delete-none,
+.cms-delete-note {
+  color: var(--text-muted);
+  font-size: 13px;
+  margin: 0;
+}
+
+/* The note belongs to the lists above it, not to the actions below. */
+.cms-delete-note {
+  margin-top: calc(var(--space-3) * -1);
+}
+
+.cms-delete-actions {
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+}
+
 /* ---- Media ------------------------------------------------------------- */
 
 /* The uploader is the drop zone, the batch action and the staged tiles, each
@@ -1908,16 +1981,6 @@ h1 {
   height: auto;
   margin-bottom: 1rem;
   max-width: min(24rem, 100%);
-}
-
-.cms-delete-usage li {
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.cms-delete-usage strong {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Confirm dialog ---------------------------------------------------- */
