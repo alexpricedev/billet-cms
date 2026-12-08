@@ -1522,10 +1522,6 @@ h1 {
   justify-self: start;
 }
 
-.cms-delete-cancel {
-  margin-left: var(--space-3);
-}
-
 /* The confirm step is one card: what the delete does, what points at the
    page (each kind a short list, like the Pages list's rows), and the two
    actions at its foot, the destructive one first and solid. */
@@ -1979,7 +1975,6 @@ h1 {
   border-radius: var(--radius-sm);
   display: block;
   height: auto;
-  margin-bottom: 1rem;
   max-width: min(24rem, 100%);
 }
 

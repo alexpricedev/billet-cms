@@ -313,6 +313,25 @@ describe("Media controller", () => {
     expect(await getMediaById(image.id)).not.toBeNull();
   });
 
+  test("the delete confirm step says what the delete does", async () => {
+    const image = await upload("Unused");
+
+    const res = await media.confirmDelete(
+      createBunRequest(
+        `${ORIGIN}/cms/media/${image.id}/delete`,
+        { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
+        { id: image.id },
+      ),
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('class="cms-delete"');
+    expect(html).toContain("every resized copy are removed from the bucket");
+    expect(html).toContain("Nothing published uses it.");
+    expect(html).toContain(`action="/cms/media/${image.id}/delete"`);
+    expect(html).toContain(`href="/cms/media/${image.id}"`);
+  });
+
   test("deletes an unused image", async () => {
     const image = await upload("Unused");
 

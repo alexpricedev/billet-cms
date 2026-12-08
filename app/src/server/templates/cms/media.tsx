@@ -454,7 +454,13 @@ export interface MediaDeleteConfirmProps {
   media: MediaRecord;
 }
 
-/** The confirm step before an unused image is deleted. */
+/**
+ * The confirm step before an unused image is deleted.
+ *
+ * The same card as a page's confirm step. Nothing published uses the image —
+ * the controller sends a used one back to its detail page — so there is no
+ * list here, only what the delete does.
+ */
 export const MediaDeleteConfirm = ({
   user,
   csrfToken,
@@ -480,25 +486,38 @@ export const MediaDeleteConfirm = ({
       }
       title="Delete this image?"
     />
-    <img
-      className="cms-media-delete-preview"
-      src={variantForDisplay(media, DELETE_PREVIEW_WIDTH)?.fallbackUrl ?? ""}
-      alt={media.alt}
-      width={media.width}
-      height={media.height}
-    />
-    <p>
-      This removes the image and every rendition from the bucket. It can't be
-      undone.
-    </p>
-    <form method="POST" action={`/cms/media/${media.id}/delete`}>
-      <input type="hidden" name="_csrf" value={csrfToken} />
-      <button type="submit" className="cms-delete-button">
-        Delete image
-      </button>
-      <a className="cms-delete-cancel" href={`/cms/media/${media.id}`}>
-        Cancel
-      </a>
-    </form>
+
+    <section className="cms-delete" aria-label="Confirm delete">
+      <img
+        className="cms-media-delete-preview"
+        src={variantForDisplay(media, DELETE_PREVIEW_WIDTH)?.fallbackUrl ?? ""}
+        alt={media.alt}
+        width={media.width}
+        height={media.height}
+      />
+      <ul className="cms-delete-effects">
+        <li>
+          The image and every resized copy are removed from the bucket. This
+          can't be undone.
+        </li>
+        <li>
+          A draft that still uses it asks for another image before it can
+          publish.
+        </li>
+      </ul>
+      <p className="cms-delete-none">Nothing published uses it.</p>
+
+      <div className="cms-delete-actions">
+        <form method="POST" action={`/cms/media/${media.id}/delete`}>
+          <input type="hidden" name="_csrf" value={csrfToken} />
+          <button type="submit" className="btn btn-danger-solid">
+            Delete image
+          </button>
+        </form>
+        <a className="btn btn-secondary" href={`/cms/media/${media.id}`}>
+          Cancel
+        </a>
+      </div>
+    </section>
   </Layout>
 );
