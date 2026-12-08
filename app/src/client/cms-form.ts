@@ -722,27 +722,41 @@ const firstControl = (row: Element | null): HTMLElement | null =>
   row ? row.querySelector<HTMLElement>(FOCUSABLE) : null;
 
 /**
- * Swap two siblings with `move`, then slide each from where it was to where
- * it now is (measure, move, animate the difference back to zero). Motion only:
- * the DOM order is already final, so a save mid-slide reads the new order.
- * Skipped when the reader asked for less motion, and where `animate` is
- * missing (the tests' DOM).
+ * Run `change`, then slide each of `els` from where it was to where it now is
+ * (measure, change, animate the difference back to zero): a swapped pair on
+ * Up/Down, and what follows a removed row or block. Motion only: the DOM is
+ * already final, so a save mid-slide reads the new content. Skipped when the
+ * reader asked for less motion, and where `animate` is missing (the tests'
+ * DOM).
  */
-const slideSwap = (a: Element, b: Element, move: () => void): void => {
-  const was = [a, b].map((el) => el.getBoundingClientRect().top);
-  move();
+const slideFrom = (els: Element[], change: () => void): void => {
+  const was = els.map((el) => el.getBoundingClientRect().top);
+  change();
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  [a, b].forEach((el, i) => {
-    el.animate?.(
-      [
-        {
-          transform: `translateY(${was[i] - el.getBoundingClientRect().top}px)`,
-        },
-        { transform: "none" },
-      ],
-      { duration: 180, easing: "ease-out" },
-    );
+  els.forEach((el, i) => {
+    const by = was[i] - el.getBoundingClientRect().top;
+    if (by) {
+      el.animate?.(
+        [{ transform: `translateY(${by}px)` }, { transform: "none" }],
+        { duration: 180, easing: "ease-out" },
+      );
+    }
   });
+};
+
+/**
+ * What moves up when `el` goes: its later siblings, then its container's (a
+ * list's Add buttons, the Add block control), so nothing under it jumps into
+ * the place a sliding row still occupies.
+ */
+const below = (el: Element): Element[] => {
+  const out: Element[] = [];
+  for (const start of [el, el.parentElement]) {
+    for (let n = start?.nextElementSibling; n; n = n.nextElementSibling) {
+      out.push(n);
+    }
+  }
+  return out;
 };
 
 /** The rows container and parsed maximum of a list element. */
@@ -1114,11 +1128,13 @@ const wireControls = (form: HTMLFormElement): void => {
       const pageContent = block.closest("[data-cms-page-content]");
       // A flagged block is uneditable, so its removal is recorded as a marker
       // rather than by serializing it; everything else is simply detached.
-      if (block.hasAttribute("data-block-unavailable")) {
-        markBlockRemoved(form, block);
-      } else {
-        block.remove();
-      }
+      slideFrom(below(block), () => {
+        if (block.hasAttribute("data-block-unavailable")) {
+          markBlockRemoved(form, block);
+        } else {
+          block.remove();
+        }
+      });
       syncBlockAdds(pageContent);
       return;
     }
@@ -1129,7 +1145,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveUp.closest("[data-cms-block]");
       const previous = block?.previousElementSibling;
       if (block && previous) {
-        slideSwap(block, previous, () => block.after(previous));
+        slideFrom([block, previous], () => block.after(previous));
         firstControl(block)?.focus();
       }
       return;
@@ -1141,7 +1157,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const block = moveDown.closest("[data-cms-block]");
       const next = block?.nextElementSibling;
       if (block && next) {
-        slideSwap(block, next, () => block.before(next));
+        slideFrom([block, next], () => block.before(next));
         firstControl(block)?.focus();
       }
       return;
@@ -1157,11 +1173,11 @@ const wireControls = (form: HTMLFormElement): void => {
       if (rowMove.hasAttribute("data-list-up")) {
         const previous = item?.previousElementSibling;
         if (item && previous) {
-          slideSwap(item, previous, () => item.after(previous));
+          slideFrom([item, previous], () => item.after(previous));
         }
       } else {
         const next = item?.nextElementSibling;
-        if (item && next) slideSwap(item, next, () => item.before(next));
+        if (item && next) slideFrom([item, next], () => item.before(next));
       }
       return;
     }
@@ -1180,7 +1196,7 @@ const wireControls = (form: HTMLFormElement): void => {
     // around it rather than nothing (the row is detached afterwards).
     const next = item.nextElementSibling;
     const previous = item.previousElementSibling;
-    item.remove();
+    slideFrom(below(item), () => item.remove());
     if (list) syncListAdd(list);
 
     const nextFocus: HTMLElement | null | undefined =

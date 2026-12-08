@@ -133,7 +133,12 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // animates from where it was (measure, swap, `animate` the offset back to
 // zero), skipped under reduced motion. Presentation only; the DOM order is
 // final before it starts. It measured 18,476 before and 18,767 after.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 18_900;
+//
+// This rise, 18,900 → 19,100, is the same slide on Remove: the row or block
+// leaves at once, and what was below it (later rows, the list's Add buttons,
+// later blocks, the Add block control) slides up into the gap. It measured
+// 18,767 before and 18,933 after.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_100;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,
