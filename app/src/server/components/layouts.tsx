@@ -182,7 +182,9 @@ export function Layout({
         <main id="main-content" className="app-main">
           <div className="app-content">{children}</div>
         </main>
-        <SiteFooter />
+        {/* Signed in, every pixel of height goes to the editor: the footer's
+            links are for a visitor, so only the plain shell carries them. */}
+        {!user && <SiteFooter />}
         <script type="module" src={getAssetUrl("/assets/main.js")} />
       </body>
     </html>

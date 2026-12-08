@@ -47,6 +47,13 @@ describe("Layout", () => {
     expect(html).toContain("/assets/main.js");
   });
 
+  test("keeps the footer off the signed-in shell", () => {
+    // Signed in, the editor's height is the scarce thing; the links are for
+    // a signed-out visitor.
+    expect(html).toContain("<footer>");
+    expect(render("system")).not.toContain("<footer>");
+  });
+
   test("ships its JSON-LD as a data block", () => {
     // `application/ld+json` is never executed and CSP does not check it, which
     // is why `script-src` needs no 'unsafe-inline'. It renders only when
