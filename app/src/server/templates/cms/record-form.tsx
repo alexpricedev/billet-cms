@@ -2,6 +2,7 @@ import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
+import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import { getAssetUrl } from "../../services/assets";
@@ -286,7 +287,7 @@ export const RecordForm = ({
                 aria-describedby={previewWhy ? "preview-reason" : undefined}
                 data-preview-submit
               >
-                Preview draft <span aria-hidden="true">↗</span>
+                Preview draft <Icon name="external-link" size={14} />
                 <span className="sr-only">(opens in a new tab)</span>
               </button>
             </form>

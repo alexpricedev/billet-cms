@@ -2,6 +2,7 @@ import { isMcpEnabled } from "../mcp/config";
 import { SITE_NAME } from "../services/seo";
 import type { User } from "../services/users";
 import { CsrfField } from "./csrf-field";
+import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
 
 // The CMS's own surface, shown only to someone signed in.
@@ -10,24 +11,29 @@ interface NavItem {
   label: string;
   /** The path prefix that marks this item current. */
   match: string;
-  icon: "overview" | "pages" | "collections" | "media" | "export" | "apps";
+  icon: IconName;
 }
 
 const BASE_ITEMS: readonly NavItem[] = [
-  { href: "/cms", label: "Content", match: "/cms", icon: "overview" },
-  { href: "/cms/pages", label: "Pages", match: "/cms/pages", icon: "pages" },
+  { href: "/cms", label: "Content", match: "/cms", icon: "house" },
+  {
+    href: "/cms/pages",
+    label: "Pages",
+    match: "/cms/pages",
+    icon: "file-text",
+  },
   {
     href: "/cms/collections",
     label: "Collections",
     match: "/cms/collections",
-    icon: "collections",
+    icon: "layers",
   },
-  { href: "/cms/media", label: "Media", match: "/cms/media", icon: "media" },
+  { href: "/cms/media", label: "Media", match: "/cms/media", icon: "image" },
   {
     href: "/cms/export",
     label: "Export",
     match: "/cms/export",
-    icon: "export",
+    icon: "download",
   },
 ];
 
@@ -35,7 +41,7 @@ const APPS_ITEM: NavItem = {
   href: "/cms/mcp",
   label: "Apps",
   match: "/cms/mcp",
-  icon: "apps",
+  icon: "plug",
 };
 
 // Paths that should light up an item. The dashboard is exact (`/cms`,
@@ -47,33 +53,6 @@ const isCurrent = (item: NavItem, path: string | undefined): boolean => {
     return pathname === "/cms" || pathname === "/cms/";
   }
   return pathname === item.match || pathname.startsWith(`${item.match}/`);
-};
-
-const Icon = ({ name }: { name: NavItem["icon"] }) => {
-  const paths: Record<NavItem["icon"], string> = {
-    overview: "M3 9.5 10 3l7 6.5V17H3V9.5Z",
-    pages: "M5 3h7l3 3v11H5V3Zm7 0v3h3M8 9h4M8 13h4",
-    collections: "M3 4h14v4H3V4Zm0 6h14v6H3v-6Zm4-4h6m-6 7h6",
-    media: "M3 4h14v12H3V4Zm0 9 4-4 3 3 2-2 5 5",
-    export: "M10 3v9m0 0 3.5-3.5M10 12 6.5 8.5M4 15v2h12v-2",
-    apps: "M7 3v4M13 3v4M5 7h10v3a5 5 0 0 1-10 0V7ZM10 15v3",
-  };
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-      class="nav-icon"
-    >
-      <path d={paths[name]} />
-    </svg>
-  );
 };
 
 interface NavProps {
@@ -111,14 +90,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
         aria-controls="nav-menu"
         hidden
       >
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M4 7h16M4 12h16M4 17h16"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-          />
-        </svg>
+        <Icon name="menu" size={24} />
         <span className="sr-only">Menu</span>
       </button>
       {/* Wrapper only so the toggle has a single thing to reveal. */}
@@ -142,7 +114,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
                       className="nav-link"
                       aria-current={current ? "page" : undefined}
                     >
-                      <Icon name={item.icon} />
+                      <Icon name={item.icon} size={18} className="nav-icon" />
                       {item.label}
                     </a>
                   </li>

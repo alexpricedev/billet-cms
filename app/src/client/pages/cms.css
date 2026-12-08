@@ -787,6 +787,15 @@ h1 {
   width: fit-content;
 }
 
+/* Each toolbar button is one Lucide icon (`components/icons.tsx`), named by its
+   `aria-label`; the flex centring keeps the 16px icon in the 26px button. */
+.cms-rte-toolbar button {
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+  min-width: 28px;
+}
+
 .cms-rte-toolbar button,
 .cms-list-add,
 .cms-list-remove {

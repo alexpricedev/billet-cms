@@ -11,6 +11,7 @@ import { renderCmsVideo } from "@alexpricedev/billet-cms/server";
 import type { ComponentChildren, JSX } from "preact";
 import type { PageOption } from "../../services/content/pages";
 import type { RecordOptions } from "../../services/content/record-options";
+import { Icon } from "../icons";
 import { ImagePicker, type PickerImage } from "./image-picker";
 import { RichTextView } from "./rich-text";
 
@@ -373,7 +374,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Bold"
       title="Bold"
     >
-      B
+      <Icon name="bold" />
     </button>
     <button
       type="button"
@@ -381,7 +382,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Italic"
       title="Italic"
     >
-      I
+      <Icon name="italic" />
     </button>
     <button
       type="button"
@@ -389,7 +390,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Heading 2"
       title="Heading 2 (press again for normal text)"
     >
-      H2
+      <Icon name="heading-2" />
     </button>
     <button
       type="button"
@@ -397,7 +398,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Heading 3"
       title="Heading 3 (press again for normal text)"
     >
-      H3
+      <Icon name="heading-3" />
     </button>
     <button
       type="button"
@@ -405,7 +406,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Heading 4"
       title="Heading 4 (press again for normal text)"
     >
-      H4
+      <Icon name="heading-4" />
     </button>
     <button
       type="button"
@@ -413,7 +414,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Bullet list"
       title="Bullet list"
     >
-      •
+      <Icon name="list" />
     </button>
     <button
       type="button"
@@ -421,7 +422,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Numbered list"
       title="Numbered list"
     >
-      1.
+      <Icon name="list-ordered" />
     </button>
     <button
       type="button"
@@ -429,7 +430,7 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
       aria-label="Link"
       title="Link"
     >
-      Link
+      <Icon name="link" />
     </button>
   </div>
 );

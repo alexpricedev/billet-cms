@@ -1,0 +1,142 @@
+/**
+ * The CMS's interface icons: the nav, the rich text toolbar and the "opens in
+ * a new tab" mark.
+ *
+ * They are Lucide's line icons (https://lucide.dev), copied from
+ * `lucide-static` 1.89.0 rather than installed: a handful of paths does not
+ * earn a dependency. To add one, take its `<path d>` values from
+ * `https://cdn.jsdelivr.net/npm/lucide-static@1.89.0/icons/<name>.svg`; a
+ * `<line>`, `<rect>` or `<circle>` is rewritten as the equivalent path so
+ * every icon is a list of `d` strings.
+ *
+ * Lucide is ISC licensed. Copyright (c) for portions of Lucide are held by
+ * Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for
+ * Lucide are held by Lucide Contributors 2022. Permission to use, copy,
+ * modify, and/or distribute this software for any purpose with or without fee
+ * is hereby granted, provided that the above copyright notice and this
+ * permission notice appear in all copies.
+ *
+ * Decorative only: every icon is `aria-hidden`, so the control it sits in
+ * must name itself (visible text or an `aria-label`).
+ */
+
+const ICONS = {
+  // Nav
+  house: [
+    "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8",
+    "M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  ],
+  "file-text": [
+    "M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z",
+    "M14 2v5a1 1 0 0 0 1 1h5",
+    "M10 9H8",
+    "M16 13H8",
+    "M16 17H8",
+  ],
+  layers: [
+    "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
+    "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12",
+    "M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17",
+  ],
+  image: [
+    // <rect x=3 y=3 width=18 height=18 rx=2> and <circle cx=9 cy=9 r=2>.
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+    "M7 9a2 2 0 1 0 4 0a2 2 0 1 0-4 0",
+    "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
+  ],
+  download: [
+    "M12 15V3",
+    "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+    "m7 10 5 5 5-5",
+  ],
+  plug: [
+    "M12 22v-5",
+    "M15 8V2",
+    "M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z",
+    "M9 8V2",
+  ],
+  menu: ["M4 5h16", "M4 12h16", "M4 19h16"],
+  // Rich text toolbar
+  bold: [
+    "M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8",
+  ],
+  // Three <line>s.
+  italic: ["M19 4h-9", "M14 20H5", "M15 4 9 20"],
+  "heading-2": [
+    "M4 12h8",
+    "M4 18V6",
+    "M12 18V6",
+    "M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1",
+  ],
+  "heading-3": [
+    "M4 12h8",
+    "M4 18V6",
+    "M12 18V6",
+    "M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2",
+    "M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2",
+  ],
+  "heading-4": [
+    "M12 18V6",
+    "M17 10v3a1 1 0 0 0 1 1h3",
+    "M21 10v8",
+    "M4 12h8",
+    "M4 18V6",
+  ],
+  list: [
+    "M3 5h.01",
+    "M3 12h.01",
+    "M3 19h.01",
+    "M8 5h13",
+    "M8 12h13",
+    "M8 19h13",
+  ],
+  "list-ordered": [
+    "M11 5h10",
+    "M11 12h10",
+    "M11 19h10",
+    "M4 4h1v5",
+    "M4 9h2",
+    "M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02",
+  ],
+  link: [
+    "m11 6 1.5-1.5a5 5 0 0 1 8.415 3.51A5 5 0 0 1 19.5 11.5L18 13",
+    "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11",
+    "m9 15 6-6",
+  ],
+  // Opens in a new tab
+  "external-link": [
+    "M15 3h6v6",
+    "M10 14 21 3",
+    "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+export type IconName = keyof typeof ICONS;
+
+export const Icon = ({
+  name,
+  size = 16,
+  className,
+}: {
+  name: IconName;
+  /** Rendered width and height in px; the drawing is on Lucide's 24px grid. */
+  size?: number;
+  className?: string;
+}) => (
+  <svg
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    className={className}
+  >
+    {ICONS[name].map((d) => (
+      <path key={d} d={d} />
+    ))}
+  </svg>
+);
