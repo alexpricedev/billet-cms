@@ -745,6 +745,47 @@ const slideFrom = (els: Element[], change: () => void): void => {
 };
 
 /**
+ * Remove `el` at once, leaving a copy of it fading out where it was while what
+ * was below slides up. The copy is inert, hidden from assistive tech and
+ * outside the form, so nothing reads or submits it; the real element is
+ * already gone, so a save mid-fade does not include it.
+ */
+const removeWithFade = (el: Element, remove: () => void): void => {
+  const box = el.getBoundingClientRect();
+  const ghost = el.cloneNode(true) as HTMLElement;
+  slideFrom(below(el), remove);
+  if (!ghost.animate || matchMedia("(prefers-reduced-motion: reduce)").matches)
+    return;
+  // A clone keeps inputs' values but not a select's current choice.
+  const picks = el.querySelectorAll("select");
+  ghost.querySelectorAll("select").forEach((select, i) => {
+    select.value = picks[i]?.value ?? "";
+  });
+  // Picture only: no id or `data-*` hook, so no query that counts blocks,
+  // rows or fields anywhere on the page finds the copy.
+  for (const node of [ghost, ...Array.from(ghost.querySelectorAll("*"))]) {
+    for (const { name } of Array.from(node.attributes)) {
+      if (name === "id" || name.startsWith("data-")) node.removeAttribute(name);
+    }
+  }
+  ghost.inert = true;
+  ghost.setAttribute("aria-hidden", "true");
+  Object.assign(ghost.style, {
+    left: `${box.left}px`,
+    margin: "0",
+    pointerEvents: "none",
+    position: "fixed",
+    top: `${box.top}px`,
+    width: `${box.width}px`,
+  });
+  document.body.append(ghost);
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 180,
+    easing: "ease-out",
+  }).onfinish = () => ghost.remove();
+};
+
+/**
  * What moves up when `el` goes: its later siblings, then its container's (a
  * list's Add buttons, the Add block control), so nothing under it jumps into
  * the place a sliding row still occupies.
@@ -1128,7 +1169,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const pageContent = block.closest("[data-cms-page-content]");
       // A flagged block is uneditable, so its removal is recorded as a marker
       // rather than by serializing it; everything else is simply detached.
-      slideFrom(below(block), () => {
+      removeWithFade(block, () => {
         if (block.hasAttribute("data-block-unavailable")) {
           markBlockRemoved(form, block);
         } else {
@@ -1196,7 +1237,7 @@ const wireControls = (form: HTMLFormElement): void => {
     // around it rather than nothing (the row is detached afterwards).
     const next = item.nextElementSibling;
     const previous = item.previousElementSibling;
-    slideFrom(below(item), () => item.remove());
+    removeWithFade(item, () => item.remove());
     if (list) syncListAdd(list);
 
     const nextFocus: HTMLElement | null | undefined =

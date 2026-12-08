@@ -138,7 +138,14 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // leaves at once, and what was below it (later rows, the list's Add buttons,
 // later blocks, the Add block control) slides up into the gap. It measured
 // 18,767 before and 18,933 after.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_100;
+//
+// This rise, 19,100 → 19,800, is the removed row or block fading out: an
+// inert, aria-hidden copy outside the form fades where it stood (its selects'
+// choices copied across, which a clone drops, and its ids and `data-*` hooks
+// stripped so no query counts it) while the content below slides up. The real
+// element is gone before the fade starts. It measured 18,933 before and 19,634
+// after.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_800;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,
