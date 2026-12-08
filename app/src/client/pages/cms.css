@@ -285,6 +285,22 @@ h1 {
   gap: var(--field-gap);
 }
 
+/* A fieldset's legend is not a grid item, so the field's own gap never
+   reaches whatever follows it: rich text's toolbar, a multi-select's choices,
+   a list's rows and a group's fields all sat flush under their label while a
+   <label>-headed field got 6px. The first box after the legend carries the
+   gap itself — 6px like any label, `--space-3` under a group heading. Image,
+   video and link fields space their own parts (see their sections). */
+.cms-field
+  > legend.cms-field-label
+  + :is(.cms-rte-toolbar, .cms-choices, [data-list-items], .cms-field-help) {
+  margin-top: 6px;
+}
+
+.cms-field-group > legend.cms-field-label + [data-group-fields] {
+  margin-top: var(--space-3);
+}
+
 .cms-required {
   color: var(--danger);
   font-weight: 500;
