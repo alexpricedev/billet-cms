@@ -384,6 +384,13 @@ h1 {
   margin-top: calc(var(--space-3) - 6px);
 }
 
+/* In a list row that label is visually hidden and out of flow, so there is no
+   heading above the parts to clear. */
+.cms-list-item > [data-field] > .cms-image-parts-after-label,
+.cms-list-item > [data-field] > .cms-video-parts-after-label {
+  margin-top: 0;
+}
+
 /* Help and the wrapper are both grid items, so their 6px gap is the rhythm
    below the help line; the wrapper's heading air would double it. */
 .cms-image-parts-after-help {
@@ -797,8 +804,7 @@ h1 {
 }
 
 .cms-rte-toolbar button,
-.cms-list-add,
-.cms-list-remove {
+.cms-list-add {
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -833,41 +839,33 @@ h1 {
 
 /* The list field is a grid, so a button that doesn't say otherwise stretches to
    the full column width. */
-.cms-list-add,
-.cms-list-remove {
+.cms-list-add {
   justify-self: start;
 }
 
-/* Up, Down and Remove share the foot of a row; Up and Down borrow Remove's
-   quiet button so the row's own fields stay the loudest thing in it. */
-.cms-list-actions,
-.cms-list-move {
+/* A row's Up, Down and Remove are a block's controls (`.cms-block-move`,
+   `.cms-block-remove`) one size down, so a row still reads as sitting inside
+   its block. They sit beside the row's fields, at the top. */
+.cms-list-actions {
+  align-self: start;
   display: flex;
   gap: var(--space-1);
 }
 
-.cms-list-move-button {
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 12.5px;
-  font-weight: 500;
-  height: 26px;
-  padding: 0 var(--space-2);
-
-  &:hover,
-  &:focus {
-    background: var(--surface);
-    border-color: var(--border);
-    color: var(--text);
-  }
+.cms-row-control {
+  font-size: 12px;
+  height: 24px;
+  min-width: 24px;
+  padding: 0 6px;
 }
 
-.cms-list-item:first-child .cms-list-move-button[data-list-up],
-.cms-list-item:last-child .cms-list-move-button[data-list-down] {
+/* The first row has no Up and the last no Down; the record list's form
+   buttons say so with `disabled`. */
+.cms-list-item:first-child > .cms-list-actions > [data-list-up],
+.cms-list-item:last-child > .cms-list-actions > [data-list-down],
+.cms-row-control:disabled {
   color: var(--text-disabled);
+  cursor: default;
 }
 
 /* A yes/no field is one checkbox whose words are its label. */
@@ -904,13 +902,28 @@ h1 {
 }
 
 .cms-list-item {
+  align-items: start;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   display: grid;
   gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto;
   margin-bottom: var(--space-2);
   padding: var(--space-3);
+}
+
+/* A row's label is the list's own name again ("Questions" under
+   "Questions"), so it is kept for assistive tech only: the same rules as
+   `.sr-only`. Out of flow, so the field's gap does not reserve its line. */
+.cms-list-item > [data-field] > .cms-field-label,
+.cms-list-item > [data-field] > .cms-field-label-row > .cms-field-label {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .cms-list-title {

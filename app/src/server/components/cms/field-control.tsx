@@ -491,6 +491,9 @@ const ListItemControl = ({
     data-list-item
     data-list-item-placeholder={placeholder ? "" : undefined}
   >
+    {/* The row's label repeats the list's heading, so it is visually hidden
+        (CSS) and stays only as the control's name; the row's own controls,
+        the same arrows and Remove a block has, sit beside its fields. */}
     <FieldControl
       field={field}
       value={value}
@@ -505,27 +508,27 @@ const ListItemControl = ({
         moved row saves in its new place with nothing renumbered. With
         JavaScript off the buttons do nothing and the stored order stands. */}
     <div className="cms-list-actions">
-      <div className="cms-list-move">
-        <button
-          type="button"
-          className="cms-list-move-button"
-          data-list-up
-          aria-label={`Move up in ${listLabel}`}
-        >
-          Up
-        </button>
-        <button
-          type="button"
-          className="cms-list-move-button"
-          data-list-down
-          aria-label={`Move down in ${listLabel}`}
-        >
-          Down
-        </button>
-      </div>
       <button
         type="button"
-        className="cms-list-remove"
+        className="cms-block-move cms-row-control"
+        data-list-up
+        aria-label={`Move up in ${listLabel}`}
+        title="Move up"
+      >
+        <Icon name="arrow-up" size={14} />
+      </button>
+      <button
+        type="button"
+        className="cms-block-move cms-row-control"
+        data-list-down
+        aria-label={`Move down in ${listLabel}`}
+        title="Move down"
+      >
+        <Icon name="arrow-down" size={14} />
+      </button>
+      <button
+        type="button"
+        className="cms-block-remove cms-row-control"
         data-list-remove
         aria-label={`Remove from ${listLabel}`}
       >

@@ -1,6 +1,6 @@
 /**
- * The CMS's interface icons: the nav, the rich text toolbar and the "opens in
- * a new tab" mark.
+ * The CMS's interface icons: the nav, the rich text toolbar, the Up/Down
+ * arrows and the "opens in a new tab" mark.
  *
  * They are Lucide's line icons (https://lucide.dev), copied from
  * `lucide-static` 1.89.0 rather than installed: a handful of paths does not
@@ -103,6 +103,9 @@ const ICONS = {
     "m13 18-1.5 1.5a5 5 0 0 1-8.415-3.51A5 5 0 0 1 4.5 12.5L6 11",
     "m9 15 6-6",
   ],
+  // Move a block, a list row or a record
+  "arrow-up": ["m5 12 7-7 7 7", "M12 19V5"],
+  "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
   // Opens in a new tab
   "external-link": [
     "M15 3h6v6",

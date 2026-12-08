@@ -1418,7 +1418,7 @@ describe("Pages controller", () => {
       `href="#block-2">Block 2 (hero): Rich text lists may nest at most ${MAX_RICH_TEXT_LIST_DEPTH} deep.</a>`,
     );
     expect(html).toMatch(
-      /id="block-2"[\s\S]{0,600}class="cms-block-alert-message" role="alert">Rich text lists may nest/,
+      /id="block-2"[\s\S]{0,1200}class="cms-block-alert-message" role="alert">Rich text lists may nest/,
     );
     // The issue is whole-block, so no field is marked and the banner must not
     // promise fields to fix.
@@ -1590,7 +1590,7 @@ describe("Pages controller", () => {
       'href="#block-2">Block 2 (hero): The hero block has to be first. Use the ↑ arrow to move it up.</a>',
     );
     expect(html).toMatch(
-      /id="block-2"[\s\S]{0,600}role="alert">The hero block has to be first. Use the ↑ arrow to move it up.</,
+      /id="block-2"[\s\S]{0,1200}role="alert">The hero block has to be first. Use the ↑ arrow to move it up.</,
     );
     // The prose block first is fine on its own; only the hero is flagged.
     expect(html).not.toMatch(

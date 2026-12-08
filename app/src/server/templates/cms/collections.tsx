@@ -1,4 +1,5 @@
 import { Flash } from "../../components/flash";
+import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import type {
@@ -233,11 +234,12 @@ const MoveForm = ({
     <input type="hidden" name="direction" value={direction} />
     <button
       type="submit"
-      className="cms-list-move-button"
+      className="cms-block-move cms-row-control"
       aria-label={label}
+      title={direction === "up" ? "Move up" : "Move down"}
       disabled={disabled}
     >
-      {direction === "up" ? "Up" : "Down"}
+      <Icon name={direction === "up" ? "arrow-up" : "arrow-down"} size={14} />
     </button>
   </form>
 );

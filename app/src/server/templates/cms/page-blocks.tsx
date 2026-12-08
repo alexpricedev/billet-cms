@@ -2,6 +2,7 @@ import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash } from "../../components/flash";
+import { Icon } from "../../components/icons";
 import type {
   BlockTypeRecord,
   PageBlock,
@@ -125,7 +126,7 @@ const BlockActions = ({ label }: { label: string }) => (
       aria-label={`Move the ${label} block up`}
       title="Move up"
     >
-      ↑
+      <Icon name="arrow-up" size={14} />
     </button>
     <button
       type="button"
@@ -134,7 +135,7 @@ const BlockActions = ({ label }: { label: string }) => (
       aria-label={`Move the ${label} block down`}
       title="Move down"
     >
-      ↓
+      <Icon name="arrow-down" size={14} />
     </button>
     <button
       type="button"
