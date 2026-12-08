@@ -386,8 +386,8 @@ h1 {
 
 /* In a list row that label is visually hidden and out of flow, so there is no
    heading above the parts to clear. */
-.cms-list-item > [data-field] > .cms-image-parts-after-label,
-.cms-list-item > [data-field] > .cms-video-parts-after-label {
+.cms-list-item > .cms-field > .cms-image-parts-after-label,
+.cms-list-item > .cms-field > .cms-video-parts-after-label {
   margin-top: 0;
 }
 
@@ -915,9 +915,11 @@ h1 {
 
 /* A row's label is the list's own name again ("Questions" under
    "Questions"), so it is kept for assistive tech only: the same rules as
-   `.sr-only`. Out of flow, so the field's gap does not reserve its line. */
-.cms-list-item > [data-field] > .cms-field-label,
-.cms-list-item > [data-field] > .cms-field-label-row > .cms-field-label {
+   `.sr-only`. Out of flow, so the field's gap does not reserve its line.
+   Matched on classes, not `[data-field]`: a removed row's fading copy has its
+   `data-*` hooks stripped and must still look like the row it replaces. */
+.cms-list-item > .cms-field > .cms-field-label,
+.cms-list-item > .cms-field > .cms-field-label-row > .cms-field-label {
   clip-path: inset(50%);
   height: 1px;
   overflow: hidden;
