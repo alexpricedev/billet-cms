@@ -196,7 +196,7 @@ records the SHA-256 of the bytes as sent (`cms_media.content_sha256`); only
 `upload_media` reuses a match, under an advisory lock on the hash so two
 identical calls racing still make one row. A match keeps its stored alt text and
 focal point: the alt in the call is ignored, so change it with `update_media`,
-or override it per use in the field's `alt`. Images uploaded before 0.9.9 have
+or override it per use in the field's `alt`. Images uploaded before 0.9.0 have
 no hash and are never matched.
 
 **Why base64 in the call.** It was the one way in that needed no second route,
