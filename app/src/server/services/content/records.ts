@@ -47,7 +47,6 @@ export interface CollectionRecord {
   help: string | null;
   titleField: string;
   order: CollectionOrder;
-  previewPath: string;
   jsonSchema: Record<string, unknown>;
   fields: FieldMetadata[];
   removedAt: Date | null;
@@ -61,7 +60,6 @@ interface CollectionRow {
   title_field: string;
   order_field: string | null;
   order_direction: "asc" | "desc";
-  preview_path: string;
   json_schema: Record<string, unknown>;
   fields: FieldMetadata[];
   removed_at: Date | null;
@@ -74,7 +72,6 @@ const toCollection = (row: CollectionRow): CollectionRecord => ({
   help: row.help,
   titleField: row.title_field,
   order: { field: row.order_field, direction: row.order_direction },
-  previewPath: row.preview_path,
   jsonSchema: row.json_schema,
   fields: row.fields,
   removedAt: row.removed_at,
@@ -86,7 +83,7 @@ export const listCollections = async (
 ): Promise<CollectionRecord[]> => {
   const rows = (await sql`
     SELECT id, name, label, help, title_field, order_field, order_direction,
-           preview_path, json_schema, fields, removed_at
+           json_schema, fields, removed_at
     FROM cms_collections
     WHERE removed_at IS NULL
     ORDER BY label, name
@@ -101,7 +98,7 @@ export const getCollectionByName = async (
 ): Promise<CollectionRecord | null> => {
   const rows = (await sql`
     SELECT id, name, label, help, title_field, order_field, order_direction,
-           preview_path, json_schema, fields, removed_at
+           json_schema, fields, removed_at
     FROM cms_collections WHERE name = ${name}
   `) as CollectionRow[];
   return rows.length > 0 ? toCollection(rows[0]) : null;

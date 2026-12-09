@@ -231,7 +231,7 @@ describe("site record reader", () => {
     });
   });
 
-  test("a record preview shows that record's draft, and only that one", async () => {
+  test("only published content reaches the site, whatever the drafts say", async () => {
     const shown = await live(faqsCollection, { question: "Published?" });
     const other = await live(faqsCollection, { question: "Other?" });
     const fresh = await saveRecordDraft({
@@ -244,32 +244,15 @@ describe("site record reader", () => {
     expect(fresh.ok).toBe(true);
     const unpublished = await live(faqsCollection, { question: "New?" }, false);
 
+    // Records have no preview: a newer draft and a never-published record
+    // stay out of every read until an editor publishes them.
     const read = reader();
-    const preview = { subjectType: "record" as const, subjectId: shown };
-    const previewed = await read.getRecords("faqs", [shown, other], {
-      preview,
-    });
-    expect(previewed.map((record) => record.content.question)).toEqual([
-      "Drafted?",
+    const records = await read.getRecords("faqs", [shown, other, unpublished]);
+    expect(records.map((record) => record.content.question)).toEqual([
+      "Published?",
       "Other?",
     ]);
-
-    const neverPublished = await read.getRecord("faqs", unpublished, {
-      preview: { subjectType: "record", subjectId: unpublished },
-    });
-    expect(neverPublished?.content).toEqual({ question: "New?" });
-
-    // A published read, and a preview of something else, see the live words.
-    expect((await read.getRecord("faqs", shown))?.content).toEqual({
-      question: "Published?",
-    });
-    expect(
-      (
-        await read.getRecord("faqs", shown, {
-          preview: { subjectType: "slot", subjectId: shown },
-        })
-      )?.content,
-    ).toEqual({ question: "Published?" });
+    expect(await read.getRecord("faqs", unpublished)).toBeNull();
   });
 
   test("a missing collection reads as empty and is logged", async () => {

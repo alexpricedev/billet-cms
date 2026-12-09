@@ -711,7 +711,6 @@ const syncCollections = async (
       stored.titleField,
       stored.order.field,
       stored.order.direction,
-      stored.previewPath,
       stored.jsonSchema,
       stored.fields,
       stored.schemaHash,
@@ -721,8 +720,8 @@ const syncCollections = async (
       await tx.unsafe(
         `INSERT INTO ${TABLES.collections}
            (label, help, title_field, order_field, order_direction,
-            preview_path, json_schema, fields, schema_hash, name)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            json_schema, fields, schema_hash, name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         values,
       );
       changed = true;
@@ -733,10 +732,10 @@ const syncCollections = async (
       await tx.unsafe(
         `UPDATE ${TABLES.collections}
          SET label = $1, help = $2, title_field = $3, order_field = $4,
-             order_direction = $5, preview_path = $6, json_schema = $7,
-             fields = $8, schema_hash = $9,
+             order_direction = $5, json_schema = $6,
+             fields = $7, schema_hash = $8,
              removed_at = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE name = $10`,
+         WHERE name = $9`,
         values,
       );
       changed = true;

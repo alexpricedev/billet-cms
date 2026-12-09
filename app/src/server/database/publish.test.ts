@@ -567,7 +567,6 @@ describe("publish", () => {
           speaker: ref("people", { required: false }),
         },
         order: { field: "start" },
-        previewPath: "/events",
       });
       const article = pageType("article", {
         allowedBlocks: [hero],
@@ -592,7 +591,7 @@ describe("publish", () => {
 
       const rows = (await sql`
         SELECT name, label, title_field, order_field, order_direction,
-               preview_path, fields, removed_at
+               fields, removed_at
         FROM cms_collections ORDER BY name
       `) as {
         name: string;
@@ -600,7 +599,6 @@ describe("publish", () => {
         title_field: string;
         order_field: string | null;
         order_direction: string;
-        preview_path: string;
         fields: { name: string; kind: string; collection?: string }[];
         removed_at: Date | null;
       }[];
@@ -611,7 +609,6 @@ describe("publish", () => {
           title_field: "title",
           order_field: "start",
           order_direction: "asc",
-          preview_path: "/events",
           removed_at: null,
         },
         {
@@ -620,7 +617,6 @@ describe("publish", () => {
           title_field: "name",
           order_field: null,
           order_direction: "asc",
-          preview_path: "/",
           removed_at: null,
         },
       ]);

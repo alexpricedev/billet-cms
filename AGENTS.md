@@ -138,14 +138,15 @@ repo. This file is only the invariants.
   `boundaries.test.ts` allows those departures in those files under their own
   byte budgets; keep them there.
 - **Preview is a token row, not an API.** `cms_preview_tokens` holds a hashed,
-  30-minute, single-subject token (a page, a slot or a record). The CMS mints
+  30-minute, single-subject token (a page or a slot). The CMS mints
   one and opens `<SITE_APP_URL><path>?cms_preview=…`; the plugin
   (`packages/billet-cms/src/preview`, re-exported from `./server`) checks it and,
   for that subject only, renders the newest draft with a Preview banner and
   `Cache-Control: no-store` / `X-Robots-Tag: noindex`. A slot's `previewPath`
   (declared on `slot()`, published to `cms_slots.preview_path`) is the site page
-  the CMS opens for it, and a collection's `previewPath`
-  (`cms_collections.preview_path`) is the one every record in it opens. An
+  the CMS opens for it. Records have no preview: a collection is data many
+  pages render in many ways, so it names no page (0.9.0 removed
+  `cms_collections.preview_path` and the `record` subject). An
   unknown, expired or missing token is the published
   view; a preview bypasses the `content_version` cache for the token's own
   subject only, so the other slots on the page stay cached.
@@ -208,7 +209,7 @@ repo. This file is only the invariants.
   block and page types; the CMS never creates or edits one. Each record is a
   `cms_records` row (a stable id, a `position` for manual order, a `title`
   copied from the collection's title field on save) pointing at its published
-  revision in `cms_revisions` (`target_type = 'record'`), drafted, previewed and
+  revision in `cms_revisions` (`target_type = 'record'`), drafted and
   published on its own. A collection the site stops declaring keeps its records
   but refuses edits. Creating a record or moving one takes
   `pg_advisory_xact_lock(hashtext('cms_records:' || name))`, so two creates

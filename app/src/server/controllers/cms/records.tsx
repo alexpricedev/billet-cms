@@ -35,7 +35,6 @@ import {
   UUID_PATTERN,
   warningsParam,
 } from "./params";
-import { previewRedirect } from "./preview";
 import { formNotice, type Notice } from "./slot";
 
 type SignedIn = SessionContext & {
@@ -116,16 +115,14 @@ const renderRecordForm = async (
     : `/cms/collections/${collection.name}/new`;
   const token = (suffix: string) =>
     createCsrfToken(ctx.sessionId, "POST", `${path}${suffix}`);
-  const [save, publish, preview, unpublish, del, upload, nav] =
-    await Promise.all([
-      token(""),
-      record ? token("/publish") : undefined,
-      record ? token("/preview") : undefined,
-      record ? token("/unpublish") : undefined,
-      record ? token("/delete") : undefined,
-      createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
-      navToken(ctx),
-    ]);
+  const [save, publish, unpublish, del, upload, nav] = await Promise.all([
+    token(""),
+    record ? token("/publish") : undefined,
+    record ? token("/unpublish") : undefined,
+    record ? token("/delete") : undefined,
+    createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
+    navToken(ctx),
+  ]);
   const [pickerMedia, refOptions] = await Promise.all([
     listPickerImages(declaredContent),
     loadRecordOptions(collection.fields),
@@ -137,7 +134,7 @@ const renderRecordForm = async (
       navCsrfToken={nav}
       collection={collection}
       record={record ? { id: record.id, title: record.title } : null}
-      tokens={{ save, publish, preview, unpublish, delete: del, upload }}
+      tokens={{ save, publish, unpublish, delete: del, upload }}
       content={declaredContent}
       baseRevisionId={baseRevisionId}
       latestRevisionId={latest?.id ?? null}
@@ -263,15 +260,6 @@ const handleSave = async (
     );
   }
 
-  if (nonEmpty(formData.get("after")) === "preview") {
-    return previewRedirect({
-      subjectType: "record",
-      subjectId: result.recordId,
-      path: collection.previewPath,
-      createdBy: ctx.user.id,
-      returnTo: `/cms/records/${result.recordId}`,
-    });
-  }
   return redirect(
     `/cms/records/${result.recordId}?saved=1${warningsParam(result.warnings.length)}`,
   );
@@ -467,27 +455,6 @@ export const records = {
     return redirect(
       `/cms/records/${id}?published=1${warningsParam(result.warnings.length)}`,
     );
-  },
-
-  async preview(req: BunRequest): Promise<Response> {
-    const ctx = await signedIn(req);
-    if (ctx instanceof Response) return ctx;
-    const id = (req.params as { id: string }).id;
-    if (!UUID_PATTERN.test(id)) return render404();
-    const csrf = await checkCsrf(req, {
-      method: "POST",
-      path: `/cms/records/${id}/preview`,
-    });
-    if (!csrf.ok) return csrf.response;
-    const loaded = await loadRecord(req);
-    if (!loaded) return render404();
-    return previewRedirect({
-      subjectType: "record",
-      subjectId: loaded.record.id,
-      path: loaded.collection.previewPath,
-      createdBy: ctx.user.id,
-      returnTo: `/cms/records/${loaded.record.id}`,
-    });
   },
 
   async unpublish(req: BunRequest): Promise<Response> {

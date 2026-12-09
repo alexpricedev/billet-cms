@@ -2,7 +2,6 @@ import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
-import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import { getAssetUrl } from "../../services/assets";
@@ -15,11 +14,7 @@ import type {
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
-import {
-  previewReason,
-  publishReason,
-  publishStatusLine,
-} from "../../utils/publish-status";
+import { publishReason, publishStatusLine } from "../../utils/publish-status";
 
 export interface RecordFormProps {
   user: User;
@@ -31,7 +26,6 @@ export interface RecordFormProps {
   tokens: {
     save: string;
     publish?: string;
-    preview?: string;
     unpublish?: string;
     delete?: string;
     upload: string;
@@ -55,8 +49,10 @@ const topLevelField = (path: string): string => path.split(".")[0];
 
 /**
  * One record's editor: the collection's fields, generated like a slot's, with
- * Save, Publish, Preview, Unpublish and Delete. A new record has only Save —
- * there is nothing to publish or delete until its first draft exists.
+ * Save, Publish, Unpublish and Delete. A new record has only Save — there is
+ * nothing to publish or delete until its first draft exists. There is no
+ * Preview: a collection is data many pages render, so a record has no page of
+ * its own to open.
  */
 export const RecordForm = ({
   user,
@@ -97,7 +93,6 @@ export const RecordForm = ({
     publishedRevisionAt,
   });
   const publishWhy = record ? publishReason(hasDraft, upToDate) : null;
-  const previewWhy = record ? previewReason(hasDraft, upToDate) : null;
 
   const errorsByField = new Map<string, FieldError[]>();
   const issueFields: FlashField[] = [];
@@ -214,7 +209,6 @@ export const RecordForm = ({
           name="base_revision"
           value={baseRevisionId ?? ""}
         />
-        <input type="hidden" name="after" value="" data-save-after />
 
         <noscript>
           <p className="cms-noscript">
@@ -272,26 +266,6 @@ export const RecordForm = ({
               </button>
             </form>
           )}
-          {record && tokens.preview && (
-            <form
-              method="POST"
-              action={`/cms/records/${record.id}/preview`}
-              target="_blank"
-              rel="noopener"
-            >
-              <input type="hidden" name="_csrf" value={tokens.preview} />
-              <button
-                type="submit"
-                className="cms-preview-button btn btn-secondary"
-                disabled={!canPublish}
-                aria-describedby={previewWhy ? "preview-reason" : undefined}
-                data-preview-submit
-              >
-                Preview draft <Icon name="external-link" size={14} />
-                <span className="sr-only">(opens in a new tab)</span>
-              </button>
-            </form>
-          )}
           {record && tokens.unpublish && publishedRevisionId && (
             <form
               method="POST"
@@ -323,15 +297,9 @@ export const RecordForm = ({
             </form>
           )}
         </div>
-        {(publishWhy || previewWhy) && (
+        {publishWhy && (
           <p className="cms-action-reason">
-            {publishWhy && <span id="publish-reason">{publishWhy}</span>}
-            {publishWhy && previewWhy && " "}
-            {previewWhy && (
-              <span id="preview-reason" data-preview-reason>
-                {previewWhy}
-              </span>
-            )}
+            <span id="publish-reason">{publishWhy}</span>
           </p>
         )}
       </section>

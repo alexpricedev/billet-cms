@@ -181,7 +181,6 @@ export const faqCategories = collection("faq-categories", {
 
 export const faqs = collection("faqs", {
   label: "FAQs",
-  previewPath: "/about",
   fields: {
     question: text({ max: 200, label: "Question" }),
     answer: richText({ label: "Answer" }),

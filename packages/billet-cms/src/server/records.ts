@@ -18,10 +18,10 @@
  * row is validated against the collection's published JSON Schema (and the
  * site's own definition, when passed) before it is returned; a row that fails
  * is skipped and logged, never thrown. A query is answered from an in-memory
- * cache that drops itself when `cms_meta.content_version` moves. A preview
- * token for a record replaces that record's published content with its newest
- * draft — in filters, ordering and the result — and makes every record read on
- * that request skip the cache; slot and page reads stay cached.
+ * cache that drops itself when `cms_meta.content_version` moves. There is no
+ * record preview: a collection is data many pages render in many ways, so a
+ * record names no page to preview it on. A page or slot preview reads records
+ * as published, like any other request.
  *
  * Filters name the collection's fields and are checked against its published
  * metadata. A field the collection does not declare, or an operator its kind
@@ -38,7 +38,6 @@ import {
   type CollectionDefinition,
   collectionContentReadSchema,
 } from "../fields/definition";
-import type { PreviewAccess } from "../preview";
 import { validateContent } from "../schema";
 import { ContentCache, readerCacheOptions } from "./cache";
 import {
@@ -76,8 +75,6 @@ export interface RecordReadOptions<F extends BlockFields = BlockFields> {
    * as the second argument instead does the same.
    */
   collection?: CollectionDefinition<F>;
-  /** The request's preview access, or `null` for a published read. */
-  preview?: PreviewAccess | null;
 }
 
 export interface ListRecordsOptions<F extends BlockFields = BlockFields>
@@ -204,10 +201,9 @@ export const createRecordReader = (
     limit?: number;
     offset?: number;
     ids?: string[];
-    previewId?: string | null;
   }
 
-  /** Run one query against the published (or previewed) records. */
+  /** Run one query against the published records. */
   const run = async (spec: QuerySpec): Promise<CachedList> => {
     const collection = await loadCollection(spec.collection);
     if (!collection) {
@@ -222,7 +218,6 @@ export const createRecordReader = (
 
     const query = new Query();
     const collectionParam = query.bind(collection.name);
-    const previewParam = query.bind(spec.previewId ?? null);
     const who = { fn: "listRecords", owner: `collection "${collection.name}"` };
     const conditions = whereConditions(query, who, fields, spec.where);
     if (spec.ids) {
@@ -251,22 +246,14 @@ export const createRecordReader = (
     ].join(", ");
     const paging = pagingClauses(query, "listRecords", spec.limit, spec.offset);
 
-    // `live` is each record's content as the site should see it: the published
-    // revision, or — for the one record a preview token names — its newest
-    // draft, so a filter or an order on a changed field previews correctly.
+    // `live` is each published record with its published content.
     const rows = (await sql.unsafe(
       `WITH live AS (
          SELECT rec.id, rec.position, rec.created_at, rec.updated_at,
-                CASE WHEN rec.id::text = ${previewParam}::text THEN (
-                  SELECT content FROM ${TABLES.revisions}
-                  WHERE target_type = 'record' AND target_id = rec.id
-                  ORDER BY created_at DESC, id DESC LIMIT 1
-                ) ELSE pub.content END AS content
+                pub.content
          FROM ${TABLES.records} rec
-         LEFT JOIN ${TABLES.revisions} pub ON pub.id = rec.published_revision_id
+         JOIN ${TABLES.revisions} pub ON pub.id = rec.published_revision_id
          WHERE rec.collection = ${collectionParam}
-           AND (rec.published_revision_id IS NOT NULL
-                OR rec.id::text = ${previewParam}::text)
        )
        SELECT id, content, updated_at, COUNT(*) OVER () AS total
        FROM live
@@ -301,15 +288,9 @@ export const createRecordReader = (
     load: (key) => run(JSON.parse(key) as QuerySpec),
   });
 
-  /** Read through the cache, or around it for a record preview. */
-  const read = async (
-    spec: QuerySpec,
-    preview: PreviewAccess | null | undefined,
-  ): Promise<CachedList> => {
+  /** Read through the cache. */
+  const read = async (spec: QuerySpec): Promise<CachedList> => {
     try {
-      if (preview?.subjectType === "record") {
-        return await run({ ...spec, previewId: preview.subjectId });
-      }
       return await cache.get(JSON.stringify(spec));
     } catch (error) {
       if (error instanceof FieldQueryError) throw error;
@@ -353,16 +334,13 @@ export const createRecordReader = (
       collection: CollectionRef,
       options: ListRecordsOptions = {},
     ): Promise<CmsRecordList> {
-      const result = await read(
-        {
-          collection: nameOf(collection),
-          ...(options.where ? { where: options.where } : {}),
-          ...(options.orderBy ? { orderBy: options.orderBy } : {}),
-          ...(options.limit !== undefined ? { limit: options.limit } : {}),
-          ...(options.offset !== undefined ? { offset: options.offset } : {}),
-        },
-        options.preview,
-      );
+      const result = await read({
+        collection: nameOf(collection),
+        ...(options.where ? { where: options.where } : {}),
+        ...(options.orderBy ? { orderBy: options.orderBy } : {}),
+        ...(options.limit !== undefined ? { limit: options.limit } : {}),
+        ...(options.offset !== undefined ? { offset: options.offset } : {}),
+      });
       return {
         records: parsed(result.records, definitionOf(collection, options)),
         total: result.total,
@@ -393,10 +371,11 @@ export const createRecordReader = (
       // query; a repeated one is shown once, where it first appears.
       const wanted = [...new Set(list.filter((id) => UUID_PATTERN.test(id)))];
       if (wanted.length === 0) return [];
-      const result = await read(
-        { collection: nameOf(collection), ids: wanted, orderBy: "manual" },
-        options.preview,
-      );
+      const result = await read({
+        collection: nameOf(collection),
+        ids: wanted,
+        orderBy: "manual",
+      });
       const byId = new Map(
         parsed(result.records, definitionOf(collection, options)).map(
           (record) => [record.id, record],

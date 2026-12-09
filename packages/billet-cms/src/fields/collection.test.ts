@@ -22,7 +22,7 @@ const faqs = () =>
   });
 
 describe("collection", () => {
-  test("declares a manual order, its title field and the site root by default", () => {
+  test("declares a manual order and its title field by default", () => {
     const definition = faqs();
     expect(definition).toMatchObject({
       kind: "collection",
@@ -30,8 +30,8 @@ describe("collection", () => {
       label: "FAQs",
       titleField: "question",
       order: { field: null, direction: "asc" },
-      previewPath: "/",
     });
+    expect(definition).not.toHaveProperty("previewPath");
   });
 
   test("falls back to a humanised label and the first text field", () => {
@@ -76,9 +76,14 @@ describe("collection", () => {
         order: { field: "r" },
       }),
     ).toThrow("cannot order by");
+    // A site upgrading past record preview finds out at boot, not by an
+    // option that has stopped doing anything.
     expect(() =>
-      collection("x", { fields: { t: text() }, previewPath: "//evil" }),
-    ).toThrow("invalid previewPath");
+      collection("x", {
+        fields: { t: text() },
+        previewPath: "/faqs",
+      } as Parameters<typeof collection>[1]),
+    ).toThrow("collections no longer preview");
   });
 
   test("publishes a schema the CMS validates a record against", () => {
@@ -112,12 +117,6 @@ describe("collection", () => {
         fields,
         title: "question",
         order: { field: "slug" },
-      }),
-      collection("faqs", {
-        label: "FAQs",
-        fields,
-        title: "question",
-        previewPath: "/faqs",
       }),
     ];
     for (const variant of variants) {
