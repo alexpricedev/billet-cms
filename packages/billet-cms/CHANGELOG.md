@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.11.0
+
+**A link's page is picked from a search box too.** The Page option of a
+`link()` field listed every CMS page in one dropdown, which a site with a
+hundred articles turns into the same scroll the ref field had. It now uses the
+ref field's search box: type part of a page's title or its URL and the list
+narrows, with the same keyboard. Nothing in the plugin's exports changes, and
+the contract version stays `0.15.0`; this release is the CMS side, so deploy
+the CMS to use it.
+
+- **One search box for both.** The ref and the link page share one server
+  component and one client handler (`data-pick` marks the wrapper), so the
+  hooks the 0.10.0 ref search added are renamed: `data-ref-query`,
+  `data-ref-options`, `data-ref-none` and `data-ref-search-on` are now
+  `data-pick-query`, `data-pick-options`, `data-pick-none` and
+  `data-pick-search-on`. Only code that reached into the CMS's editor markup
+  would notice.
+- **The select is still the value**, and without JavaScript the dropdown
+  works as before.
+
 ## 0.10.0
 
 **A ref field is a search box.** Picking one of 150 FAQs from a dropdown means

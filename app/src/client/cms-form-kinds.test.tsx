@@ -3,6 +3,7 @@ import type { FieldMetadata } from "@alexpricedev/billet-cms/contract";
 import {
   boolean,
   date,
+  link,
   list,
   number,
   ref,
@@ -34,11 +35,18 @@ const refOptions: RecordOptions = new Map([
   ],
 ]);
 
+const pages = [
+  { id: A, title: "About", url: "/about" },
+  { id: B, title: "Buy BNG", url: "/buy-bng" },
+  { id: C, title: "Contact", url: "/contact-us" },
+];
+
 const render = (field: FieldMetadata, value: unknown): void => {
   const html = renderToString(
     <FieldControl
       field={field}
       value={value}
+      pages={pages}
       refOptions={refOptions}
       uploadCsrfToken="upload-token"
     />,
@@ -193,10 +201,10 @@ describe("ref", () => {
 describe("ref search", () => {
   const box = () =>
     document.querySelector<HTMLInputElement>(
-      "[data-ref-query]",
+      "[data-pick-query]",
     ) as HTMLInputElement;
   const list = () =>
-    document.querySelector<HTMLElement>("[data-ref-options]") as HTMLElement;
+    document.querySelector<HTMLElement>("[data-pick-options]") as HTMLElement;
   const option = (title: string) =>
     Array.from(list().querySelectorAll<HTMLElement>("[data-value]")).find(
       (each) => each.textContent?.startsWith(title),
@@ -217,7 +225,7 @@ describe("ref search", () => {
   test("the script swaps the dropdown for a search box holding the pick", () => {
     render(ref("people").metadata("author"), B);
     expect(
-      document.querySelector("form")?.hasAttribute("data-ref-search-on"),
+      document.querySelector("form")?.hasAttribute("data-pick-search-on"),
     ).toBe(true);
     expect(box().value).toBe("Bo (not published)");
     expect(box().getAttribute("role")).toBe("combobox");
@@ -244,7 +252,7 @@ describe("ref search", () => {
     render(ref("people").metadata("author"), A);
     type("zz");
     expect(shown()).toEqual([]);
-    expect(list().querySelector<HTMLElement>("[data-ref-none]")?.hidden).toBe(
+    expect(list().querySelector<HTMLElement>("[data-pick-none]")?.hidden).toBe(
       false,
     );
     key("Escape");
@@ -280,10 +288,40 @@ describe("ref search", () => {
     expect(
       Array.from(
         document.querySelectorAll<HTMLInputElement>(
-          "[data-list-items] [data-ref-query]",
+          "[data-list-items] [data-pick-query]",
         ),
       ).map((each) => each.value),
     ).toEqual(["Ada", "Bo (not published)", "Cy"]);
+  });
+});
+
+describe("link page search", () => {
+  const box = () =>
+    document.querySelector<HTMLInputElement>(
+      '[data-link-destination="page"] [data-pick-query]',
+    ) as HTMLInputElement;
+  const shown = () =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '[data-link-destination="page"] [data-pick-options] [data-value]',
+      ),
+    )
+      .filter((each) => !each.hidden)
+      .map((each) => each.textContent);
+
+  test("a link's page is picked by title or URL from the search box", () => {
+    render(link().metadata("cta"), { type: "page", pageId: A, label: "Go" });
+    expect(box().value).toBe("About (/about)");
+
+    box().value = "contact-us";
+    box().dispatchEvent(new Event("input", { bubbles: true }));
+    expect(shown()).toEqual(["Contact (/contact-us)"]);
+    box().dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+    );
+
+    expect(read()).toEqual({ cta: { type: "page", pageId: C, label: "Go" } });
+    expect(box().value).toBe("Contact (/contact-us)");
   });
 });
 

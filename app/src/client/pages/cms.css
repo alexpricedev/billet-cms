@@ -633,6 +633,9 @@ h1 {
   pointer-events: none;
   position: absolute;
   top: 0;
+  /* Above a page link's search box, whose wrapper is positioned (for its
+     list) and would otherwise paint over the icon. */
+  z-index: 1;
 }
 
 .cms-link-icon svg {
@@ -2574,27 +2577,28 @@ h1 {
   min-width: 0;
 }
 
-/* A ref's search box and its list. The server renders both hidden beside the
-   select; the editor script marks the form `data-ref-search-on`, which shows
-   the box and hides the select (author display rules beat the UA `[hidden]`,
-   which is the point here). A row cloned from a template is covered too. */
-[data-ref-search-on] .cms-ref-search[hidden] {
+/* A search box over a long select (a ref's records, a link's pages). The
+   server renders it hidden beside the select in a `data-pick` wrapper; the
+   editor script marks the form `data-pick-search-on`, which shows the box and
+   hides the select (author display rules beat the UA `[hidden]`, which is the
+   point here). A row cloned from a template is covered too. */
+[data-pick-search-on] .cms-pick-search[hidden] {
   display: block;
 }
 
-[data-ref-search-on] [data-field-kind="ref"] > select[data-ref-input] {
+[data-pick-search-on] [data-pick] > select {
   display: none;
 }
 
-.cms-ref-search {
+.cms-pick-search {
   position: relative;
 }
 
-.cms-ref-query {
+.cms-pick-query {
   width: 100%;
 }
 
-.cms-ref-options {
+.cms-pick-options {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -2610,12 +2614,12 @@ h1 {
   z-index: 10;
 }
 
-.cms-ref-options[hidden],
-.cms-ref-options > div[hidden] {
+.cms-pick-options[hidden],
+.cms-pick-options > div[hidden] {
   display: none;
 }
 
-.cms-ref-options > div {
+.cms-pick-options > div {
   border-radius: var(--radius-sm);
   color: var(--text);
   cursor: pointer;
@@ -2623,16 +2627,16 @@ h1 {
   padding: var(--space-1) var(--space-2);
 }
 
-.cms-ref-options > div:hover,
-.cms-ref-options > div[data-active] {
+.cms-pick-options > div:hover,
+.cms-pick-options > div[data-active] {
   background: var(--surface-hover);
 }
 
-.cms-ref-options > div[aria-selected="true"] {
+.cms-pick-options > div[aria-selected="true"] {
   font-weight: 600;
 }
 
-.cms-ref-options > .cms-ref-none {
+.cms-pick-options > .cms-pick-none {
   color: var(--text-muted);
   cursor: default;
 }
