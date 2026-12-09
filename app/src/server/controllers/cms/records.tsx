@@ -4,6 +4,7 @@ import { checkCsrf, isRecoverableCsrfFailure } from "../../middleware/csrf";
 import {
   type CollectionRecord,
   deleteRecord,
+  duplicateRecord,
   type FieldIssue,
   findRemovedFields,
   getCollectionByName,
@@ -60,6 +61,13 @@ const listNotice = (params: URLSearchParams): string | null => {
 };
 
 const recordNotice = (params: URLSearchParams): Notice | null => {
+  if (params.get("duplicated") === "1") {
+    return {
+      kind: "success",
+      message:
+        "Duplicated. This is the copy, an unpublished draft: edit it, then publish it when it's ready.",
+    };
+  }
   if (params.get("unpublished") === "1") {
     return {
       kind: "success",
@@ -115,14 +123,16 @@ const renderRecordForm = async (
     : `/cms/collections/${collection.name}/new`;
   const token = (suffix: string) =>
     createCsrfToken(ctx.sessionId, "POST", `${path}${suffix}`);
-  const [save, publish, unpublish, del, upload, nav] = await Promise.all([
-    token(""),
-    record ? token("/publish") : undefined,
-    record ? token("/unpublish") : undefined,
-    record ? token("/delete") : undefined,
-    createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
-    navToken(ctx),
-  ]);
+  const [save, publish, unpublish, duplicate, del, upload, nav] =
+    await Promise.all([
+      token(""),
+      record ? token("/publish") : undefined,
+      record ? token("/unpublish") : undefined,
+      record ? token("/duplicate") : undefined,
+      record ? token("/delete") : undefined,
+      createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
+      navToken(ctx),
+    ]);
   const [pickerMedia, refOptions] = await Promise.all([
     listPickerImages(declaredContent),
     loadRecordOptions(collection.fields),
@@ -134,7 +144,7 @@ const renderRecordForm = async (
       navCsrfToken={nav}
       collection={collection}
       record={record ? { id: record.id, title: record.title } : null}
-      tokens={{ save, publish, unpublish, delete: del, upload }}
+      tokens={{ save, publish, unpublish, duplicate, delete: del, upload }}
       content={declaredContent}
       baseRevisionId={baseRevisionId}
       latestRevisionId={latest?.id ?? null}
@@ -471,6 +481,52 @@ export const records = {
     if (!loaded) return render404();
     await unpublishRecord(loaded.collection, loaded.record.id);
     return redirect(`/cms/records/${id}?unpublished=1`);
+  },
+
+  /**
+   * Copy the record into a new unpublished one and open the copy. It copies
+   * the last saved draft: the button posts the id, not the form, which the
+   * confirm step says. A draft that no longer saves cleanly (the collection's
+   * fields changed under it) comes back on its own form with the reasons.
+   */
+  async duplicate(req: BunRequest): Promise<Response> {
+    const ctx = await signedIn(req);
+    if (ctx instanceof Response) return ctx;
+    const id = (req.params as { id: string }).id;
+    if (!UUID_PATTERN.test(id)) return render404();
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: `/cms/records/${id}/duplicate`,
+    });
+    if (!csrf.ok) return csrf.response;
+    const loaded = await loadRecord(req);
+    if (!loaded) return render404();
+    const result = await duplicateRecord({
+      collection: loaded.collection,
+      recordId: loaded.record.id,
+      actorId: ctx.user.id,
+    });
+    if (!result.ok) {
+      const latest = await getLatestRevision("record", loaded.record.id);
+      return renderRecordForm(
+        ctx,
+        loaded.collection,
+        loaded.record,
+        latest?.content ?? {},
+        latest?.id ?? null,
+        {
+          errors: [
+            {
+              path: "(form)",
+              message:
+                "This record can't be duplicated until its draft saves cleanly. Fix the fields below and save, then duplicate it.",
+            },
+            ...(result.reason === "invalid" ? result.issues : []),
+          ],
+        },
+      );
+    }
+    return redirect(`/cms/records/${result.recordId}?duplicated=1`);
   },
 
   async remove(req: BunRequest): Promise<Response> {

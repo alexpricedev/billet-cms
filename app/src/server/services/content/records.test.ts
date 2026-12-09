@@ -28,6 +28,7 @@ import { getMediaUsage } from "../media/media";
 import {
   type CollectionRecord,
   deleteRecord,
+  duplicateRecord,
   getCollectionByName,
   getLatestRevision,
   getRecordById,
@@ -51,6 +52,15 @@ const events = collection("events", {
     speaker: ref("people", { required: false }),
   },
   order: { field: "start" },
+});
+
+const talks = collection("talks", {
+  fields: { slug: text({ max: 80 }), title: text() },
+  title: "title",
+});
+const faqs = collection("faqs", {
+  fields: { slug: text({ max: 80 }), answer: text() },
+  title: "slug",
 });
 
 const contentVersion = async (): Promise<number> => {
@@ -87,6 +97,8 @@ beforeEach(async () => {
   actorId = (await seedIdentity(db, "editor@example.com")).id;
   await seedCollection(db, people);
   await seedCollection(db, events);
+  await seedCollection(db, talks);
+  await seedCollection(db, faqs);
   peopleCollection = await load("people");
   eventsCollection = await load("events");
 });
@@ -175,6 +187,139 @@ describe("saveRecordDraft", () => {
       actorId,
     });
     expect(edited.ok).toBe(true);
+  });
+});
+
+describe("duplicateRecord", () => {
+  test("copies the latest draft into a new unpublished record at the end", async () => {
+    const ada = await createPerson("Ada");
+    await createPerson("Bo");
+    const first = await getLatestRevision("record", ada);
+    await publishRecord({ collection: peopleCollection, recordId: ada });
+    await saveRecordDraft({
+      collection: peopleCollection,
+      recordId: ada,
+      content: { name: "Ada Lovelace", onTeam: false },
+      baseRevisionId: first?.id ?? null,
+      actorId,
+    });
+
+    const copy = await duplicateRecord({
+      collection: peopleCollection,
+      recordId: ada,
+      actorId,
+    });
+    if (!copy.ok) throw new Error(JSON.stringify(copy));
+    expect(copy.recordId).not.toBe(ada);
+    expect(copy.revision.content).toEqual({
+      name: "Ada Lovelace (copy)",
+      onTeam: false,
+    });
+
+    const listed = await listCollectionRecords(peopleCollection);
+    expect(listed.map(({ title, state }) => ({ title, state }))).toEqual([
+      { title: "Ada Lovelace", state: "changed" },
+      { title: "Bo", state: "draft" },
+      { title: "Ada Lovelace (copy)", state: "draft" },
+    ]);
+  });
+
+  test("keeps the original title when the longer one would break the cap", async () => {
+    const long = "x".repeat(78);
+    const id = await createPerson(long);
+    const copy = await duplicateRecord({
+      collection: peopleCollection,
+      recordId: id,
+      actorId,
+    });
+    if (!copy.ok) throw new Error(JSON.stringify(copy));
+    expect(copy.revision.content.name).toBe(long);
+    expect(await listCollectionRecords(peopleCollection)).toHaveLength(2);
+  });
+
+  test("a slug gets -copy, then the next free -copy-N", async () => {
+    const talksCollection = await load("talks");
+    const saved = await saveRecordDraft({
+      collection: talksCollection,
+      recordId: null,
+      content: { slug: "lunch-and-learn", title: "Lunch & Learn" },
+      baseRevisionId: null,
+      actorId,
+    });
+    if (!saved.ok) throw new Error(JSON.stringify(saved));
+    const copy = () =>
+      duplicateRecord({
+        collection: talksCollection,
+        recordId: saved.recordId,
+        actorId,
+      });
+    const slugs: unknown[] = [];
+    const copyIds: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const result = await copy();
+      if (!result.ok) throw new Error(JSON.stringify(result));
+      slugs.push(result.revision.content.slug);
+      copyIds.push(result.recordId);
+    }
+    expect(slugs).toEqual([
+      "lunch-and-learn-copy",
+      "lunch-and-learn-copy-2",
+      "lunch-and-learn-copy-3",
+    ]);
+
+    // A copy of a copy counts on from the same base rather than nesting.
+    const again = await duplicateRecord({
+      collection: talksCollection,
+      recordId: copyIds[1] ?? "",
+      actorId,
+    });
+    if (!again.ok) throw new Error(JSON.stringify(again));
+    expect(again.revision.content.slug).toBe("lunch-and-learn-copy-4");
+  });
+
+  test("a collection titled by its slug isn't also given (copy)", async () => {
+    const faqsCollection = await load("faqs");
+    const saved = await saveRecordDraft({
+      collection: faqsCollection,
+      recordId: null,
+      content: { slug: "what-is-bng", answer: "A law." },
+      baseRevisionId: null,
+      actorId,
+    });
+    if (!saved.ok) throw new Error(JSON.stringify(saved));
+    const copy = await duplicateRecord({
+      collection: faqsCollection,
+      recordId: saved.recordId,
+      actorId,
+    });
+    if (!copy.ok) throw new Error(JSON.stringify(copy));
+    expect(copy.revision.content).toEqual({
+      slug: "what-is-bng-copy",
+      answer: "A law.",
+    });
+  });
+
+  test("copies refs and dates as they are", async () => {
+    const speaker = await createPerson("Ada");
+    const saved = await saveRecordDraft({
+      collection: eventsCollection,
+      recordId: null,
+      content: { title: "Lunch & Learn", start: "2027-01-12T13:00", speaker },
+      baseRevisionId: null,
+      actorId,
+    });
+    if (!saved.ok) throw new Error(JSON.stringify(saved));
+    const copy = await duplicateRecord({
+      collection: eventsCollection,
+      recordId: saved.recordId,
+      actorId,
+    });
+    if (!copy.ok) throw new Error(JSON.stringify(copy));
+    expect(copy.revision.content).toEqual({
+      title: "Lunch & Learn (copy)",
+      start: "2027-01-12T13:00",
+      speaker,
+    });
   });
 });
 

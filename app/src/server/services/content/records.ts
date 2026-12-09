@@ -516,6 +516,93 @@ export const publishRecord = async (
   });
 };
 
+/** The first of `<slug>-copy`, `<slug>-copy-2`… no record's latest draft holds. */
+const freeCopySlug = async (
+  collectionName: string,
+  slug: string,
+): Promise<string> => {
+  const base = `${slug.replace(/-copy(-\d+)?$/, "")}-copy`;
+  const rows = (await db`
+    SELECT latest.content->>'slug' AS slug
+    FROM cms_records r
+    JOIN LATERAL (
+      SELECT content FROM cms_revisions
+      WHERE target_type = 'record' AND target_id = r.id
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1
+    ) latest ON true
+    WHERE r.collection = ${collectionName}
+  `) as { slug: string | null }[];
+  const taken = new Set(rows.map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n += 1;
+  return `${base}-${n}`;
+};
+
+/**
+ * Copy a record into a new, unpublished one: its latest draft, with " (copy)"
+ * after the title so the two can be told apart in the list.
+ *
+ * A text field named `slug` is a convention the CMS can't see into: sites
+ * use it as the record's fixed name in links and look records up by it, so a
+ * copy that kept it would shadow the original once published. The copy's
+ * slug gets `-copy`, or `-copy-2` and up when that is taken by another
+ * record's latest draft, so duplicating an event every month never collides.
+ *
+ * The copy goes through `saveRecordDraft` like any new record, so it is
+ * validated and placed at the end of a manually ordered collection. If the
+ * longer title is what the save refuses (a title field with a length cap),
+ * the copy keeps the original title instead; the editor renames it next. Any
+ * other refusal is returned as is: a draft saved before a schema change can
+ * fail checks it once passed, and the editor needs to see why.
+ */
+export const duplicateRecord = async (input: {
+  collection: CollectionRecord;
+  recordId: string;
+  actorId: string | null;
+}): Promise<SaveRecordResult> => {
+  const { collection } = input;
+  const latest = await getLatestRevision("record", input.recordId);
+  const content = { ...(latest?.content ?? {}) };
+  const slugField = collection.fields.find(
+    (field) => field.name === "slug" && field.kind === "text",
+  );
+  const slug = content.slug;
+  if (slugField && typeof slug === "string" && slug.trim() !== "") {
+    content.slug = await freeCopySlug(collection.name, slug.trim());
+  }
+  const title = content[collection.titleField];
+  const save = (copy: Record<string, unknown>) =>
+    saveRecordDraft({
+      collection,
+      recordId: null,
+      content: copy,
+      baseRevisionId: null,
+      actorId: input.actorId,
+    });
+
+  // A collection titled by its slug already reads apart through the slug.
+  if (
+    typeof title !== "string" ||
+    title.trim() === "" ||
+    (slugField && collection.titleField === slugField.name)
+  ) {
+    return save(content);
+  }
+  const renamed = await save({
+    ...content,
+    [collection.titleField]: `${title.trim()} (copy)`,
+  });
+  const titleRefused =
+    !renamed.ok &&
+    renamed.reason === "invalid" &&
+    renamed.issues.some(
+      (issue) => issue.path.split(".")[0] === collection.titleField,
+    );
+  return titleRefused ? save(content) : renamed;
+};
+
 /**
  * Take a record off the site. Its drafts stay, so publishing again puts the
  * newest one back; every ref to it drops out of the site's pages meanwhile.

@@ -27,6 +27,7 @@ export interface RecordFormProps {
     save: string;
     publish?: string;
     unpublish?: string;
+    duplicate?: string;
     delete?: string;
     upload: string;
   };
@@ -49,8 +50,8 @@ const topLevelField = (path: string): string => path.split(".")[0];
 
 /**
  * One record's editor: the collection's fields, generated like a slot's, with
- * Save, Publish, Unpublish and Delete. A new record has only Save — there is
- * nothing to publish or delete until its first draft exists. There is no
+ * Save, Publish, Unpublish, Duplicate and Delete. A new record has only Save —
+ * there is nothing to publish, copy or delete until its first draft exists. There is no
  * Preview: a collection is data many pages render, so a record has no page of
  * its own to open.
  */
@@ -278,6 +279,21 @@ export const RecordForm = ({
               <input type="hidden" name="_csrf" value={tokens.unpublish} />
               <button type="submit" className="btn btn-ghost">
                 Unpublish
+              </button>
+            </form>
+          )}
+          {record && tokens.duplicate && (
+            <form
+              method="POST"
+              action={`/cms/records/${record.id}/duplicate`}
+              data-confirm="The copy is a new, unpublished draft of the last saved version. Changes on this page that you haven't saved aren't copied."
+              data-confirm-title={`Duplicate '${title}'?`}
+              data-confirm-label="Duplicate"
+              data-confirm-danger="false"
+            >
+              <input type="hidden" name="_csrf" value={tokens.duplicate} />
+              <button type="submit" className="btn btn-ghost">
+                Duplicate
               </button>
             </form>
           )}
