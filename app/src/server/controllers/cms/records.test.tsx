@@ -260,3 +260,78 @@ describe("a record's life", () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe("duplicating a record", () => {
+  test("a record's page offers Duplicate; a new record's doesn't", async () => {
+    const id = await createPerson("Ada");
+    const html = await (
+      await records.form(get(`/cms/records/${id}`, { id }))
+    ).text();
+    expect(html).toContain(`action="/cms/records/${id}/duplicate"`);
+    expect(html).toContain(`data-confirm-title="Duplicate 'Ada'?"`);
+
+    const blank = await (
+      await collections.newRecord(
+        get("/cms/collections/people/new", { name: "people" }),
+      )
+    ).text();
+    expect(blank).not.toContain("/duplicate");
+  });
+
+  test("makes an unpublished copy and opens it, saying what it is", async () => {
+    const id = await createPerson("Ada");
+    const res = await records.duplicate(
+      await post(`/cms/records/${id}/duplicate`, { id }, {}),
+    );
+    expect(res.status).toBe(303);
+    const location = res.headers.get("location") ?? "";
+    expect(location).toMatch(/^\/cms\/records\/[0-9a-f-]+\?duplicated=1$/);
+    const copyId = location.split("/")[3].split("?")[0];
+    expect(copyId).not.toBe(id);
+
+    const copy = await getRecordById(copyId);
+    expect(copy).toMatchObject({ title: "Ada (copy)", state: "draft" });
+    expect((await getLatestRevision("record", copyId))?.content).toEqual({
+      name: "Ada (copy)",
+      onTeam: true,
+      kind: "staff",
+    });
+
+    const html = await (
+      await records.form(
+        get(`/cms/records/${copyId}?duplicated=1`, { id: copyId }),
+      )
+    ).text();
+    expect(html).toContain(
+      "Duplicated. This is the copy, an unpublished draft",
+    );
+  });
+
+  test("refuses a post without its own CSRF token", async () => {
+    const id = await createPerson("Ada");
+    const formData = new FormData();
+    formData.append(
+      "_csrf",
+      await createCsrfToken(sessionId, "POST", `/cms/records/${id}/delete`),
+    );
+    const res = await records.duplicate(
+      createBunRequest(
+        `${ORIGIN}/cms/records/${id}/duplicate`,
+        {
+          method: "POST",
+          headers: { Origin: ORIGIN, cookie: `cms_session=${sessionId}` },
+          body: formData,
+        },
+        { id },
+      ),
+    );
+    expect(res.status).toBe(403);
+    expect(await listCollectionRecords(await peopleRecord())).toHaveLength(1);
+  });
+});
+
+const peopleRecord = async () => {
+  const found = await getCollectionByName("people");
+  if (!found) throw new Error("no people collection");
+  return found;
+};

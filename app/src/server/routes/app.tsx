@@ -83,6 +83,9 @@ export const appRoutes = {
   "/cms/records/:id/unpublish": createRouteHandler({
     POST: records.unpublish,
   }),
+  "/cms/records/:id/duplicate": createRouteHandler({
+    POST: records.duplicate,
+  }),
   "/cms/records/:id/delete": createRouteHandler({ POST: records.remove }),
   // The CMS's own pages: created against a page type, served by the site's
   // catch-all at their URL, with the 301 a rename writes shown alongside.
