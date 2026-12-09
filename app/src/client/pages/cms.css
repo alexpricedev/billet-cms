@@ -2573,3 +2573,66 @@ h1 {
   gap: var(--space-6);
   min-width: 0;
 }
+
+/* A ref's search box and its list. The server renders both hidden beside the
+   select; the editor script marks the form `data-ref-search-on`, which shows
+   the box and hides the select (author display rules beat the UA `[hidden]`,
+   which is the point here). A row cloned from a template is covered too. */
+[data-ref-search-on] .cms-ref-search[hidden] {
+  display: block;
+}
+
+[data-ref-search-on] [data-field-kind="ref"] > select[data-ref-input] {
+  display: none;
+}
+
+.cms-ref-search {
+  position: relative;
+}
+
+.cms-ref-query {
+  width: 100%;
+}
+
+.cms-ref-options {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  left: 0;
+  margin: var(--space-1) 0 0;
+  max-height: 18rem;
+  overflow-y: auto;
+  padding: var(--space-1);
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 10;
+}
+
+.cms-ref-options[hidden],
+.cms-ref-options > div[hidden] {
+  display: none;
+}
+
+.cms-ref-options > div {
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+  padding: var(--space-1) var(--space-2);
+}
+
+.cms-ref-options > div:hover,
+.cms-ref-options > div[data-active] {
+  background: var(--surface-hover);
+}
+
+.cms-ref-options > div[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.cms-ref-options > .cms-ref-none {
+  color: var(--text-muted);
+  cursor: default;
+}

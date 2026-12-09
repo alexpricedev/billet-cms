@@ -146,7 +146,18 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // stripped so nothing counts or submits it; the Add limit counts real rows for
 // the same reason. The real element is gone before the copy appears. It
 // measured 18,933 before and 19,700 after.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 19_800;
+//
+// This rise, 19,800 → 22,500, is a ref's search box: a collection of 150 FAQs
+// is a dropdown nobody can scroll through, so the server renders its records
+// as a list beside a search box as well as the select, and the script swaps
+// them, filters the list as the editor types (case and accents ignored), and
+// gives it the combobox keyboard: arrows, Enter, Escape, with the active row
+// announced through `aria-activedescendant`. A pick writes the select, which
+// the form still saves. It measured 19,700 before and 22,371 after; a first
+// draft measured 23,027, and sharing one lookup across the six listeners
+// brought it down. 22,500 keeps a few lines' headroom; raise it again only
+// with the same arithmetic written down.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 22_500;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,
