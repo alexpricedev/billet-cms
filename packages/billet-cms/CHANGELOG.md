@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0
+## 0.8.0
 
 The CMS's MCP server can **add images**. `upload_media` takes a file's bytes
 (base64), a filename, alt text and an optional focal point, and answers with
@@ -17,7 +17,7 @@ stays `0.14.0`; this release is the CMS side, so deploy the CMS to use it.
   existing `mediaId` with `unchanged: true` and writes nothing, keyed on a
   SHA-256 of the bytes (`cms_media.content_sha256`, migration 025). A match
   keeps its stored alt text; use `update_media` or the field's own `alt` to
-  change it. Images uploaded before 0.9.0 have no hash and aren't
+  change it. Images uploaded before 0.8.0 have no hash and aren't
   matched. The web upload records the hash too, but still stores a second copy
   when an editor uploads the same file twice.
 - **Both are writes**, so they spend the per-grant budget of 30 a minute, and
