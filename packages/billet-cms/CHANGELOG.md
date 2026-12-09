@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.9
+
+The CMS's MCP server can **add images**. `upload_media` takes a file's bytes
+(base64), a filename, alt text and an optional focal point, and answers with
+the `mediaId`, width, height and type, so a loader script can go straight on to
+`save_record` with `{ mediaId }`. `update_media` changes an image's alt text and
+focal point. Nothing in the plugin's exports changes, and the contract version
+stays `0.14.0`; this release is the CMS side, so deploy the CMS to use it.
+
+- **Same rules as the web upload.** It runs the CMS's own upload path: JPEG, PNG
+  or WebP only (SVG, GIF and animated images are refused), 20 MB and 100
+  megapixels, EXIF rotation and metadata stripping, and every `MEDIA_WIDTHS`
+  rendition in the bucket.
+- **Re-runs are safe.** Uploading byte-identical content again returns the
+  existing `mediaId` with `unchanged: true` and writes nothing, keyed on a
+  SHA-256 of the bytes (`cms_media.content_sha256`, migration 025). A match
+  keeps its stored alt text; use `update_media` or the field's own `alt` to
+  change it. Images uploaded before 0.9.9 have no hash and aren't
+  matched. The web upload records the hash too, but still stores a second copy
+  when an editor uploads the same file twice.
+- **Both are writes**, so they spend the per-grant budget of 30 a minute, and
+  each call is audited (`mcp.tool`, with the filename or `mediaId`, never the
+  bytes).
+- **Larger MCP requests.** The MCP endpoint now accepts a body of about 27 MB
+  (a 20 MB file as base64), up from the MCP SDK's 4 MiB default, and the
+  server-wide request cap rises to match.
+
 ## 0.7.0
 
 A site can declare **collections** — records many pages share, such as FAQs,
