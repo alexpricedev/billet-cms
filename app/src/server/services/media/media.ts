@@ -494,6 +494,11 @@ export interface ListMediaOptions {
    * is returned (the library page lists everything).
    */
   limit?: number;
+  /**
+   * Keep only uploads whose alt text, format or dimensions contain this,
+   * case-insensitively. Empty or omitted, nothing is filtered.
+   */
+  search?: string;
 }
 
 /**
@@ -506,6 +511,28 @@ export interface ListMediaOptions {
 export { MEDIA_PICKER_LIMIT };
 
 /**
+ * The library page's search: the alt text, which is each card's heading, and
+ * the metadata shown under it.
+ *
+ * The format is matched without its `image/` prefix, and a JPEG answers to
+ * "jpg" as well, since that is what the editor's own files are called. The
+ * dimensions are matched as `1200x800`, with the search's `×` or spaced `x`
+ * folded to that, so "1200", "1200x800" and "1200 × 800" all find a
+ * 1200-by-800 image. Every pattern is escaped, so `%` and `_` are literal.
+ */
+const mediaSearchClause = (search: string) => {
+  const text = `%${escapeLikePattern(search)}%`;
+  const size = `%${escapeLikePattern(search.toLowerCase().replace(/\s*[x×]\s*/g, "x"))}%`;
+  return db`AND (
+    alt ILIKE ${text}
+    OR (replace(content_type, 'image/', '')
+        || CASE WHEN content_type = 'image/jpeg' THEN ' jpg' ELSE '' END)
+       ILIKE ${text}
+    OR (width::text || 'x' || height::text) ILIKE ${size}
+  )`;
+};
+
+/**
  * The library, newest first, with every column.
  *
  * The library page lists the whole thing; the pickers take the narrow read
@@ -515,10 +542,13 @@ export { MEDIA_PICKER_LIMIT };
 export const listMedia = async (
   options: ListMediaOptions = {},
 ): Promise<MediaRecord[]> => {
+  const search = options.search?.trim() ?? "";
   const rows = (await db`
     SELECT id, object_key, content_type, byte_size, width, height,
            alt, focal_x, focal_y, variants, created_at, updated_at
     FROM cms_media
+    WHERE TRUE
+      ${search === "" ? db`` : mediaSearchClause(search)}
     ORDER BY created_at DESC, id DESC
     LIMIT ${options.limit ?? null}
   `) as MediaRow[];

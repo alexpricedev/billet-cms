@@ -153,6 +153,70 @@ describe("Media controller", () => {
     expect(html).toContain('src="/assets/media-upload.js"');
   });
 
+  /** The alt text of every card the library page renders, in order. */
+  const listedAlts = async (query: string): Promise<string[]> => {
+    const html = await (await media.index(get(`/cms/media${query}`))).text();
+    return [...html.matchAll(/class="cms-media-alt"[^>]*>([^<]*)</g)].map(
+      (m) => m[1] ?? "",
+    );
+  };
+
+  /** A row with a chosen format and size, without processing an image. */
+  const seedSized = async (
+    alt: string,
+    contentType: string,
+    width: number,
+    height: number,
+  ): Promise<void> => {
+    const id = crypto.randomUUID();
+    await db`
+      INSERT INTO cms_media
+        (id, object_key, content_type, byte_size, width, height, alt, variants)
+      VALUES (${id}, ${`media/${id}/original`}, ${contentType}, ${1024},
+              ${width}, ${height}, ${alt}, ${jsonbValue([])})
+    `;
+  };
+
+  test("the library searches alt text, case-insensitively", async () => {
+    await seedSized("A red field", "image/jpeg", 800, 400);
+    await seedSized("A blue river", "image/png", 1200, 800);
+    expect(await listedAlts("?q=RED")).toEqual(["A red field"]);
+    expect(await listedAlts("")).toHaveLength(2);
+  });
+
+  test("the library searches the format, with jpg finding a JPEG", async () => {
+    await seedSized("A red field", "image/jpeg", 800, 400);
+    await seedSized("A blue river", "image/png", 1200, 800);
+    expect(await listedAlts("?q=png")).toEqual(["A blue river"]);
+    expect(await listedAlts("?q=jpg")).toEqual(["A red field"]);
+    expect(await listedAlts("?q=jpeg")).toEqual(["A red field"]);
+  });
+
+  test("the library searches dimensions however the editor writes them", async () => {
+    await seedSized("A red field", "image/jpeg", 800, 400);
+    await seedSized("A blue river", "image/png", 1200, 800);
+    expect(await listedAlts("?q=1200x800")).toEqual(["A blue river"]);
+    expect(await listedAlts(`?q=${encodeURIComponent("1200 × 800")}`)).toEqual([
+      "A blue river",
+    ]);
+    expect(await listedAlts("?q=400")).toEqual(["A red field"]);
+  });
+
+  test("the library's search treats % and _ as the characters typed", async () => {
+    await seedSized("100% recycled", "image/jpeg", 800, 400);
+    await seedSized("100 miles", "image/jpeg", 800, 400);
+    expect(await listedAlts(`?q=${encodeURIComponent("100%")}`)).toEqual([
+      "100% recycled",
+    ]);
+  });
+
+  test("the library says when a search matches nothing", async () => {
+    await seedSized("A red field", "image/jpeg", 800, 400);
+    const html = await (await media.index(get("/cms/media?q=zebra"))).text();
+    expect(html).toContain("No images match &quot;zebra&quot;.");
+    expect(html).toContain('value="zebra"');
+  });
+
   test("answers an upload without Accept: application/json with 406", async () => {
     const form = new FormData();
     form.set("alt", "From a form");
