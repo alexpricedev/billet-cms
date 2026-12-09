@@ -87,13 +87,13 @@ export const init = (): (() => void) => {
     });
   };
 
-  // Typing in a ref's search box changes nothing until a record is picked,
+  // Typing in a search box over a select changes nothing until a record is picked,
   // and the pick arrives as a `change` on its select.
   form.addEventListener("input", (event) => {
     if (
       !(
         event.target instanceof Element &&
-        event.target.matches("[data-ref-query]")
+        event.target.matches("[data-pick-query]")
       )
     )
       markDirty();

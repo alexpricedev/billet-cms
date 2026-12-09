@@ -332,6 +332,73 @@ const LinkTypeIcon = ({ kind }: { kind: LinkType }): JSX.Element => (
  * being repeated per control; `active` is what decides whether the error list
  * is rendered under a destination the editor can currently see.
  */
+const pageText = (page: PageOption): string => `${page.title} (${page.url})`;
+
+/**
+ * A select's options again, as a search box over a list: a ref to 150 FAQs or
+ * a link to one of a few hundred pages is a dropdown nobody can scroll
+ * through. It ships hidden beside the select inside a `data-pick` wrapper; the
+ * editor script reveals it, hides the select and writes each pick back into
+ * the select, which stays the value the form saves — so without JavaScript
+ * the dropdown still works.
+ */
+const SearchPick = ({
+  label,
+  query,
+  options,
+  required,
+  invalid,
+  describedBy,
+}: {
+  label: string;
+  /** The current pick's text, shown in the box. */
+  query: string;
+  options: { value: string; text: string; selected: boolean }[];
+  required?: boolean;
+  invalid?: boolean;
+  describedBy?: string;
+}): JSX.Element => (
+  <div className="cms-pick-search" data-pick-search hidden>
+    <input
+      type="text"
+      className="cms-pick-query"
+      role="combobox"
+      autocomplete="off"
+      aria-autocomplete="list"
+      aria-expanded="false"
+      aria-label={label}
+      aria-required={required ? "true" : undefined}
+      aria-invalid={invalid ? "true" : undefined}
+      aria-describedby={describedBy}
+      placeholder="Search…"
+      value={query}
+      data-pick-query
+    />
+    <div
+      className="cms-pick-options"
+      role="listbox"
+      aria-label={label}
+      hidden
+      data-pick-options
+    >
+      {options.map((option) => (
+        <div
+          key={option.value}
+          role="option"
+          tabIndex={-1}
+          aria-selected={option.selected ? "true" : "false"}
+          data-value={option.value}
+        >
+          {option.text}
+        </div>
+      ))}
+      <div className="cms-pick-none" hidden data-pick-none>
+        No match
+      </div>
+    </div>
+  </div>
+);
+
 const LinkDestination = ({
   kind,
   label,
@@ -1007,6 +1074,10 @@ export const FieldControl = ({
               "aria-describedby": destinationErrorId,
             }
           : {};
+      const chosenPage = (pages ?? []).find(
+        (option) => option.id === link.pageId,
+      );
+      const pageInvalid = type === "page" && destinationErrors.length > 0;
 
       return (
         <fieldset
@@ -1112,27 +1183,43 @@ export const FieldControl = ({
               errors={destinationErrors}
               errorId={destinationErrorId}
             >
-              <select
-                id={idFor("page")}
-                data-link-page
-                aria-label={controlId ? undefined : "Page"}
-                {...destinationAria("page")}
-              >
-                <option value="" selected={!link.pageId}>
-                  Choose a page…
-                </option>
-                {/* The link stores the page id, so a rename changes what this
-                    resolves to without touching the saved content. */}
-                {(pages ?? []).map((option) => (
-                  <option
-                    key={option.id}
-                    value={option.id}
-                    selected={option.id === link.pageId}
-                  >
-                    {option.title} ({option.url})
+              <div className="cms-pick" data-pick>
+                <select
+                  id={idFor("page")}
+                  data-link-page
+                  aria-label={controlId ? undefined : "Page"}
+                  {...destinationAria("page")}
+                >
+                  <option value="" selected={!link.pageId}>
+                    Choose a page…
                   </option>
-                ))}
-              </select>
+                  {/* The link stores the page id, so a rename changes what this
+                    resolves to without touching the saved content. */}
+                  {(pages ?? []).map((option) => (
+                    <option
+                      key={option.id}
+                      value={option.id}
+                      selected={option.id === link.pageId}
+                    >
+                      {pageText(option)}
+                    </option>
+                  ))}
+                </select>
+                {/* Every page, searchable by title or URL: the same box a ref
+                  field has, for a site with more pages than a dropdown can
+                  show. The select stays the value. */}
+                <SearchPick
+                  label="Page"
+                  query={chosenPage ? pageText(chosenPage) : ""}
+                  options={(pages ?? []).map((option) => ({
+                    value: option.id,
+                    text: pageText(option),
+                    selected: option.id === link.pageId,
+                  }))}
+                  invalid={pageInvalid}
+                  describedBy={pageInvalid ? destinationErrorId : undefined}
+                />
+              </div>
             </LinkDestination>
 
             <LinkDestination
@@ -1467,6 +1554,7 @@ export const FieldControl = ({
           data-field
           data-field-kind="ref"
           data-field-name={field.name}
+          data-pick
         >
           <ControlLabel
             field={field}
@@ -1502,52 +1590,20 @@ export const FieldControl = ({
               </option>
             ))}
           </select>
-          {/* The same records as a search box over a list, for a collection
-              too long to scroll a dropdown through (150 FAQs). It ships
-              hidden: the editor script reveals it and hides the select, and
-              writes each pick back into the select, which stays the value the
-              form saves — so without JavaScript the dropdown still works. */}
-          <div className="cms-ref-search" data-ref-search hidden>
-            <input
-              type="text"
-              className="cms-ref-query"
-              role="combobox"
-              autocomplete="off"
-              aria-autocomplete="list"
-              aria-expanded="false"
-              aria-label={labelOverride ?? fieldName(field)}
-              aria-required={required ? "true" : undefined}
-              aria-invalid={invalid ? "true" : undefined}
-              aria-describedby={described}
-              placeholder="Search…"
-              value={
-                missing ? "A deleted record" : chosen ? optionText(chosen) : ""
-              }
-              data-ref-query
-            />
-            <div
-              className="cms-ref-options"
-              role="listbox"
-              aria-label={labelOverride ?? fieldName(field)}
-              hidden
-              data-ref-options
-            >
-              {records.map((record) => (
-                <div
-                  key={record.id}
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={record.id === current ? "true" : "false"}
-                  data-value={record.id}
-                >
-                  {optionText(record)}
-                </div>
-              ))}
-              <div className="cms-ref-none" hidden data-ref-none>
-                No record matches
-              </div>
-            </div>
-          </div>
+          <SearchPick
+            label={labelOverride ?? fieldName(field)}
+            query={
+              missing ? "A deleted record" : chosen ? optionText(chosen) : ""
+            }
+            options={records.map((record) => ({
+              value: record.id,
+              text: optionText(record),
+              selected: record.id === current,
+            }))}
+            required={required}
+            invalid={invalid}
+            describedBy={described}
+          />
           <FieldErrors errors={errors} id={errorId} />
           <FieldHelp help={field.help} id={helpId} />
         </div>

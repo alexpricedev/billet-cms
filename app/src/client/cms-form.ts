@@ -1607,20 +1607,22 @@ const wireFieldErrors = (form: HTMLFormElement): void => {
 };
 
 /**
- * A ref's search box: the server renders every record twice, as the select
- * the form saves and as a hidden list beside a search box. Marking the form
- * swaps them (the CSS reads `data-ref-search-on`), which covers rows cloned
- * from a template as well. Typing filters the list; a pick writes the select
- * and fires its `change`, so the error clearing and the preview guard see it
- * as they see a pick in the dropdown, and `change` on the select (Add all, a
- * pick) puts its label back in the box. Without JavaScript the select stays.
+ * A search box over a long select (a ref's records, a link's pages): the
+ * server renders the options twice, as the select the form saves and as a
+ * hidden list beside a search box, both inside a `data-pick` wrapper. Marking
+ * the form swaps them (the CSS reads `data-pick-search-on`), which covers rows
+ * cloned from a template as well. Typing filters the list; a pick writes the
+ * select and fires its `change`, so the error clearing and the preview guard
+ * see it as they see a pick in the dropdown, and `change` on the select (Add
+ * all, a pick) puts its label back in the box. Without JavaScript the select
+ * stays.
  */
-let refIdCount = 0;
+let pickIdCount = 0;
 
 const foldText = (text: string | null): string =>
   (text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
-interface RefParts {
+interface PickParts {
   select: HTMLSelectElement;
   input: HTMLInputElement;
   list: HTMLElement;
@@ -1628,14 +1630,12 @@ interface RefParts {
 }
 
 /** The search box `target` is in or beside, with its select and records. */
-const refParts = (target: EventTarget | null): RefParts | null => {
+const pickParts = (target: EventTarget | null): PickParts | null => {
   const field =
-    target instanceof Element
-      ? target.closest('[data-field-kind="ref"]')
-      : null;
+    target instanceof Element ? target.closest("[data-pick]") : null;
   const select = field?.querySelector<HTMLSelectElement>(":scope > select");
-  const input = field?.querySelector<HTMLInputElement>("[data-ref-query]");
-  const list = field?.querySelector<HTMLElement>("[data-ref-options]");
+  const input = field?.querySelector<HTMLInputElement>("[data-pick-query]");
+  const list = field?.querySelector<HTMLElement>("[data-pick-options]");
   if (!select || !input || !list) return null;
   return {
     select,
@@ -1645,37 +1645,37 @@ const refParts = (target: EventTarget | null): RefParts | null => {
   };
 };
 
-const setRefActive = (parts: RefParts, option?: HTMLElement): void => {
+const setPickActive = (parts: PickParts, option?: HTMLElement): void => {
   for (const each of parts.options)
     each.toggleAttribute("data-active", each === option);
   if (option) {
-    option.id ||= `cms-ref-${++refIdCount}`;
+    option.id ||= `cms-pick-${++pickIdCount}`;
     option.scrollIntoView({ block: "nearest" });
     parts.input.setAttribute("aria-activedescendant", option.id);
   } else parts.input.removeAttribute("aria-activedescendant");
 };
 
 /** Open the list on the records matching `query`, the first one active. */
-const showRefs = (parts: RefParts, query: string): void => {
+const showPicks = (parts: PickParts, query: string): void => {
   const wanted = foldText(query);
   for (const option of parts.options)
     option.hidden = !foldText(option.textContent).includes(wanted);
   const first = parts.options.find((option) => !option.hidden);
-  const none = parts.list.querySelector<HTMLElement>("[data-ref-none]");
+  const none = parts.list.querySelector<HTMLElement>("[data-pick-none]");
   if (none) none.hidden = !!first;
-  parts.list.id ||= `cms-ref-${++refIdCount}`;
+  parts.list.id ||= `cms-pick-${++pickIdCount}`;
   parts.input.setAttribute("aria-controls", parts.list.id);
   parts.list.hidden = false;
   parts.input.setAttribute("aria-expanded", "true");
-  setRefActive(parts, first);
+  setPickActive(parts, first);
 };
 
 /** Close the list, the box showing the select's pick (or nothing). */
-const closeRefs = (parts: RefParts): void => {
+const closePicks = (parts: PickParts): void => {
   const { select, input } = parts;
   parts.list.hidden = true;
   input.setAttribute("aria-expanded", "false");
-  setRefActive(parts);
+  setPickActive(parts);
   for (const option of parts.options)
     option.setAttribute(
       "aria-selected",
@@ -1684,27 +1684,27 @@ const closeRefs = (parts: RefParts): void => {
   input.value = select.value ? (select.selectedOptions[0]?.text ?? "") : "";
 };
 
-const pickRef = (parts: RefParts, value = ""): void => {
+const choosePick = (parts: PickParts, value = ""): void => {
   if (parts.select.value !== value) {
     parts.select.value = value;
     // Bubbles to the listener below, which closes the list.
     parts.select.dispatchEvent(new Event("change", { bubbles: true }));
-  } else closeRefs(parts);
+  } else closePicks(parts);
 };
 
-const wireRefSearch = (form: HTMLFormElement): void => {
-  if (!form.querySelector("[data-ref-search]")) return;
-  form.toggleAttribute("data-ref-search-on", true);
-  const fromBox = (event: Event): RefParts | null =>
+const wirePickSearch = (form: HTMLFormElement): void => {
+  if (!form.querySelector("[data-pick-search]")) return;
+  form.toggleAttribute("data-pick-search-on", true);
+  const fromBox = (event: Event): PickParts | null =>
     event.target instanceof HTMLElement &&
-    event.target.matches("[data-ref-query]")
-      ? refParts(event.target)
+    event.target.matches("[data-pick-query]")
+      ? pickParts(event.target)
       : null;
 
   form.addEventListener("change", (event) => {
     const parts =
-      event.target instanceof HTMLSelectElement && refParts(event.target);
-    if (parts) closeRefs(parts);
+      event.target instanceof HTMLSelectElement && pickParts(event.target);
+    if (parts) closePicks(parts);
   });
   form.addEventListener("focusin", (event) => {
     fromBox(event)?.input.select();
@@ -1713,17 +1713,17 @@ const wireRefSearch = (form: HTMLFormElement): void => {
     const parts = fromBox(event);
     // Emptying the box and leaving it clears the pick, as "Choose…" would.
     if (parts)
-      pickRef(parts, parts.input.value.trim() ? parts.select.value : "");
+      choosePick(parts, parts.input.value.trim() ? parts.select.value : "");
   });
   form.addEventListener("input", (event) => {
     const parts = fromBox(event);
-    if (parts) showRefs(parts, parts.input.value);
+    if (parts) showPicks(parts, parts.input.value);
   });
   // The pointer picks on click; mousedown is held so the box keeps focus.
   form.addEventListener("mousedown", (event) => {
     if (
       event.target instanceof Element &&
-      event.target.closest("[data-ref-options]")
+      event.target.closest("[data-pick-options]")
     )
       event.preventDefault();
   });
@@ -1731,9 +1731,9 @@ const wireRefSearch = (form: HTMLFormElement): void => {
     const option =
       event.target instanceof Element &&
       event.target.closest<HTMLElement>("[data-value]");
-    const parts = refParts(event.target);
-    if (option && parts) pickRef(parts, option.dataset.value);
-    else if (parts && fromBox(event) && parts.list.hidden) showRefs(parts, "");
+    const parts = pickParts(event.target);
+    if (option && parts) choosePick(parts, option.dataset.value);
+    else if (parts && fromBox(event) && parts.list.hidden) showPicks(parts, "");
   });
   form.addEventListener("keydown", (event) => {
     const parts = fromBox(event);
@@ -1745,18 +1745,21 @@ const wireRefSearch = (form: HTMLFormElement): void => {
     if (key === "ArrowDown" || key === "ArrowUp") {
       event.preventDefault();
       // Opening shows every record: the box still holds the current pick.
-      if (!open) return showRefs(parts, "");
+      if (!open) return showPicks(parts, "");
       const at = active ? shown.indexOf(active) : -1;
       const next = at + (key === "ArrowDown" ? 1 : -1);
-      setRefActive(parts, shown[Math.min(shown.length - 1, Math.max(0, next))]);
+      setPickActive(
+        parts,
+        shown[Math.min(shown.length - 1, Math.max(0, next))],
+      );
     } else if (key === "Enter") {
       // Enter in a text box would submit the form; here it picks.
       event.preventDefault();
-      if (open && active) pickRef(parts, active.dataset.value);
-      else if (!parts.input.value.trim()) pickRef(parts);
+      if (open && active) choosePick(parts, active.dataset.value);
+      else if (!parts.input.value.trim()) choosePick(parts);
     } else if (key === "Escape" && open) {
       event.preventDefault();
-      closeRefs(parts);
+      closePicks(parts);
     }
   });
 };
@@ -1768,7 +1771,7 @@ const wireForm = (form: HTMLFormElement): void => {
   wireCharCount(form);
   wireFieldErrors(form);
   wireTextAreas(form);
-  wireRefSearch(form);
+  wirePickSearch(form);
 
   form.addEventListener("submit", () => {
     const hidden = form.querySelector<HTMLInputElement>("[data-cms-content]");
