@@ -62,13 +62,17 @@ const TARGET_KEYS = [
   "url",
   "revisionId",
   "target",
+  "mediaId",
+  "filename",
 ] as const;
 
 /**
  * The small, non-content fields that identify a target.
  *
  * Deliberately an allowlist: `content` and `blocks` are the bulk of a write and
- * may contain anything an editor typed, which has no place in an audit row.
+ * may contain anything an editor typed, which has no place in an audit row —
+ * nor has `upload_media`'s base64 `data`. Its `filename` is kept, so the row
+ * says which file a script sent.
  */
 export const targetOf = (
   args: Record<string, unknown>,

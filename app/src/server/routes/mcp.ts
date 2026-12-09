@@ -94,8 +94,8 @@ const WRITES_PER_MINUTE = 30;
 /**
  * Tools that change content, and so spend the smaller per-grant budget.
  *
- * The delete and media names are reserved for tools that are not registered yet,
- * so the write budget already applies the day one of them lands.
+ * `delete_page` and `delete_media` are reserved for tools that are not
+ * registered yet, so the write budget already applies the day one of them lands.
  */
 const WRITE_TOOLS = new Set([
   "save_slot",

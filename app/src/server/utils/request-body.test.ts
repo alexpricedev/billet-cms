@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { MAX_UPLOAD_BYTES } from "@alexpricedev/billet-cms/contract";
-import { MAX_REQUEST_BODY_BYTES } from "./request-body";
+import {
+  base64Length,
+  MAX_MCP_REQUEST_BODY_BYTES,
+  MAX_REQUEST_BODY_BYTES,
+} from "./request-body";
 
 const servers: ReturnType<typeof Bun.serve>[] = [];
 
@@ -11,6 +15,24 @@ afterEach(() => {
 describe("MAX_REQUEST_BODY_BYTES", () => {
   test("sits above the upload cap so multipart framing fits", () => {
     expect(MAX_REQUEST_BODY_BYTES).toBeGreaterThan(MAX_UPLOAD_BYTES);
+  });
+
+  test("fits an MCP upload_media call carrying a file at the upload cap", () => {
+    const data = Buffer.alloc(MAX_UPLOAD_BYTES).toString("base64");
+    expect(data.length).toBe(base64Length(MAX_UPLOAD_BYTES));
+    const call = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "upload_media",
+        arguments: { data, filename: "x".repeat(255), alt: "a".repeat(1000) },
+      },
+    });
+    expect(call.length).toBeLessThanOrEqual(MAX_MCP_REQUEST_BODY_BYTES);
+    expect(MAX_MCP_REQUEST_BODY_BYTES).toBeLessThanOrEqual(
+      MAX_REQUEST_BODY_BYTES,
+    );
   });
 
   // `main.ts` hands this to `Bun.serve` as `maxRequestBodySize`. The unit
