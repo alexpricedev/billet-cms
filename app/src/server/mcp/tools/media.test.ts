@@ -14,6 +14,7 @@ import {
 } from "@alexpricedev/billet-cms/server";
 import { createMemoryStorage } from "@alexpricedev/billet-storage";
 import type { AuthInfo } from "@modelcontextprotocol/server";
+import sharp from "sharp";
 import { seedCollection } from "../../test-utils/content";
 import { testDatabase } from "../../test-utils/database";
 import { cleanupTestData } from "../../test-utils/helpers";
@@ -173,6 +174,38 @@ describe("the media tools", () => {
     const media = await createCmsMedia({ sql: db }).getMedia(mediaId);
     if (!media) throw new Error("the site could not read the upload");
     expect(renderCmsImage(media, { alt: "Acme" })).toContain("<img");
+  });
+
+  // The MCP SDK refuses a body over 4 MiB unless `createMcpHandler` is given a
+  // larger `maxRequestBodySize`, so this is what proves the option is honoured:
+  // without it the call below is a 413 and every image over about 3 MB is
+  // refused in production. Random pixels keep the PNG from compressing, so its
+  // base64 is past the SDK's default on its own.
+  test("accepts an upload whose request body is over the SDK's 4 MiB default", async () => {
+    const width = 1400;
+    const height = 1000;
+    const noise = new Uint8Array(width * height * 3);
+    crypto.getRandomValues(noise.subarray(0, 65536));
+    for (let offset = 65536; offset < noise.length; offset += 65536) {
+      crypto.getRandomValues(noise.subarray(offset, offset + 65536));
+    }
+    const png = new Uint8Array(
+      await sharp(noise, { raw: { width, height, channels: 3 } })
+        .png({ compressionLevel: 0 })
+        .toBuffer(),
+    );
+    const args = { data: base64(png), filename: "noise.png", alt: "Noise" };
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: "upload_media", arguments: args },
+    });
+    expect(body.length).toBeGreaterThan(4 * 1024 * 1024);
+
+    const result = await callTool("upload_media", args);
+    expect(result.isError).toBeUndefined();
+    expect(content(result)).toMatchObject({ width, height });
   });
 
   test("stores a focal point with a new upload", async () => {
