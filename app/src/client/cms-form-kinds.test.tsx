@@ -190,6 +190,103 @@ describe("ref", () => {
   });
 });
 
+describe("ref search", () => {
+  const box = () =>
+    document.querySelector<HTMLInputElement>(
+      "[data-ref-query]",
+    ) as HTMLInputElement;
+  const list = () =>
+    document.querySelector<HTMLElement>("[data-ref-options]") as HTMLElement;
+  const option = (title: string) =>
+    Array.from(list().querySelectorAll<HTMLElement>("[data-value]")).find(
+      (each) => each.textContent?.startsWith(title),
+    ) as HTMLElement;
+  const shown = () =>
+    Array.from(list().querySelectorAll<HTMLElement>("[data-value]"))
+      .filter((each) => !each.hidden)
+      .map((each) => each.textContent);
+  const type = (text: string) => {
+    box().value = text;
+    box().dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const key = (name: string) =>
+    box().dispatchEvent(
+      new KeyboardEvent("keydown", { key: name, bubbles: true }),
+    );
+
+  test("the script swaps the dropdown for a search box holding the pick", () => {
+    render(ref("people").metadata("author"), B);
+    expect(
+      document.querySelector("form")?.hasAttribute("data-ref-search-on"),
+    ).toBe(true);
+    expect(box().value).toBe("Bo (not published)");
+    expect(box().getAttribute("role")).toBe("combobox");
+    expect(list().hidden).toBe(true);
+  });
+
+  test("typing filters the records, ignoring case, and Enter picks one", () => {
+    render(ref("people").metadata("author"), A);
+    type("CY");
+    expect(list().hidden).toBe(false);
+    expect(box().getAttribute("aria-expanded")).toBe("true");
+    expect(shown()).toEqual(["Cy"]);
+    expect(box().getAttribute("aria-activedescendant")).toBe(option("Cy").id);
+
+    key("Enter");
+    expect(read()).toEqual({ author: C });
+    expect(list().hidden).toBe(true);
+    expect(box().value).toBe("Cy");
+    expect(option("Cy").getAttribute("aria-selected")).toBe("true");
+    expect(option("Ada").getAttribute("aria-selected")).toBe("false");
+  });
+
+  test("no match says so, and Escape puts the current pick back", () => {
+    render(ref("people").metadata("author"), A);
+    type("zz");
+    expect(shown()).toEqual([]);
+    expect(list().querySelector<HTMLElement>("[data-ref-none]")?.hidden).toBe(
+      false,
+    );
+    key("Escape");
+    expect(list().hidden).toBe(true);
+    expect(box().value).toBe("Ada");
+    expect(read()).toEqual({ author: A });
+  });
+
+  test("the arrows open every record and move through them; a click picks", () => {
+    render(ref("people").metadata("author"), A);
+    key("ArrowDown");
+    expect(shown()).toEqual(["Ada", "Bo (not published)", "Cy"]);
+    expect(option("Ada").hasAttribute("data-active")).toBe(true);
+    key("ArrowDown");
+    expect(box().getAttribute("aria-activedescendant")).toBe(option("Bo").id);
+    click(option("Cy"));
+    expect(read()).toEqual({ author: C });
+    expect(box().value).toBe("Cy");
+  });
+
+  test("emptying the box and leaving it clears the pick", () => {
+    render(ref("people").metadata("author"), A);
+    box().value = "";
+    box().dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(
+      document.querySelector<HTMLSelectElement>("[data-ref-input]")?.value,
+    ).toBe("");
+  });
+
+  test("Add all writes each row's box as well as its pick", () => {
+    render(ref("people", { many: true }).metadata("speakers"), []);
+    click(document.querySelector("[data-list-add-all]"));
+    expect(
+      Array.from(
+        document.querySelectorAll<HTMLInputElement>(
+          "[data-list-items] [data-ref-query]",
+        ),
+      ).map((each) => each.value),
+    ).toEqual(["Ada", "Bo (not published)", "Cy"]);
+  });
+});
+
 describe("list rows move up and down", () => {
   test("moving keeps focus on the pressed button and saves in the new order", () => {
     render(list(text()).metadata("tags"), ["one", "two", "three"]);

@@ -18,6 +18,8 @@ const { init } = await import("./preview-guard");
 const MARKUP = `
   <form method="POST" action="/cms/slots/s1" data-cms-form>
     <input type="text" data-text-input value="">
+    <input type="text" data-ref-query value="">
+    <select data-ref-input><option value="">Choose…</option><option value="a">Ada</option></select>
     <input type="hidden" name="after" value="" data-save-after>
   </form>
   <form method="POST" action="/cms/slots/s1/preview" target="_blank">
@@ -130,6 +132,23 @@ describe("preview guard", () => {
 
     expect(notCancelled).toBe(true);
     expect(asked).toBeNull();
+  });
+
+  // A ref's search box only narrows the list; the content changes when a
+  // record is picked, which arrives as a change on the select.
+  test("searching a ref is not an edit, and picking one is", () => {
+    const search = form().querySelector("[data-ref-query]") as HTMLInputElement;
+    search.value = "ad";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(clickPreview()).toBe(true);
+    expect(asked).toBeNull();
+
+    const select = form().querySelector(
+      "[data-ref-input]",
+    ) as HTMLSelectElement;
+    select.value = "a";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(clickPreview()).toBe(false);
   });
 
   test("asks again after a save that was re-rendered", () => {

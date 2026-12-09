@@ -102,7 +102,8 @@ repo. This file is only the invariants.
   the media focal-point picker: rich text is a `contenteditable` editor,
   repeatable lists are added and removed without a round trip, and an image
   field is serialised from the picker's hidden media-id input and the Alt text
-  override. The server
+  override. A ref field's search box filters the records the server rendered
+  beside its select and writes the pick into that select. The server
   renders the stored document into the page and the script only walks that DOM
   back into a hidden `content` field (and, on a media form, moves the focal
   marker and the previews), so with JavaScript off the form still submits the

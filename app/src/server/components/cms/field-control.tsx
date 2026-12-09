@@ -1458,6 +1458,9 @@ export const FieldControl = ({
       const current = asString(value);
       const missing =
         current !== "" && !records.some((record) => record.id === current);
+      const optionText = (record: (typeof records)[number]) =>
+        `${record.title || "Untitled"}${record.published ? "" : " (not published)"}`;
+      const chosen = records.find((record) => record.id === current);
       return (
         <div
           className="cms-field"
@@ -1495,11 +1498,56 @@ export const FieldControl = ({
                 value={record.id}
                 selected={record.id === current}
               >
-                {record.title || "Untitled"}
-                {record.published ? "" : " (not published)"}
+                {optionText(record)}
               </option>
             ))}
           </select>
+          {/* The same records as a search box over a list, for a collection
+              too long to scroll a dropdown through (150 FAQs). It ships
+              hidden: the editor script reveals it and hides the select, and
+              writes each pick back into the select, which stays the value the
+              form saves — so without JavaScript the dropdown still works. */}
+          <div className="cms-ref-search" data-ref-search hidden>
+            <input
+              type="text"
+              className="cms-ref-query"
+              role="combobox"
+              autocomplete="off"
+              aria-autocomplete="list"
+              aria-expanded="false"
+              aria-label={labelOverride ?? fieldName(field)}
+              aria-required={required ? "true" : undefined}
+              aria-invalid={invalid ? "true" : undefined}
+              aria-describedby={described}
+              placeholder="Search…"
+              value={
+                missing ? "A deleted record" : chosen ? optionText(chosen) : ""
+              }
+              data-ref-query
+            />
+            <div
+              className="cms-ref-options"
+              role="listbox"
+              aria-label={labelOverride ?? fieldName(field)}
+              hidden
+              data-ref-options
+            >
+              {records.map((record) => (
+                <div
+                  key={record.id}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={record.id === current ? "true" : "false"}
+                  data-value={record.id}
+                >
+                  {optionText(record)}
+                </div>
+              ))}
+              <div className="cms-ref-none" hidden data-ref-none>
+                No record matches
+              </div>
+            </div>
+          </div>
           <FieldErrors errors={errors} id={errorId} />
           <FieldHelp help={field.help} id={helpId} />
         </div>

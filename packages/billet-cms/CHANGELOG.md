@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.10.0
+
+**A ref field is a search box.** Picking one of 150 FAQs from a dropdown means
+scrolling a list nobody can scan, so the CMS's ref picker now takes a few
+letters and narrows the records as the editor types — case and accents ignored
+— with the arrows, Enter and Escape of a standard combobox. Nothing in the
+plugin's exports changes, and the contract version stays `0.15.0`; this release
+is the CMS side, so deploy the CMS to use it.
+
+- **The select is still the value.** The server renders a ref's records twice:
+  as the select the form saves, and as a list beside a search box that ships
+  hidden. The editor script swaps them and writes each pick into the select, so
+  with JavaScript off the dropdown works as before, and a many ref's rows, Add
+  all, Up and Down are unchanged.
+- **Leaving the box empty clears the pick**, as choosing "Choose…" did.
+- **Searching is not an edit.** The preview guard ignores typing in the search
+  box; a pick still counts.
+
 ## 0.9.0
 
 **Collections no longer preview.** A collection is data, not a view: the same
