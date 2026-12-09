@@ -13,7 +13,7 @@ import { down, up } from "./migrations/024_add_collections";
  * new `record` subject), plus a page type's typed fields.
  */
 describe("024_add_collections", () => {
-  test("a record's saves are revisions, and it can be published and previewed", async () => {
+  test("a record's saves are revisions, and it can be published", async () => {
     const temp = await createTempDatabase("migration-024");
     try {
       const sql = temp.open();
@@ -33,10 +33,6 @@ describe("024_add_collections", () => {
       await sql`
         UPDATE cms_records SET published_revision_id = ${revision.id}
         WHERE id = ${record.id}
-      `;
-      await sql`
-        INSERT INTO cms_preview_tokens (token_hash, subject_type, subject_id, expires_at)
-        VALUES ('hash', 'record', ${record.id}, now() + interval '1 hour')
       `;
 
       // Deleting the revision a record publishes unpublishes it, rather than

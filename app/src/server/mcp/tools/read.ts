@@ -13,12 +13,10 @@ import {
   buildPreviewUrl,
   createPreviewToken,
   getBlockTypeByName,
-  getCollectionByName,
   getLatestRevision,
   getPageById,
   getPageByUrl,
   getPageTypeByName,
-  getRecordById,
   getRevisionById,
   getSlotById,
   getSlotByName,
@@ -31,7 +29,6 @@ import {
   listSlotStates,
   listSlots,
   type PageRecord,
-  type RecordSummary,
   type RevisionRecord,
   type SlotRecord,
 } from "../../services/content";
@@ -554,13 +551,13 @@ export const registerReadTools = (
     {
       title: "Get preview URL",
       description:
-        "Mint a 30-minute preview link that renders the current draft on the real site. Show it to the person instead of publishing. A record previews on its collection's preview page.",
+        "Mint a 30-minute preview link that renders the current draft of a slot or a page on the real site. Show it to the person instead of publishing. Records have no preview: a collection is data many pages render, so check a record through the page or slot that shows it.",
       inputSchema: z.object({
-        target: z.enum(["slot", "page", "record"]),
+        target: z.enum(["slot", "page"]),
         handle: z
           .string()
           .min(1)
-          .describe("Slot name/id, a page id or URL, or a record id."),
+          .describe("Slot name/id, or a page id or URL."),
       }),
       annotations: {
         readOnlyHint: true,
@@ -569,33 +566,17 @@ export const registerReadTools = (
       },
     },
     async ({ target, handle }) => {
-      const subject =
-        target === "record"
-          ? await getRecordById(handle)
-          : await resolveTarget(target, handle);
+      const subject = await resolveTarget(target, handle);
       if (!subject) {
         return errorResult(`No ${target} for "${handle}".`, {
           reason: "not-found",
         });
       }
 
-      let path: string;
-      if (target === "record") {
-        const collection = await getCollectionByName(
-          (subject as RecordSummary).collection,
-        );
-        if (!collection) {
-          return errorResult(`No collection for record "${handle}".`, {
-            reason: "not-found",
-          });
-        }
-        path = collection.previewPath;
-      } else {
-        path =
-          target === "slot"
-            ? (subject as SlotRecord).previewPath
-            : (subject as PageRecord).url;
-      }
+      const path =
+        target === "slot"
+          ? (subject as SlotRecord).previewPath
+          : (subject as PageRecord).url;
       const token = await createPreviewToken({
         subjectType: target,
         subjectId: subject.id,

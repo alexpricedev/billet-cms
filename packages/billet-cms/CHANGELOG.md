@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.9.0
+
+**Collections no longer preview.** A collection is data, not a view: the same
+records are rendered by many pages in many ways, so no one page is the place to
+check a record on, and the `previewPath` a site picked for a collection was a
+guess — usually the site root, or a page that shows only some of its records.
+A record is now checked in context through the page or slot that shows it. Its
+drafts and publishing are unchanged. The contract version moves to `0.15.0`, so
+deploy the CMS and the site together, CMS first.
+
+### Breaking changes
+
+- **The contract version is `0.15.0`.** The CMS's boot migration (026) drops
+  `cms_collections.preview_path`, deletes outstanding record preview tokens and
+  narrows the preview subject to `page` and `slot`. A site on an older plugin is
+  refused by the new CMS, and a site on this plugin is refused by an older one.
+- **`collection()` takes no `previewPath`**, and throws at boot if a site still
+  passes one, so the option can't go on silently doing nothing. Remove it.
+- **Record reads take no `preview`.** `listRecords`, `getRecord` and
+  `getRecords` read published records only; a site forwarding `{ preview }` to
+  them stops compiling. Drop the option — a page or slot preview reads records
+  as published, as it already did for every record but the one previewed.
+- **`PreviewAccess.subjectType` is `"page" | "slot"`**, and
+  `StoredCollection` has no `previewPath`.
+- **The CMS's record screen has no Preview button**, and MCP's
+  `get_preview_url` takes `target: "slot" | "page"`; `list_collections` no
+  longer reports `previewPath`.
+
 ## 0.8.0
 
 The CMS's MCP server can **add images**. `upload_media` takes a file's bytes

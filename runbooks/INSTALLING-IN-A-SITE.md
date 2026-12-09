@@ -434,8 +434,8 @@ const { records, total } = await listRecords(db, listings, {
 - A page type's own fields (`pageType(name, { fields })`) are read the same way
   with `listPages(db, { type, where, orderBy, limit, offset })`, and are on
   `CmsPage.fields`.
-- A record's Preview opens the collection's `previewPath`; pass the request's
-  preview access to the reads on that page (`{ preview }`) so the draft shows.
+- Records have no preview. A collection names no page, because many pages may
+  render its records in many ways; record reads take no `{ preview }`.
 
 The plugin's README has the field kinds (`date`, `number`, `boolean`, `select`,
 `ref`), the full `where` vocabulary and the ordering rules.

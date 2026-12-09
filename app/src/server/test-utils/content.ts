@@ -143,8 +143,8 @@ export const seedCollection = async (
   const rows = (await db.unsafe(
     `INSERT INTO cms_collections
        (name, label, help, title_field, order_field, order_direction,
-        preview_path, json_schema, fields, schema_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        json_schema, fields, schema_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id`,
     [
       stored.name,
@@ -153,7 +153,6 @@ export const seedCollection = async (
       stored.titleField,
       stored.order.field,
       stored.order.direction,
-      stored.previewPath,
       stored.jsonSchema,
       stored.fields,
       stored.schemaHash,

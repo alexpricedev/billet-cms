@@ -28,8 +28,8 @@ describe("CONTRACT_VERSION", () => {
   // Phase 14 added collections, records and five field kinds; an older CMS has
   // no table to publish a collection into and no control for the new kinds, so
   // both sides move together.
-  test("is the Phase 14 version", () => {
-    expect(CONTRACT_VERSION).toBe("0.14.0");
+  test("is the version without record preview", () => {
+    expect(CONTRACT_VERSION).toBe("0.15.0");
   });
 });
 

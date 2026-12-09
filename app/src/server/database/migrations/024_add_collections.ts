@@ -23,7 +23,7 @@
  *
  * The two subject CHECKs widen to take `'record'`, so a record's saves are
  * revisions and a record can be previewed. Contract version 0.14.0 goes with
- * this migration.
+ * this migration. (026 takes record preview and `preview_path` back out.)
  */
 import type { SQL } from "bun";
 

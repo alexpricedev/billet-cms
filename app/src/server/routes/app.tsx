@@ -80,7 +80,6 @@ export const appRoutes = {
     POST: records.save,
   }),
   "/cms/records/:id/publish": createRouteHandler({ POST: records.publish }),
-  "/cms/records/:id/preview": createRouteHandler({ POST: records.preview }),
   "/cms/records/:id/unpublish": createRouteHandler({
     POST: records.unpublish,
   }),

@@ -52,7 +52,6 @@ const describeCollection = (collection: CollectionRecord) => ({
         direction: collection.order.direction,
       }
     : "manual",
-  previewPath: collection.previewPath,
   removed: collection.removedAt !== null,
 });
 

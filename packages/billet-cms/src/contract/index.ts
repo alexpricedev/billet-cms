@@ -65,8 +65,13 @@ import { createHash } from "node:crypto";
  * revision beside `blocks`. An older CMS has no table to publish collections
  * into and no control for the new kinds; an older site cannot validate content
  * written with them. The export document moves to version 2 to carry records.
+ * 0.15.0 takes record preview back out: a collection is data that many pages
+ * render in many ways, so it names no page. `cms_collections` loses
+ * `preview_path`, and `record` is no longer a preview subject — a site still
+ * passing `previewPath` to `collection()` or `preview` to a record read no
+ * longer compiles, and a 0.14 CMS would publish into a column that is gone.
  */
-export const CONTRACT_VERSION = "0.14.0";
+export const CONTRACT_VERSION = "0.15.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -479,8 +484,6 @@ export interface StoredCollection {
    */
   titleField: string;
   order: CollectionOrder;
-  /** The site path the CMS's Preview button opens for one of its records. */
-  previewPath: string;
   /** JSON Schema for one record's content. */
   jsonSchema: Record<string, unknown>;
   /** The field metadata tree, used to build the record form. */

@@ -98,7 +98,6 @@ export const faqs = collection("faqs", {
 
 export const events = collection("events", {
   order: { field: "start" },
-  previewPath: "/events",
   fields: { title: text({ max: 120 }), start: date({ time: true }) },
 });
 ```
@@ -106,9 +105,13 @@ export const events = collection("events", {
 `title` names the field the CMS lists records by (the first text field by
 default). `order` is `"manual"` (editors move records up and down; the default)
 or `{ field, direction? }` on a text, number, date, boolean or single select.
-`previewPath` is the site page a record's Preview opens.
 
-Each record has a stable id and is drafted, previewed and published on its own.
+A collection is data, not a view: it names no page and has no preview. The same
+records may be rendered by many pages in many ways, so no one page is the place
+to check a record on. Check one in context through the page or slot that shows
+it, whose preview reads records as published.
+
+Each record has a stable id and is drafted and published on its own.
 A block or page picks records with `ref()`; the CMS refuses a save naming a
 record that doesn't exist, and a publish naming a collection the site doesn't
 declare.
@@ -136,9 +139,8 @@ list. `orderBy` takes `{ field, direction? }` or a list of them, and defaults to
 the collection's own order. Passing the definition rather than its name types
 the result and parses each record against it.
 
-Reads are cached against `cms_meta.content_version` like every other reader. A
-preview token for a record (`{ preview }`) shows that record's newest draft, in
-the filters and the order as well as the content.
+Reads are cached against `cms_meta.content_version` like every other reader, and
+read published records only, in a preview as much as outside one.
 
 ### Page fields and `listPages`
 

@@ -375,11 +375,6 @@ export interface CollectionOptions<F extends BlockFields> {
    * default) or a field to sort by, such as `{ field: "start" }` for events.
    */
   order?: CollectionOrderOption;
-  /**
-   * The site path the CMS's Preview button opens for a record, such as the
-   * page that lists the collection. Defaults to the site root.
-   */
-  previewPath?: string;
 }
 
 export interface CollectionDefinition<F extends BlockFields = BlockFields> {
@@ -390,7 +385,6 @@ export interface CollectionDefinition<F extends BlockFields = BlockFields> {
   readonly fields: F;
   readonly titleField: string;
   readonly order: CollectionOrder;
-  readonly previewPath: string;
 }
 
 /** The kinds a collection can sort by: values with a natural order. */
@@ -424,6 +418,15 @@ export const collection = <F extends BlockFields>(
   options: CollectionOptions<F>,
 ): CollectionDefinition<F> => {
   assertName(name, "collection");
+  // 0.9.0 removed record preview. A site upgrading with the option still set
+  // would otherwise lose it without a word, so it fails where it is written.
+  if (options && "previewPath" in options) {
+    throw new Error(
+      `Collection "${name}" has a previewPath, but collections no longer ` +
+        "preview: a record is data many pages render, so it names no page. " +
+        "Remove the option.",
+    );
+  }
   const fields = options?.fields;
   if (typeof fields !== "object" || fields === null) {
     throw new Error(`Collection "${name}" must declare its fields`);
@@ -480,14 +483,6 @@ export const collection = <F extends BlockFields>(
     order = { field: declared.field, direction };
   }
 
-  const previewPath = options.previewPath ?? "/";
-  if (sameOriginPath(previewPath) === null) {
-    throw new Error(
-      `Collection "${name}" has an invalid previewPath ${JSON.stringify(options.previewPath)}: ` +
-        'it must be a same-origin path starting with "/" (not "//" and without a backslash)',
-    );
-  }
-
   return {
     kind: "collection",
     name,
@@ -495,7 +490,6 @@ export const collection = <F extends BlockFields>(
     fields,
     titleField,
     order,
-    previewPath,
     ...(options.help !== undefined ? { help: options.help } : {}),
   };
 };
@@ -613,7 +607,7 @@ export const collectionStoredSchema = (
   const fields = Object.entries(definition.fields).map(([name, field]) =>
     field.metadata(name),
   );
-  const { label, titleField, order, previewPath, help } = definition;
+  const { label, titleField, order, help } = definition;
 
   return {
     format: STORED_SCHEMA_FORMAT,
@@ -622,7 +616,6 @@ export const collectionStoredSchema = (
     label,
     titleField,
     order,
-    previewPath,
     jsonSchema,
     fields,
     schemaHash: hashJson({
@@ -632,7 +625,6 @@ export const collectionStoredSchema = (
       help,
       titleField,
       order,
-      previewPath,
     }),
     ...(help !== undefined ? { help } : {}),
   };
