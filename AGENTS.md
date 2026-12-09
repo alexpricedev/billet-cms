@@ -194,6 +194,15 @@ repo. This file is only the invariants.
   `S3_REGION` / `S3_ENDPOINT` when the provider needs them); uploads are simply
   refused, with a message, until they are set. A site's CSP `img-src` must
   allow the bucket host.
+
+  The MCP `upload_media` tool calls the same `createMedia` with
+  `reuseIdentical`: every upload records `cms_media.content_sha256` (the bytes
+  as sent), and only that tool answers a match with the existing row
+  (`unchanged: true`), under an advisory lock on the hash. The bytes travel as
+  base64 in the JSON-RPC call, so `MAX_REQUEST_BODY_BYTES` and the MCP SDK's own
+  cap are sized for a base64'd file at the upload cap
+  (`utils/request-body.ts`); lowering either silently caps MCP uploads below
+  the web's.
 - **Collections are definitions; records are content.** A site declares
   `collection()`s in code and publishes them into `cms_collections`, as it does
   block and page types; the CMS never creates or edits one. Each record is a

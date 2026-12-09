@@ -8,7 +8,9 @@
  */
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { SITE_NAME } from "../services/seo";
+import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
 import { actorFromAuthInfo } from "./auth";
+import { registerMediaTools } from "./tools/media";
 import { registerReadTools } from "./tools/read";
 import { registerRecordTools } from "./tools/records";
 import { registerWriteTools } from "./tools/write";
@@ -33,7 +35,8 @@ Content is validated against schemas the site publishes on deploy. validate_slot
 and validate_page check without writing. Block types, page types and slots are
 read-only: they come from the site's code, not from the CMS.
 
-Image fields take {mediaId, alt?}; get ids from list_media. A rich text field
+Image fields take {mediaId, alt?}; get ids from list_media, or add an image with
+upload_media (base64 bytes and alt text), which answers with its mediaId. A rich text field
 takes a stored document; read the field tree first, and prefer keeping the
 existing document's shape when editing a part of it.`;
 
@@ -48,8 +51,11 @@ export const mcpHandler = createMcpHandler(
     registerReadTools(server, actor);
     registerWriteTools(server, actor);
     registerRecordTools(server, actor);
+    registerMediaTools(server, actor);
 
     return server;
   },
-  { legacy: "stateless" },
+  // The SDK's own 4 MiB default would refuse an upload_media call carrying any
+  // image over about 3 MB; the server-wide cap still applies first.
+  { legacy: "stateless", maxRequestBodySize: MAX_MCP_REQUEST_BODY_BYTES },
 );

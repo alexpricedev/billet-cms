@@ -173,6 +173,8 @@ pages show and `ref` fields point at.
 | `list_pages`, `get_page` | Read pages; `get_page` returns settings, page-type rules, block field trees and both contents. |
 | `list_revisions`, `get_revision` | History, for inspecting or publishing an older revision. |
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
+| `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
+| `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
 | `get_preview_url` | A 30-minute link that renders the draft on the real site. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`. |
@@ -186,6 +188,25 @@ Every save names the revision it was based on. A stale `baseRevisionId` is
 refused with the newer revision's id and author, not applied over it. A save
 whose content is byte-identical to the newest revision writes nothing and says
 `unchanged: true`, so a retried request is harmless.
+
+`upload_media` runs the web upload's own code (`createMedia`), so it applies the
+same rules and refuses with the same words: 20 MB, 100 megapixels, no SVG, GIF
+or animated image, and alt text required. Every upload, from either side,
+records the SHA-256 of the bytes as sent (`cms_media.content_sha256`); only
+`upload_media` reuses a match, under an advisory lock on the hash so two
+identical calls racing still make one row. A match keeps its stored alt text and
+focal point: the alt in the call is ignored, so change it with `update_media`,
+or override it per use in the field's `alt`. Images uploaded before 0.8.0 have
+no hash and are never matched.
+
+**Why base64 in the call.** It was the one way in that needed no second route,
+credential or outbound fetch. A one-time upload URL needs its own token table
+and an unauthenticated `PUT` beside `/mcp`; a URL the CMS fetches makes the
+server an SSRF probe for whoever holds a grant. The cost is size: a file at the
+20 MB cap is about 27 MB as base64, so the MCP SDK's body cap (4 MiB by default)
+and the server's `maxRequestBodySize` are both raised to fit exactly that
+(`MAX_MCP_REQUEST_BODY_BYTES` in `utils/request-body.ts`). It is meant for
+scripts; a model pasting megabytes of base64 into a call is not the use.
 
 Block types, page types, slots and collections are **read-only**: they come
 from site code published on deploy. The tools edit content against the schema,
@@ -201,13 +222,34 @@ itself or honour that header: 435 records is about half an hour at the limit.
 Load collections that others refer to first (people before events, FAQ
 categories before FAQs): a `ref` to a record that doesn't exist yet is refused.
 
+Images go first of all. `upload_media` spends the same write budget, so a record
+with a logo is three writes: upload, save, publish. Re-running the loader after
+a 429 is safe: an image already uploaded answers with its `mediaId` and
+`unchanged: true`, and a save with identical content does the same.
+
+```ts
+const logo = await call("upload_media", {
+  data: Buffer.from(await Bun.file(path).bytes()).toString("base64"),
+  filename: basename(path),
+  alt: `${client.name} logo`,
+});
+const { id } = await call("save_record", {
+  collection: "clients",
+  content: { name: client.name, logo: { mediaId: logo.mediaId } },
+});
+await call("publish_record", { id });
+```
+
 ## Deliberate limitations
 
 - The `MCP_DEV_TOKEN` path is one shared credential with no expiry — a
   development seam, not a product. OAuth grants are per-person and revocable at
   `/cms/mcp`.
-- No media upload. `list_media` reads the library; adding an image still happens
-  in the CMS.
+- Images only. `upload_media` takes JPEG, PNG and WebP, as the web upload does;
+  PDFs and other file assets have no table or tool yet. Adding them would mean a
+  `cms_files` row and a sibling tool, not a change to this one.
+- `upload_media` carries the file inline as base64, about a third larger than
+  the file. Fine for a script; there is no upload URL to hand a large file to.
 - No delete. Deleting a page or an image stays in the web UI during the spike.
 - Rich text is the stored ProseMirror JSON. An agent can edit an existing
   document's text nodes reliably; authoring a fresh document from scratch is
@@ -231,6 +273,17 @@ prompts below are the same scenarios phrased for a model.
 | "What's the state of /draft-ideas?" | `state: never` — a draft exists, but it was never published. |
 | "Which image should the home hero use?" | `list_media`: the 2400px harbour shot, not the 300px portrait. |
 | "Which CMS user are you acting as?" | `get_profile`: priya@example.com. |
+
+### Media
+
+| Say this | Expected |
+|---|---|
+| "Upload ./logo.png with alt 'Acme logo' and give me its id." | `upload_media`: a `mediaId`, its width, height and `image/png`. |
+| "Upload the same file again." | The same `mediaId`, `unchanged: true`; `list_media`'s total doesn't move. |
+| "Upload ./logo.svg." | Refused: "SVG uploads aren't supported. Use a JPEG, PNG or WebP image." |
+| "Upload ./logo.png with no alt text." | Refused by the schema, or "Enter alt text." for blank alt. |
+| "Make a client record with that logo and publish it." | `save_record` with `{mediaId}`, `publish_record`; the site renders the image. |
+| "Change that image's alt text to 'Acme'." | `update_media`; the site's alt changes within a second, with no publish. |
 
 ### Validation and page rules
 
@@ -276,7 +329,6 @@ prompts below are the same scenarios phrased for a model.
 ### Not testable yet
 
 - Creating a page (`create_page` is not in the spike).
-- Uploading an image (no upload tool).
 - Deleting a page or image.
 - Restoring a revision as a draft (rollback works by publishing an older
   revision, but the broken draft stays the newest).
@@ -340,5 +392,5 @@ What is left:
 
 1. Deploy to a staging CMS with `MCP_ENABLED=true` and a public HTTPS
    `APP_URL`; connect Claude Desktop and ChatGPT and fix what they expose.
-2. Add the remaining tools clients hit first — create page, media upload,
-   search — based on the matrix results.
+2. Add the remaining tools clients hit first — create page, search — based on
+   the matrix results.

@@ -17,7 +17,7 @@
  * object keys (to delete) and the public URLs (to render) for the original and
  * every rendition, so the site needs no bucket configuration.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   DEFAULT_FOCAL_POINT,
   type FocalPoint,
@@ -218,7 +218,15 @@ export interface MediaIssue {
 }
 
 export type CreateMediaResult =
-  | { ok: true; media: MediaRecord }
+  | {
+      ok: true;
+      media: MediaRecord;
+      /**
+       * True when `reuseIdentical` found an upload of the same bytes and
+       * answered with it instead of storing a second copy.
+       */
+      reused: boolean;
+    }
   | { ok: false; issues: MediaIssue[] };
 
 export interface CreateMediaInput {
@@ -229,7 +237,35 @@ export interface CreateMediaInput {
   actorId: string | null;
   /** Injected in tests; defaults to the process storage from the environment. */
   storage?: MediaStorage | null;
+  /**
+   * Answer with an existing upload of byte-identical content rather than
+   * storing a second copy. The MCP tool sets it so a loader script can re-run;
+   * the web form does not, because an editor may mean to upload a file twice.
+   * A reused upload keeps its own alt text and focal point.
+   */
+  reuseIdentical?: boolean;
+  /** The focal point to store with a new upload. Omitted, the centre. */
+  focal?: FocalPoint;
 }
+
+/** The SHA-256 of an upload's bytes as sent, hex, for `content_sha256`. */
+export const mediaContentHash = (bytes: Uint8Array): string =>
+  createHash("sha256").update(bytes).digest("hex");
+
+const findMediaByHash = async (
+  hash: string,
+  sql: SQL = db,
+): Promise<MediaRecord | null> => {
+  const rows = (await sql`
+    SELECT id, object_key, content_type, byte_size, width, height, alt,
+           focal_x, focal_y, variants, created_at, updated_at
+    FROM cms_media
+    WHERE content_sha256 = ${hash}
+    ORDER BY created_at ASC, id ASC
+    LIMIT 1
+  `) as MediaRow[];
+  return rows.length > 0 ? toMedia(rows[0]) : null;
+};
 
 const fileIssue = (message: string): CreateMediaResult => ({
   ok: false,
@@ -249,6 +285,25 @@ const refusalFor = (
   }
   return "That file isn't a JPEG, PNG or WebP image.";
 };
+
+const clampFraction = (value: number, fallback: number): number =>
+  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
+
+/** Delete objects an upload wrote, best-effort: a leak costs only storage. */
+const deleteObjects = (
+  storage: MediaStorage,
+  objects: readonly { key: string }[],
+): Promise<unknown> =>
+  Promise.all(
+    objects.map((object) =>
+      storage.delete(object.key).catch((cleanupError) => {
+        log.warn(
+          "media",
+          `Could not clean up ${object.key} after an upload: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+        );
+      }),
+    ),
+  );
 
 /**
  * Validate and store one upload.
@@ -286,6 +341,15 @@ export const createMedia = async (
     return fileIssue(
       `That image is larger than ${Math.round(MAX_UPLOAD_BYTES / (1024 * 1024))} MB. Resize it and try again.`,
     );
+  }
+
+  // A match was validated when it was stored, so it is answered before any
+  // decoding. The check is repeated under a lock before the insert, below, so
+  // two identical uploads racing past this one still make one row.
+  const contentHash = mediaContentHash(bytes);
+  if (input.reuseIdentical) {
+    const existing = await findMediaByHash(contentHash);
+    if (existing) return { ok: true, media: existing, reused: true };
   }
 
   const format = sniffImageFormat(bytes);
@@ -382,34 +446,38 @@ export const createMedia = async (
     // `variants` is bound through `jsonbValue` so the column holds a jsonb
     // *array*; `JSON.stringify` here would store one long jsonb string that the
     // site's reader sees as no variants at all.
-    const rows = (await db`
-      INSERT INTO cms_media
-        (id, object_key, content_type, byte_size, width, height, alt, variants,
-         created_by)
-      VALUES (
-        ${id}, ${originalKey}, ${processed.original.contentType},
-        ${processed.original.bytes.length}, ${processed.width},
-        ${processed.height}, ${alt}, ${jsonbValue(variants)},
-        ${input.actorId}
-      )
-      RETURNING id, object_key, content_type, byte_size, width, height, alt,
-                focal_x, focal_y, variants, created_at, updated_at
-    `) as unknown as MediaRow[];
+    const outcome = await db.begin(async (tx) => {
+      if (input.reuseIdentical) {
+        await tx`SELECT pg_advisory_xact_lock(hashtext(${`cms_media:${contentHash}`}))`;
+        const existing = await findMediaByHash(contentHash, tx);
+        if (existing) return { media: existing, reused: true };
+      }
+      const rows = (await tx`
+        INSERT INTO cms_media
+          (id, object_key, content_type, byte_size, width, height, alt,
+           variants, focal_x, focal_y, content_sha256, created_by)
+        VALUES (
+          ${id}, ${originalKey}, ${processed.original.contentType},
+          ${processed.original.bytes.length}, ${processed.width},
+          ${processed.height}, ${alt}, ${jsonbValue(variants)},
+          ${clampFraction(input.focal?.x ?? DEFAULT_FOCAL_POINT.x, DEFAULT_FOCAL_POINT.x)},
+          ${clampFraction(input.focal?.y ?? DEFAULT_FOCAL_POINT.y, DEFAULT_FOCAL_POINT.y)},
+          ${contentHash}, ${input.actorId}
+        )
+        RETURNING id, object_key, content_type, byte_size, width, height, alt,
+                  focal_x, focal_y, variants, created_at, updated_at
+      `) as unknown as MediaRow[];
+      return { media: toMedia(rows[0]), reused: false };
+    });
 
-    return { ok: true, media: toMedia(rows[0]) };
+    // Another upload of the same bytes won the lock: the objects written above
+    // belong to no row, so they go, and the caller gets the row that exists.
+    if (outcome.reused) await deleteObjects(storage, objects);
+    return { ok: true, ...outcome };
   } catch (error) {
     // A half-written upload is cleaned up rather than left as orphan objects;
     // a failure here is logged and dropped, because the row is what matters.
-    await Promise.all(
-      objects.map((object) =>
-        storage.delete(object.key).catch((cleanupError) => {
-          log.warn(
-            "media",
-            `Could not clean up ${object.key} after a failed upload: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
-          );
-        }),
-      ),
-    );
+    await deleteObjects(storage, objects);
     // A bucket or database failure is the editor's problem to retry, not a 500:
     // the controller has no way to recover, so it is turned into a form issue.
     log.error(
@@ -551,7 +619,7 @@ export const getMediaById = async (
 
 export type UpdateMediaResult =
   | { ok: true; media: MediaRecord }
-  | { ok: false; message: string };
+  | { ok: false; reason: "invalid" | "not-found"; message: string };
 
 export interface UpdateMediaInput {
   /** The new alt text. Omitted leaves it unchanged. */
@@ -559,9 +627,6 @@ export interface UpdateMediaInput {
   /** The new focal point. Omitted leaves it unchanged. */
   focal?: FocalPoint;
 }
-
-const clampFraction = (value: number, fallback: number): number =>
-  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback;
 
 /**
  * Update an upload's alt text and focal point, bumping `content_version`.
@@ -578,10 +643,13 @@ export const updateMedia = async (
   let alt: string | null = null;
   if (input.alt !== undefined) {
     const trimmed = input.alt.trim();
-    if (trimmed === "") return { ok: false, message: "Enter alt text." };
+    if (trimmed === "") {
+      return { ok: false, reason: "invalid", message: "Enter alt text." };
+    }
     if (trimmed.length > MAX_ALT_LENGTH) {
       return {
         ok: false,
+        reason: "invalid",
         message: `Alt text must be ${MAX_ALT_LENGTH} characters or fewer.`,
       };
     }
@@ -615,7 +683,11 @@ export const updateMedia = async (
   })) as MediaRow[];
 
   if (rows.length === 0) {
-    return { ok: false, message: "That image no longer exists." };
+    return {
+      ok: false,
+      reason: "not-found",
+      message: "That image no longer exists.",
+    };
   }
   return { ok: true, media: toMedia(rows[0]) };
 };

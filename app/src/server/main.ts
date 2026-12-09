@@ -36,9 +36,10 @@ const stopSweep = startCleanupSweep();
 const server = Bun.serve({
   port: Number(process.env.PORT),
   idleTimeout: 30,
-  // The upload cap plus multipart framing (`MAX_REQUEST_BODY_BYTES`), so an
-  // oversized body is refused with a 413 before it is buffered rather than
-  // reaching the media service.
+  // The upload cap plus its framing — multipart from the web, base64 JSON from
+  // MCP `upload_media` (`MAX_REQUEST_BODY_BYTES`) — so an oversized body is
+  // refused with a 413 before it is buffered rather than reaching the media
+  // service.
   maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
   routes: {
     // The MCP endpoint and its OAuth discovery surface are machine-facing and

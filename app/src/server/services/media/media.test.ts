@@ -120,6 +120,82 @@ describe("createMedia", () => {
     expect(await listMedia()).toHaveLength(1);
   });
 
+  test("reuseIdentical answers with the stored upload of the same bytes", async () => {
+    const storage = createMemoryStorage();
+    const bytes = await makeJpeg(1000, 500);
+    const first = await createMedia({
+      bytes,
+      alt: "First",
+      actorId: null,
+      storage,
+    });
+    if (!first.ok) throw new Error("upload failed");
+    expect(first.reused).toBe(false);
+    const objects = storage.objects.size;
+
+    // An upload made without reuse (the web form) is still found by hash.
+    const again = await createMedia({
+      bytes,
+      alt: "Second",
+      actorId: null,
+      storage,
+      reuseIdentical: true,
+    });
+    expect(again).toMatchObject({
+      ok: true,
+      reused: true,
+      media: { id: first.media.id, alt: "First" },
+    });
+    expect(storage.objects.size).toBe(objects);
+
+    // Different bytes are a different upload.
+    const other = await createMedia({
+      bytes: await makeJpeg(1000, 501),
+      alt: "Other",
+      actorId: null,
+      storage,
+      reuseIdentical: true,
+    });
+    expect(other).toMatchObject({ ok: true, reused: false });
+    expect(await listMedia()).toHaveLength(2);
+  });
+
+  test("two identical reuseIdentical uploads racing make one row and leave no orphans", async () => {
+    const storage = createMemoryStorage();
+    const bytes = await makeJpeg(1000, 500);
+    const upload = () =>
+      createMedia({
+        bytes,
+        alt: "Racing",
+        actorId: null,
+        storage,
+        reuseIdentical: true,
+      });
+
+    const results = await Promise.all([upload(), upload()]);
+    const ids = results.map((result) => (result.ok ? result.media.id : null));
+    expect(ids[0]).not.toBeNull();
+    expect(ids[1]).toBe(ids[0]);
+    expect(await listMedia()).toHaveLength(1);
+    // Only the winner's original and renditions remain in the bucket.
+    const keys = [...storage.objects.keys()];
+    expect(keys.every((key) => key.startsWith(`media/${ids[0]}/`))).toBe(true);
+  });
+
+  test("the web form stores a second copy of the same bytes", async () => {
+    const storage = createMemoryStorage();
+    const bytes = await makeJpeg(1000, 500);
+    await createMedia({ bytes, alt: "One", actorId: null, storage });
+    const second = await createMedia({
+      bytes,
+      alt: "Two",
+      actorId: null,
+      storage,
+    });
+    expect(second).toMatchObject({ ok: true, reused: false });
+    expect(await listMedia()).toHaveLength(2);
+  });
+
   test("stores the bytes with GPS EXIF stripped", async () => {
     const storage = createMemoryStorage();
     const result = await createMedia({
