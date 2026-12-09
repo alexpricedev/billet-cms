@@ -285,14 +285,6 @@ html {
   border-radius: 4px;
 }
 
-/* Give plain (non-button) inline links horizontal breathing room inside the
-   ring. outline-offset is uniform, so we add inline padding and cancel it with
-   an equal negative margin to avoid shifting surrounding text. */
-a:not([class]):focus-visible {
-  padding-inline: 0.3em;
-  margin-inline: -0.3em;
-}
-
 /* Honour the OS "reduce motion" setting — near-instant animations/transitions
    for users prone to vestibular distress, migraines, or seizures. */
 @media (prefers-reduced-motion: reduce) {
@@ -364,6 +356,14 @@ a {
     text-underline-offset: 2px;
     text-decoration-thickness: 1px;
   }
+}
+
+/* Give plain (non-button) inline links horizontal breathing room inside the
+   ring. outline-offset is uniform, so we add inline padding and cancel it with
+   an equal negative margin to avoid shifting surrounding text. */
+a:not([class]):focus-visible {
+  padding-inline: 0.3em;
+  margin-inline: -0.3em;
 }
 
 code {
@@ -607,27 +607,6 @@ select {
     color: var(--input-placeholder);
     opacity: 1;
   }
-
-  &:hover {
-    border-color: var(--border-strong);
-  }
-
-  &:focus-visible {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-    outline: none;
-  }
-
-  &:disabled,
-  &[aria-disabled="true"] {
-    background: var(--surface-subtle);
-    color: var(--text-disabled);
-    cursor: default;
-  }
-
-  &[aria-invalid="true"] {
-    border-color: var(--danger);
-  }
 }
 
 @media (min-width: 641px) {
@@ -650,6 +629,34 @@ select {
 textarea {
   min-height: 72px;
   resize: vertical;
+}
+
+/* A control's states come after every resting rule for the three (the
+   textarea's height, the select's chevron), so specificity only rises down the
+   file. None of those rules sets the border, shadow or outline these do. */
+input,
+textarea,
+select {
+  &:hover {
+    border-color: var(--border-strong);
+  }
+
+  &:focus-visible {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    outline: none;
+  }
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    background: var(--surface-subtle);
+    color: var(--text-disabled);
+    cursor: default;
+  }
+
+  &[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
 }
 
 input[type="checkbox"],
@@ -692,6 +699,16 @@ fieldset.field {
   padding: 0;
 }
 
+/* Above the choice rows, so specificity only rises down the file: a choice
+   row inside a field takes both, and they share no property. */
+.field > label,
+.field-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 /* A choice row: a label wrapping its own radio or checkbox. Flex puts the
    control on the text's centre line instead of the inline baseline, and the
    zeroed margin removes the browser's default indent so the row starts on the
@@ -714,14 +731,6 @@ label > input[type="checkbox"] {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-}
-
-.field > label,
-.field-label {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
 }
 
 .field-hint,

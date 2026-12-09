@@ -673,10 +673,15 @@ describe("cms.css long text fields", () => {
 
   test("gives a long text field the input's focus ring", () => {
     // base.css draws one focus-visible ring for `input, textarea, select`
-    // together; this pins that the textarea is still in that group.
-    const shared = /input,\s*\ntextarea,\s*\nselect\s*\{([\s\S]*?)\n\}/.exec(
-      baseCss,
-    )?.[1];
+    // together; this pins that the textarea is still in that group. The group
+    // is written twice, its resting look and then its states, so read both.
+    const shared = [
+      ...baseCss.matchAll(
+        /input,\s*\ntextarea,\s*\nselect\s*\{([\s\S]*?)\n\}/g,
+      ),
+    ]
+      .map((m) => m[1])
+      .join("\n");
     expect(shared).toContain("&:focus-visible");
     expect(shared).toContain("border-color: var(--accent)");
     expect(shared).toContain("box-shadow: 0 0 0 3px var(--accent-soft)");
