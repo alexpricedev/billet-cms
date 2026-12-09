@@ -65,18 +65,19 @@ describe("variantForDisplay", () => {
 
 const ALT_HELP = `Up to ${MAX_ALT_LENGTH} characters.`;
 
-const listHtml = (items: MediaRecord[] = []): string =>
+const listHtml = (items: MediaRecord[] = [], search = ""): string =>
   renderToString(
     <MediaList
       user={{ id: "u1", email: "editor@example.com", role: "editor" }}
       csrfToken="upload-token"
       items={items}
+      search={search}
     />,
   );
 
 /** Parsed rather than assigned to `document.body`, so layout scripts never load. */
-const listDocument = (items: MediaRecord[] = []): Document =>
-  new DOMParser().parseFromString(listHtml(items), "text/html");
+const listDocument = (items: MediaRecord[] = [], search = ""): Document =>
+  new DOMParser().parseFromString(listHtml(items, search), "text/html");
 
 // The page's one-file form is gone: the picker's drop zone stages several files
 // and `media-upload.ts` asks for alt text per tile before anything is sent.
@@ -120,6 +121,40 @@ describe("MediaList uploader", () => {
 
   test("loads the staged upload client", () => {
     expect(listHtml()).toContain('src="/assets/media-upload.js"');
+  });
+});
+
+describe("MediaList search", () => {
+  test("is a GET form on the library that echoes the search", () => {
+    const doc = listDocument([media([480])], "field");
+    const form = doc.querySelector("form.cms-record-search");
+    expect(form?.getAttribute("method")).toBe("GET");
+    expect(form?.getAttribute("action")).toBe("/cms/media");
+    const box = form?.querySelector<HTMLInputElement>('input[type="search"]');
+    expect(box?.getAttribute("name")).toBe("q");
+    expect(box?.getAttribute("value")).toBe("field");
+    expect(doc.querySelector('label[for="media-search"]')).not.toBeNull();
+  });
+
+  test("offers Clear only while a search is applied", () => {
+    const clear = (doc: Document) =>
+      [...doc.querySelectorAll("form.cms-record-search a")].find(
+        (a) => a.textContent === "Clear",
+      );
+    expect(clear(listDocument([media([480])]))).toBeUndefined();
+    expect(
+      clear(listDocument([media([480])], "field"))?.getAttribute("href"),
+    ).toBe("/cms/media");
+  });
+
+  test("says nothing matched instead of claiming the library is empty", () => {
+    const doc = listDocument([], "zebra");
+    expect(doc.querySelector(".cms-empty-card")?.textContent).toBe(
+      'No images match "zebra".',
+    );
+    expect(
+      doc.querySelector("[data-media-empty]")?.hasAttribute("hidden"),
+    ).toBe(true);
   });
 });
 
@@ -244,8 +279,9 @@ describe("MediaDetail usage line", () => {
     );
   });
 
-  test("links the count to the Uses section below", () => {
+  test("links the count to the Used by section below", () => {
     const doc = detailDocument([usageEntry("page", "1")]);
+    expect(doc.querySelector("section#uses h2")?.textContent).toBe("Used by");
     expect(
       doc.querySelector(".page-header .cms-intro a")?.getAttribute("href"),
     ).toBe("#uses");

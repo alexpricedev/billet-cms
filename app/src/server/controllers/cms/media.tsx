@@ -69,11 +69,12 @@ const focalFraction = (value: FormDataEntryValue | null): number | null => {
 /** Render the library, with a fresh token and whatever the caller wants shown. */
 const renderList = async (
   ctx: SessionContext,
-  extras: { notice?: string | null } = {},
+  extras: { notice?: string | null; search?: string } = {},
 ): Promise<Response> => {
   const sessionId = ctx.sessionId as string;
+  const search = extras.search ?? "";
   const [items, csrfToken, navCsrfToken] = await Promise.all([
-    listMedia(),
+    listMedia({ search }),
     createCsrfToken(sessionId, "POST", "/cms/media"),
     createCsrfToken(sessionId, "POST", "/auth/logout"),
   ]);
@@ -84,6 +85,7 @@ const renderList = async (
       csrfToken={csrfToken}
       navCsrfToken={navCsrfToken}
       items={items}
+      search={search}
       notice={extras.notice ?? null}
     />,
   );
@@ -134,8 +136,10 @@ export const media = {
     const { redirect: authRedirect, ctx } = await context(req);
     if (authRedirect || !ctx) return authRedirect ?? render404();
 
+    const params = new URL(req.url).searchParams;
     return renderList(ctx, {
-      notice: listNotice(new URL(req.url).searchParams),
+      notice: listNotice(params),
+      search: (params.get("q") ?? "").trim().slice(0, 200),
     });
   },
 

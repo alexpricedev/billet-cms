@@ -20,6 +20,8 @@ export interface MediaListProps {
   /** The CSRF token bound to the nav's sign-out POST. */
   navCsrfToken?: string;
   items: MediaRecord[];
+  /** The search the grid is filtered by, echoed into the box. */
+  search: string;
   notice?: string | null;
 }
 
@@ -114,13 +116,16 @@ const DELETE_PREVIEW_WIDTH = 24 * 16;
  *
  * The list is deliberately flat (no folders yet): every upload, newest first,
  * with a thumbnail, its alt text and its dimensions. Clicking one opens its
- * detail, where the alt and the focal point are edited.
+ * detail, where the alt and the focal point are edited. The search is a plain
+ * GET form, like a collection's, filtering on the server by alt text, format
+ * and dimensions.
  */
 export const MediaList = ({
   user,
   csrfToken,
   navCsrfToken,
   items,
+  search,
   notice,
 }: MediaListProps) => (
   <Layout
@@ -183,11 +188,41 @@ export const MediaList = ({
     </section>
 
     <div className="cms-media-library">
+      <form method="GET" action="/cms/media" className="cms-record-search">
+        <label className="sr-only" htmlFor="media-search">
+          Search media
+        </label>
+        <input
+          type="search"
+          id="media-search"
+          name="q"
+          value={search}
+          placeholder="Search by alt text, format or size"
+        />
+        <button type="submit" className="btn btn-secondary">
+          Search
+        </button>
+        {search !== "" && (
+          <a className="btn btn-ghost" href="/cms/media">
+            Clear
+          </a>
+        )}
+      </form>
+
+      {search !== "" && items.length === 0 && (
+        <div className="cms-empty-card" role="status">
+          No images match "{search}".
+        </div>
+      )}
+
+      {/* The library is empty, not filtered: a search that matched nothing has
+          its own message above. The upload script hides this once a card
+          exists. */}
       <div
         className="empty-state"
         role="status"
         data-media-empty
-        hidden={items.length > 0}
+        hidden={items.length > 0 || search !== ""}
       >
         <span className="empty-state-title">No images yet</span>
         <span>Upload one above to use it in an image field.</span>
@@ -409,7 +444,7 @@ export const MediaDetail = ({
       <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
 
       <section id="uses" className="cms-media-uses" aria-label="Image usage">
-        <h2>Uses</h2>
+        <h2>Used by</h2>
         {usage.length === 0 ? (
           <p>Not used by any page, slot or social image.</p>
         ) : (
