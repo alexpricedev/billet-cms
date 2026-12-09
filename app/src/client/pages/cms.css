@@ -45,6 +45,14 @@ h1 {
   padding: 0;
 }
 
+.cms-media-usage li {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: var(--space-2);
+}
+
 .cms-slot-list li {
   align-items: center;
   background: var(--surface);
@@ -55,10 +63,6 @@ h1 {
   grid-template-columns: minmax(0, 1fr) auto;
   padding: var(--space-3) var(--space-4);
   transition: border-color 120ms ease;
-}
-
-.cms-slot-list li:hover {
-  border-color: var(--border-strong);
 }
 
 .cms-slot-link {
@@ -118,26 +122,21 @@ h1 {
   transition: border-color 120ms ease;
 }
 
-.cms-page-list li:hover {
-  border-color: var(--border-strong);
-}
-
 .cms-page-link {
   color: var(--text);
   font-size: 13.5px;
   font-weight: 500;
-
-  &:hover,
-  &:focus {
-    color: var(--accent);
-    text-decoration: none;
-  }
 }
 
 .cms-page-link,
 .cms-page-meta code,
 .cms-redirect-list code {
   overflow-wrap: anywhere;
+}
+
+.cms-page-link:is(:hover, :focus) {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 .cms-page-meta {
@@ -211,6 +210,15 @@ h1 {
   margin: 0;
   min-inline-size: 0;
   padding: 0;
+}
+
+/* The link field's destination controls leave room for the type icon
+   (`.cms-link-icon`, with the link field below). Here rather than there so
+   specificity only rises down the file; the rule below sets their height, this
+   one their padding. */
+.cms-link-destination input,
+.cms-link-destination select {
+  padding-left: 38px;
 }
 
 /* Every single-line control in an editor field is one height. base.css leaves
@@ -383,13 +391,6 @@ h1 {
   margin-top: calc(var(--space-3) - 6px);
 }
 
-/* In a list row that label is visually hidden and out of flow, so there is no
-   heading above the parts to clear. */
-.cms-list-item > .cms-field > .cms-image-parts-after-label,
-.cms-list-item > .cms-field > .cms-video-parts-after-label {
-  margin-top: 0;
-}
-
 /* Help and the wrapper are both grid items, so their 6px gap is the rhythm
    below the help line; the wrapper's heading air would double it. */
 .cms-image-parts-after-help {
@@ -422,6 +423,13 @@ h1 {
 
 .cms-video-parts-after-label {
   margin-top: calc(var(--space-3) - 6px);
+}
+
+/* In a list row that label is visually hidden and out of flow, so there is no
+   heading above the parts to clear. */
+.cms-list-item > .cms-field > .cms-image-parts-after-label,
+.cms-list-item > .cms-field > .cms-video-parts-after-label {
+  margin-top: 0;
 }
 
 .cms-video-parts-after-help {
@@ -615,11 +623,6 @@ h1 {
   .cms-link-types:has(input[value="phone"]:checked)
   ~ .cms-link-destination[data-link-destination="phone"] {
   display: grid;
-}
-
-.cms-link-destination input,
-.cms-link-destination select {
-  padding-left: 38px;
 }
 
 /* The type icon sits inside the control, vertically centred on its 44px
@@ -816,13 +819,12 @@ h1 {
   font-weight: 500;
   height: 26px;
   padding: 0 var(--space-2);
+}
 
-  &:hover,
-  &:focus {
-    background: var(--surface);
-    border-color: var(--border);
-    color: var(--text);
-  }
+.cms-rte-toolbar button:is(:hover, :focus) {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
 }
 
 /* A ref list carries Add all beside Add: two columns, with every other part
@@ -833,16 +835,20 @@ h1 {
   > * {
     grid-column: 1 / -1;
   }
-
-  > .cms-list-add {
-    grid-column: auto;
-  }
 }
 
 /* The list field is a grid, so a button that doesn't say otherwise stretches to
    the full column width. */
 .cms-list-add {
   justify-self: start;
+}
+
+/* Add's hover, split from the toolbar buttons' so it can sit below Add's own
+   rules and still above its disabled look, which has to win. */
+.cms-list-add:is(:hover, :focus) {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
 }
 
 /* A row's Up, Down and Remove are a block's controls (`.cms-block-move`,
@@ -901,6 +907,12 @@ h1 {
   color: var(--text-disabled);
   opacity: 0.5;
   cursor: default;
+}
+
+/* Add keeps its own column beside Add all. Below the Add button's own rules,
+   so specificity only rises down the file. */
+.cms-field:has(> [data-list-add-all]) > .cms-list-add {
+  grid-column: auto;
 }
 
 .cms-list-item {
@@ -1297,6 +1309,20 @@ h1 {
   text-decoration: none;
 }
 
+.cms-block-remove,
+.cms-delete-button {
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+
+/* The delete control is a link to the confirm step on the editor, and a
+   submit button on the confirm page itself. */
+.cms-delete-button {
+  display: inline-flex;
+  height: var(--control-height);
+  text-decoration: none;
+}
+
 .cms-block-move:hover,
 .cms-block-move:focus,
 .cms-block-remove:hover,
@@ -1306,12 +1332,6 @@ h1 {
   background: var(--surface-hover);
   border-color: var(--border-strong);
   color: var(--text);
-}
-
-.cms-block-remove,
-.cms-delete-button {
-  border-color: var(--danger-border);
-  color: var(--danger);
 }
 
 .cms-block-remove:hover,
@@ -1509,14 +1529,6 @@ h1 {
 
 .cms-block-unavailable {
   background: var(--surface-subtle);
-}
-
-/* The delete control is a link to the confirm step on the editor, and a
-   submit button on the confirm page itself. */
-.cms-delete-button {
-  display: inline-flex;
-  height: var(--control-height);
-  text-decoration: none;
 }
 
 /* In Page settings the link is a grid item, where the default stretch would
@@ -1959,14 +1971,6 @@ h1 {
   gap: var(--space-3);
   margin-top: var(--space-6);
   padding-top: var(--space-4);
-}
-
-.cms-media-usage li {
-  align-items: baseline;
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 13px;
-  gap: var(--space-2);
 }
 
 .cms-media-delete {
@@ -2639,4 +2643,17 @@ h1 {
 .cms-pick-options > .cms-pick-none {
   color: var(--text-muted);
   cursor: default;
+}
+
+/* ---- Row hover ------------------------------------------------------------ */
+
+/* Last in the file, so specificity only rises down it: a list's own row hover
+   (a class, an element and the state) outranks every plain list-row rule above,
+   none of which matches a slot or page row or sets its border. */
+.cms-slot-list li:hover {
+  border-color: var(--border-strong);
+}
+
+.cms-page-list li:hover {
+  border-color: var(--border-strong);
 }
