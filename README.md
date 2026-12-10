@@ -66,9 +66,16 @@ and accessibility rules, and the explicit anti-patterns. Tokens live in
 
 ## Deploying the CMS
 
-The CMS is one Railway service per site, from this repo, connected to that
-site's Postgres. `app/.railway/railway.ts` describes the service; the deploy
-command is `bun install && bun run build` and the start command `bun run start`.
+The CMS is one service per site, connected to that site's Postgres. On Railway
+it builds from this repo: `app/.railway/railway.ts` describes the service; the
+deploy command is `bun install && bun run build` and the start command
+`bun run start`.
+
+Anywhere that runs containers, use the image instead:
+`ghcr.io/alexpricedev/billet-cms:<version>`, published for every release by
+`.github/workflows/image.yml` from the root `Dockerfile`. It listens on `PORT`
+(default 3000) and answers `/health`. With `NODE_ENV=production`, the default
+in the image, `APP_URL` and `SITE_APP_URL` must be `https://`.
 
 - **Deploy the CMS first, then the site.** The CMS runs its `cms_` migrations at
   boot and writes `cms_meta.contract_version`; the site's publish step checks it

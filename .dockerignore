@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+**/.env
+**/.env.*
+!**/.env.example
+.claude
+.conductor
+.gstack
+.sandbox
+.worktrees
+.benchmarks
+docs
+e2e
+fixtures
