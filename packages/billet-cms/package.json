@@ -1,6 +1,6 @@
 {
   "name": "@alexpricedev/billet-cms",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Block plugin and contract for Billet CMS",
   "type": "module",
   "exports": {

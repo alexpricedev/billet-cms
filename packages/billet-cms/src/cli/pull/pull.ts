@@ -47,6 +47,7 @@ export interface PullSummary {
   pages: number;
   slots: number;
   records: number;
+  tags: number;
   revisions: number;
   redirects: number;
   media: number;
@@ -112,7 +113,8 @@ const bumpContentVersion = async (sql: SQL): Promise<number> => {
  * Children before parents on the way in and the reverse on the way out: the
  * deletes go redirects → pages/slots/records → revisions → media so no foreign
  * key is violated, and the inserts go media/revisions → pages/slots/records →
- * redirects. Local collections are left alone: like block and page types, they
+ * redirects. Tags are replaced too, since records point at them by id. Local
+ * collections are left alone: like block and page types, they
  * come from the local deploy.
  */
 export const applyExport = async (
@@ -128,6 +130,7 @@ export const applyExport = async (
     await tx`DELETE FROM cms_pages`;
     await tx`DELETE FROM cms_slots`;
     await tx`DELETE FROM cms_records`;
+    await tx`DELETE FROM cms_tags`;
     await tx`DELETE FROM cms_revisions`;
     await tx`DELETE FROM cms_media`;
 
@@ -198,6 +201,16 @@ export const applyExport = async (
       `;
     }
 
+    for (const tag of document.tags) {
+      await tx`
+        INSERT INTO cms_tags (id, slug, label, created_at, updated_at)
+        VALUES (
+          ${tag.id}, ${tag.slug}, ${tag.label},
+          ${new Date(tag.createdAt)}, ${new Date(tag.updatedAt)}
+        )
+      `;
+    }
+
     for (const redirect of document.redirects) {
       await tx`
         INSERT INTO cms_redirects (id, from_path, to_page_id, created_at)
@@ -212,6 +225,7 @@ export const applyExport = async (
       pages: document.pages.length,
       slots: document.slots.length,
       records: document.records.length,
+      tags: document.tags.length,
       revisions: document.revisions.length,
       redirects: document.redirects.length,
       media: document.media.length,

@@ -10,7 +10,10 @@ import {
 import { renderCmsVideo } from "@alexpricedev/billet-cms/server";
 import type { ComponentChildren, JSX } from "preact";
 import type { PageOption } from "../../services/content/pages";
-import type { RecordOptions } from "../../services/content/record-options";
+import {
+  type RecordOptions,
+  TAG_OPTIONS_KEY,
+} from "../../services/content/record-options";
 import { Icon } from "../icons";
 import { ImagePicker, type PickerImage } from "./image-picker";
 import { RichTextView } from "./rich-text";
@@ -1503,6 +1506,101 @@ export const FieldControl = ({
               </option>
             ))}
           </select>
+          <FieldErrors errors={errors} id={errorId} />
+          <FieldHelp help={field.help} id={helpId} />
+        </div>
+      );
+    }
+
+    case "tag": {
+      // Tags are the editors' own, kept on the Tags screen: offered here as
+      // checkboxes (many) or a dropdown (one), the select controls' markup so
+      // the client reads them the same way. A stored id that is no longer a
+      // tag has no box, so the next save drops it; the site already skips it.
+      const tags = refOptions?.get(TAG_OPTIONS_KEY) ?? [];
+      const none = tags.length === 0 && (
+        <p className="cms-field-help">
+          No tags yet. <a href="/cms/tags">Add tags</a> first.
+        </p>
+      );
+      if (field.many) {
+        const chosen = new Set(
+          Array.isArray(value)
+            ? value.filter((v) => typeof v === "string")
+            : [],
+        );
+        return (
+          <fieldset
+            className="cms-field cms-field-choices"
+            data-field
+            data-field-kind="tag"
+            data-field-name={field.name}
+            data-select-many
+            id={controlId}
+            aria-label={labelOverride}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          >
+            {labelOverride ? (
+              <span className="cms-field-label">{labelOverride}</span>
+            ) : (
+              <legend className="cms-field-label">
+                <FieldLabelText field={field} inGroup={inGroup} />
+              </legend>
+            )}
+            {none || (
+              <div className="cms-choices">
+                {tags.map((tag) => (
+                  <label key={tag.id} className="cms-choice">
+                    <input
+                      type="checkbox"
+                      value={tag.id}
+                      data-select-option
+                      checked={chosen.has(tag.id)}
+                    />
+                    <span>{tag.title}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <FieldErrors errors={errors} id={errorId} />
+            <FieldHelp help={field.help} id={helpId} />
+          </fieldset>
+        );
+      }
+
+      const current = asString(value);
+      return (
+        <div
+          className="cms-field"
+          data-field
+          data-field-kind="tag"
+          data-field-name={field.name}
+        >
+          <ControlLabel
+            field={field}
+            controlId={controlId}
+            labelOverride={labelOverride}
+            inGroup={inGroup}
+          />
+          <select
+            id={controlId}
+            data-select-input
+            aria-label={labelOverride}
+            aria-required={required ? "true" : undefined}
+            aria-invalid={invalid ? "true" : undefined}
+            aria-describedby={described}
+          >
+            <option value="" selected={!tags.some((tag) => tag.id === current)}>
+              Choose…
+            </option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id} selected={tag.id === current}>
+                {tag.title}
+              </option>
+            ))}
+          </select>
+          {none}
           <FieldErrors errors={errors} id={errorId} />
           <FieldHelp help={field.help} id={helpId} />
         </div>

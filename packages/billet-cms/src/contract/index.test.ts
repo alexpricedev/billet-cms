@@ -25,11 +25,10 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // Phase 14 added collections, records and five field kinds; an older CMS has
-  // no table to publish a collection into and no control for the new kinds, so
-  // both sides move together.
-  test("is the version without record preview", () => {
-    expect(CONTRACT_VERSION).toBe("0.15.0");
+  // 0.16.0 added tags: an older CMS has no `cms_tags` to keep them in and no
+  // control for the `tag` kind, so both sides move together.
+  test("is the version with tags", () => {
+    expect(CONTRACT_VERSION).toBe("0.16.0");
   });
 });
 
@@ -79,6 +78,7 @@ describe("TABLES", () => {
       audit: "cms_audit",
       collections: "cms_collections",
       records: "cms_records",
+      tags: "cms_tags",
     });
   });
 });

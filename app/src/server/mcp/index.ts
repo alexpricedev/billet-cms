@@ -13,14 +13,17 @@ import { actorFromAuthInfo } from "./auth";
 import { registerMediaTools } from "./tools/media";
 import { registerReadTools } from "./tools/read";
 import { registerRecordTools } from "./tools/records";
+import { registerTagTools } from "./tools/tags";
 import { registerWriteTools } from "./tools/write";
 
-const INSTRUCTIONS = `${SITE_NAME} holds three kinds of content:
+const INSTRUCTIONS = `${SITE_NAME} holds three kinds of content, and the tags records carry:
 - slots: fixed places in the site's templates (for example home.hero), each filled by one block type.
 - pages: documents an editor creates against a page type, served at a URL. A page
   type may declare typed fields of its own; they are saved under fields with save_page.
 - records: entries in a collection (for example faqs or people) that pages show
   and that ref fields point at. list_collections, then list_records and get_record.
+- tags: one set of labels every collection shares. A tag field stores tag ids:
+  list_tags for the ids, save_tag to add one. Tags have no draft; a change is live.
 
 Start with get_context, then read the exact target with get_slot or get_page.
 Every save needs the baseRevisionId that read returned; a stale one is refused
@@ -51,6 +54,7 @@ export const mcpHandler = createMcpHandler(
     registerReadTools(server, actor);
     registerWriteTools(server, actor);
     registerRecordTools(server, actor);
+    registerTagTools(server, actor);
     registerMediaTools(server, actor);
 
     return server;

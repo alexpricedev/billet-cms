@@ -223,6 +223,16 @@ repo. This file is only the invariants.
   declare. The site's `getRecords` drops a deleted or unpublished record rather
   than failing the page. `services/content/refs.ts` walks refs through a list's
   `of` and a group's `fields`, like the image guidance walk.
+- **Tags are content, kept in `cms_tags`; a `tag` field stores their ids.**
+  One set every collection shares, managed on the Tags screen and the MCP tag
+  tools through `services/content/tags.ts`, with no draft: every write bumps
+  `content_version`, because the site filters records by slug and a rename or
+  delete changes what a filter matches. A save checks tag ids the way it checks
+  refs (`refs.ts` collects both; a tag use carries `TAG_OPTIONS_KEY` where a ref
+  carries its collection), and the pickers get the tags under that same key in
+  `RecordOptions`. On the site, `field-query.ts` turns a slug (or an id) into
+  the matching ids inside the query, and an unknown tag matches nothing — never
+  `@> '[]'`, which matches everything.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.12.0
+
+**Tags, shared by every collection.** Editors keep one set of tags on a new
+**Tags** screen in the CMS (add, rename, delete, with a count of the records
+using each), and any collection with a `tag()` field lets them tick tags on a
+record. A site lists every record with a tag in one call, so tagging a record
+adds it to every page that shows that tag, with no code change and no deploy.
+
+- **`tag({ many?, min?, max? })`** is a new field kind. It stores tag ids, so a
+  renamed label touches no content; one `tag()` on a block is the "show every
+  record tagged…" picker.
+- **`listRecords(…, { where: { tags: "planning" } })`** filters by a tag's slug
+  or its id, as a value or `{ in: [...] }`. A tag field can't be compared or
+  ordered by. An unknown slug matches nothing.
+- **Tags have no draft.** A rename or delete reaches the site within about a
+  second (each bumps `content_version`). A tag deleted since a record was saved
+  stops matching, and the record's next save drops it.
+- **The CMS checks tag ids on save**, as it checks refs: an id that is no tag is
+  refused, except one the revision being replaced already held.
+- **MCP:** `list_tags`, `save_tag` (keyed by slug, so a loader can re-run it)
+  and `delete_tag`. `save_tag` and `delete_tag` spend the write budget.
+- **Export and pull carry tags.** The export document moves to version 3, with a
+  `tags` array; a pull replaces local tags with the export's.
+
+**Contract `0.16.0`.** Migration `027` adds `cms_tags`. Deploy the CMS first:
+an older CMS has no table for tags and no control for the kind, and a site on
+this version refuses to publish to it. A `cms:pull` between a 0.16 and an older
+CMS is refused on the contract version.
+
 ## 0.11.0
 
 **A link's page is picked from a search box too.** The Page option of a

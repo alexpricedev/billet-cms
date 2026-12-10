@@ -6,6 +6,7 @@ import {
   number,
   ref,
   select,
+  tag,
   text,
 } from "@alexpricedev/billet-cms/fields";
 import { createRecordReader } from "@alexpricedev/billet-cms/server";
@@ -25,12 +26,15 @@ mock.module("../database", () => ({
 // the CMS services write through.
 import {
   type CollectionRecord,
+  createTag,
   deleteRecord,
+  deleteTag,
   getCollectionByName,
   getLatestRevision,
   publishRecord,
   saveRecordDraft,
   unpublishRecord,
+  updateTag,
 } from "./index";
 
 const events = collection("events", {
@@ -53,6 +57,14 @@ const guides = collection("guides", {
   fields: { title: text(), faqs: ref("faqs", { many: true }) },
 });
 
+const notes = collection("notes", {
+  fields: {
+    name: text(),
+    tags: tag({ many: true, required: false }),
+    topic: tag({ required: false }),
+  },
+});
+
 describe("site record reader", () => {
   let editorId: string;
   let eventsCollection: CollectionRecord;
@@ -63,6 +75,7 @@ describe("site record reader", () => {
     await seedCollection(connection, events);
     await seedCollection(connection, faqs);
     await seedCollection(connection, guides);
+    await seedCollection(connection, notes);
     eventsCollection = (await getCollectionByName(
       "events",
     )) as CollectionRecord;
@@ -253,6 +266,107 @@ describe("site record reader", () => {
       "Other?",
     ]);
     expect(await read.getRecord("faqs", unpublished)).toBeNull();
+  });
+
+  describe("tag filters", () => {
+    let notesCollection: CollectionRecord;
+
+    const madeTag = async (label: string): Promise<string> => {
+      const made = await createTag({ label, slug: "" });
+      if (!made.ok) throw new Error("tag failed");
+      return made.tag.id;
+    };
+
+    beforeEach(async () => {
+      notesCollection = (await getCollectionByName(
+        "notes",
+      )) as CollectionRecord;
+    });
+
+    test("match a tag by its slug or its id, in the collection's order", async () => {
+      const costs = await madeTag("Costs");
+      const planning = await madeTag("Planning");
+      await live(notesCollection, { name: "Both", tags: [planning, costs] });
+      await live(notesCollection, { name: "Planning only", tags: [planning] });
+      await live(notesCollection, { name: "Untagged" });
+      await live(notesCollection, { name: "Draft", tags: [costs] }, false);
+      await live(notesCollection, { name: "Costs only", tags: [costs] });
+
+      const bySlug = await reader().listRecords("notes", {
+        where: { tags: "costs" },
+      });
+      expect(names(bySlug.records)).toEqual(["Both", "Costs only"]);
+
+      const byId = await reader().listRecords("notes", {
+        where: { tags: planning },
+      });
+      expect(names(byId.records)).toEqual(["Both", "Planning only"]);
+
+      const either = await reader().listRecords("notes", {
+        where: { tags: { in: ["costs", "planning"] } },
+      });
+      expect(either.total).toBe(3);
+    });
+
+    test("an unknown tag matches nothing, not everything", async () => {
+      await madeTag("Costs");
+      await live(notesCollection, { name: "Untagged", tags: [] });
+
+      for (const filter of ["nope", { in: ["nope"] }, { in: [] }] as const) {
+        const result = await reader().listRecords("notes", {
+          where: { tags: filter },
+        });
+        expect(result.total).toBe(0);
+      }
+    });
+
+    test("a single tag field matches by slug too", async () => {
+      const costs = await madeTag("Costs");
+      await madeTag("Planning");
+      await live(notesCollection, { name: "On costs", topic: costs });
+      await live(notesCollection, { name: "No topic" });
+
+      const result = await reader().listRecords("notes", {
+        where: { topic: "costs" },
+      });
+      expect(names(result.records)).toEqual(["On costs"]);
+      const either = await reader().listRecords("notes", {
+        where: { topic: { in: ["planning", "costs"] } },
+      });
+      expect(names(either.records)).toEqual(["On costs"]);
+    });
+
+    test("follow a renamed slug, and drop a deleted tag", async () => {
+      const costs = await madeTag("Costs");
+      await live(notesCollection, { name: "Priced", tags: [costs] });
+
+      await updateTag(costs, { label: "Prices", slug: "prices" });
+      expect(
+        (await reader().listRecords("notes", { where: { tags: "costs" } }))
+          .total,
+      ).toBe(0);
+      expect(
+        (await reader().listRecords("notes", { where: { tags: "prices" } }))
+          .total,
+      ).toBe(1);
+
+      await deleteTag(costs);
+      expect(
+        (await reader().listRecords("notes", { where: { tags: costs } })).total,
+      ).toBe(0);
+    });
+
+    test("refuse a comparison, a non-string tag and ordering by a tag", async () => {
+      await expect(
+        reader().listRecords("notes", { where: { tags: { gt: "a" } } }),
+      ).rejects.toThrow("can only be matched with a value or in");
+      await expect(
+        reader().listRecords("notes", { where: { tags: 3 } }),
+      ).rejects.toThrow("filtered by a tag's slug or id");
+      await expect(
+        reader().listRecords("notes", { orderBy: { field: "topic" } }),
+      ).rejects.toThrow('can\'t be ordered by "topic"');
+    });
   });
 
   test("a missing collection reads as empty and is logged", async () => {

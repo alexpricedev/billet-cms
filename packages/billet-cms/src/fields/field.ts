@@ -605,6 +605,69 @@ export const ref = <O extends RefOptions = DefaultOptions>(
   };
 };
 
+export interface TagOptions extends FieldOptions {
+  /** Store an array of tag ids instead of one. */
+  many?: boolean;
+  /** With `many`: the fewest tags allowed. */
+  min?: number;
+  /** With `many`: the most tags allowed. */
+  max?: number;
+}
+
+/** A tag field's stored value: one tag id, or an array of them with `many`. */
+export type TagValue<O> = O extends { many: true } ? string[] : string;
+
+/**
+ * One of the CMS's tags, or several with `many`.
+ *
+ * ```ts
+ * tags: tag({ many: true, required: false }),  // on a collection's records
+ * topic: tag(),                                 // on a block: "show every FAQ tagged…"
+ * ```
+ *
+ * Tags are one set the editors keep on the CMS's Tags screen, shared by every
+ * collection, block and slot, so unlike `select()` a new one needs no deploy.
+ * The stored value is the tag's id, so renaming a tag's label or slug touches
+ * no content. The site filters by a tag's slug or its id:
+ * `listRecords(sql, "faqs", { where: { tags: "planning" } })`. A tag deleted
+ * since a record was saved simply stops matching.
+ */
+export const tag = <O extends TagOptions = DefaultOptions>(
+  options: O = {} as O,
+): Field<FieldValue<TagValue<O>, O>> => {
+  const many = options.many === true;
+  if (!many && (options.min !== undefined || options.max !== undefined)) {
+    throw new Error("tag() min and max only apply with many: true");
+  }
+  if (options.min !== undefined)
+    assertNonNegativeInteger(options.min, "tag min");
+  if (options.max !== undefined)
+    assertNonNegativeInteger(options.max, "tag max");
+  assertMinMax(options.min, options.max, "tag");
+
+  const id = z.uuid();
+  let schema: z.ZodType = id;
+  if (many) {
+    let array = z.array(id);
+    if (options.min !== undefined) array = array.min(options.min);
+    if (options.max !== undefined) array = array.max(options.max);
+    schema = array;
+  }
+
+  return {
+    kind: "tag",
+    required: options.required !== false,
+    schema: optional(schema as z.ZodType<TagValue<O>>, options),
+    metadata: (name) => {
+      const metadata = baseMetadata(name, "tag", options);
+      if (many) metadata.many = true;
+      if (options.min !== undefined) metadata.min = options.min;
+      if (options.max !== undefined) metadata.max = options.max;
+      return metadata;
+    },
+  };
+};
+
 /**
  * How deeply `list()` fields may nest.
  *

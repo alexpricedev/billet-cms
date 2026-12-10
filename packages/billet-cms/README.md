@@ -62,7 +62,7 @@ the next publish.
 
 ## Field kinds
 
-`text`, `richText`, `image`, `video`, `link`, `list` and `group`, and five for
+`text`, `richText`, `image`, `video`, `link`, `list` and `group`, and six for
 structured data:
 
 - `date()` stores `"2026-03-12"`; `date({ time: true })` stores wall-clock
@@ -75,6 +75,9 @@ structured data:
   `{ value, label }`.
 - `ref(collection, { many?, min?, max? })`: a record's id, or an array of ids in
   the order the editor set.
+- `tag({ many?, min?, max? })`: a tag's id, or an array of them. Tags are one
+  set editors keep on the CMS's **Tags** screen, shared by every collection, so
+  a new one needs no deploy. See [Tags](#tags).
 
 Every field takes `label`, `help` and `required` (default `true`).
 
@@ -131,7 +134,7 @@ const { records, total } = await listRecords(sql, events, {
 ```
 
 `where` names the collection's fields. A bare value is equality, or membership on
-a `many` select or ref (`{ regions: "wales" }`). `{ in: [...] }` matches any of
+a `many` select, ref or tag (`{ regions: "wales" }`). `{ in: [...] }` matches any of
 several values, and `gt`, `gte`, `lt` and `lte` compare a number, date or text
 field. Every condition must hold. A field the collection doesn't declare, or an
 operator its kind can't answer, throws: that is a bug in the site, not an empty
@@ -141,6 +144,52 @@ the result and parses each record against it.
 
 Reads are cached against `cms_meta.content_version` like every other reader, and
 read published records only, in a preview as much as outside one.
+
+### Tags
+
+Give a collection a `tag({ many: true })` field and editors can tick tags on
+each record. The tags themselves live in the CMS (**Tags**, in the nav): editors
+add, rename and delete them, and every collection with a tag field offers the
+same set.
+
+```ts
+import { collection, richText, tag, text } from "@alexpricedev/billet-cms/fields";
+
+export const faqs = collection("faqs", {
+  fields: {
+    question: text({ max: 200 }),
+    answer: richText(),
+    tags: tag({ many: true, required: false }),
+  },
+});
+```
+
+Filter by a tag's slug. The records come back in the collection's own order:
+
+```ts
+const { records } = await listRecords(sql, faqs, { where: { tags: "planning" } });
+const either = await listRecords(sql, faqs, {
+  where: { tags: { in: ["planning", "costs"] } },
+});
+```
+
+For "show everything tagged…" on a page, give the block a single `tag()` field.
+It stores the tag's id, which `where` takes as readily as a slug:
+
+```ts
+const topicList = block("topic-list", { label: "Records by tag" }, {
+  heading: text({ max: 80 }),
+  topic: tag(),
+});
+// In its render: listRecords(sql, faqs, { where: { tags: content.topic } })
+```
+
+Content stores tag ids, so renaming a tag's label touches nothing. Renaming its
+slug changes which tag a slug filter finds, and deleting a tag makes every
+filter on it match nothing; both reach the site within about a second, because
+tags have no draft. A tag field can be filtered with a value or `in`, not
+compared or ordered by. The CMS refuses a save naming a tag that doesn't exist,
+and the MCP server has `list_tags`, `save_tag` and `delete_tag`.
 
 ### Page fields and `listPages`
 
@@ -488,7 +537,7 @@ Add the convenience script to the site's `package.json`:
 
 The token comes from `CMS_EXPORT_TOKEN` (preferred) or `--token`; an admin
 creates it in the CMS under **Export**. The command fetches `GET /export` and **replaces** local
-`cms_` content (pages, slots, collection records, published revisions,
+`cms_` content (pages, slots, collection records, tags, published revisions,
 redirects, media rows) with what came back. It is one-way and the export never contains drafts, definitions,
 users, sessions or tokens — but because it replaces local content wholesale, it
 **discards local drafts** too: anything unpublished in the local CMS is gone

@@ -63,6 +63,15 @@ const document: CmsExport = {
       updatedAt: "2026-10-02T00:00:00.000Z",
     },
   ],
+  tags: [
+    {
+      id: "99999999-9999-4999-8999-999999999999",
+      slug: "planning",
+      label: "Planning",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-02T00:00:00.000Z",
+    },
+  ],
   revisions: [
     {
       id: "88888888-8888-4888-8888-888888888888",
@@ -197,6 +206,9 @@ describe("cms:pull", () => {
         VALUES ('local/original.webp', 'image/webp', 10, 10, 10, 'Local',
           '[]'::jsonb)
       `;
+      await sql`
+        INSERT INTO cms_tags (slug, label) VALUES ('local-only', 'Local only')
+      `;
       const before = (await sql`
         SELECT content_version FROM cms_meta WHERE id = 1
       `) as { content_version: number }[];
@@ -213,6 +225,7 @@ describe("cms:pull", () => {
         pages: 1,
         slots: 1,
         records: 1,
+        tags: 1,
         revisions: 3,
         redirects: 1,
         media: 1,
@@ -240,6 +253,15 @@ describe("cms:pull", () => {
           title: "Pulled question?",
           published_revision_id: "88888888-8888-4888-8888-888888888888",
         },
+      ]);
+
+      // The tags came across with their ids, which records' tag fields hold.
+      const tags = (await sql`SELECT id, slug FROM cms_tags`) as {
+        id: string;
+        slug: string;
+      }[];
+      expect(tags).toEqual([
+        { id: "99999999-9999-4999-8999-999999999999", slug: "planning" },
       ]);
 
       // Images keep pointing at the production bucket.

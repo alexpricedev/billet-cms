@@ -23,6 +23,7 @@ import {
   section,
   select,
   slot,
+  tag,
   text,
   video,
 } from "../packages/billet-cms/src/fields/index.ts";
@@ -194,6 +195,7 @@ export const faqs = collection("faqs", {
       many: true,
       required: false,
     }),
+    tags: tag({ label: "Tags", many: true, required: false }),
   },
 });
 

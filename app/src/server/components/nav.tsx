@@ -29,6 +29,7 @@ const BASE_ITEMS: readonly NavItem[] = [
     icon: "layers",
   },
   { href: "/cms/media", label: "Media", match: "/cms/media", icon: "image" },
+  { href: "/cms/tags", label: "Tags", match: "/cms/tags", icon: "tag" },
   {
     href: "/cms/export",
     label: "Export",

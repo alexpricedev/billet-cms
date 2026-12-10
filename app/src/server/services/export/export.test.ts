@@ -189,7 +189,7 @@ describe("export document", () => {
 
     // Envelope.
     expect(document.format).toBe("billet-cms/export");
-    expect(document.version).toBe(2);
+    expect(document.version).toBe(3);
     // The constant, not a literal: the assertion is that the export stamps the
     // contract it was written against, and pinning the number here only means
     // a bump fails a test about something else.
@@ -207,6 +207,7 @@ describe("export document", () => {
       "redirects",
       "revisions",
       "slots",
+      "tags",
       "version",
     ]);
 
