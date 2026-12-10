@@ -2657,3 +2657,23 @@ h1 {
 .cms-page-list li:hover {
   border-color: var(--border-strong);
 }
+
+/* ---- Tags -------------------------------------------------------------- */
+
+/* A tag's row is its edit form (name, slug, Save) beside its use count and
+   Delete; the new-tag form is the same fields in a panel. */
+.cms-tag-form {
+  align-items: start;
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+}
+
+.cms-tag-save {
+  align-self: end;
+  justify-self: start;
+}
+
+.cms-tag-create {
+  max-width: 40rem;
+}

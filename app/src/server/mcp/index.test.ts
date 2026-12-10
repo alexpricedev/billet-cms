@@ -52,6 +52,9 @@ describe("the MCP handler", () => {
       "get_record",
       "save_record",
       "publish_record",
+      "list_tags",
+      "save_tag",
+      "delete_tag",
     ]) {
       expect(body).toContain(name);
     }

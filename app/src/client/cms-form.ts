@@ -594,6 +594,7 @@ const readControl = (control: Element): unknown => {
     case "boolean":
       return booleanValue(control);
     case "select":
+    case "tag":
       return selectValue(control);
     case "ref":
       return stringValue(control, "[data-ref-input]");

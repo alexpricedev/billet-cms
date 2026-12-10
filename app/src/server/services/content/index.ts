@@ -12,3 +12,4 @@ export * from "./removed";
 export * from "./revisions";
 export * from "./sections";
 export * from "./slots";
+export * from "./tags";

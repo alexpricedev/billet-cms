@@ -56,6 +56,7 @@ try {
     `Pulled ${summary.pages} page${summary.pages === 1 ? "" : "s"}, ` +
       `${summary.slots} slot${summary.slots === 1 ? "" : "s"}, ` +
       `${summary.records} record${summary.records === 1 ? "" : "s"}, ` +
+      `${summary.tags} tag${summary.tags === 1 ? "" : "s"}, ` +
       `${summary.revisions} revision${summary.revisions === 1 ? "" : "s"}, ` +
       `${summary.redirects} redirect${summary.redirects === 1 ? "" : "s"} and ` +
       `${summary.media} media row${summary.media === 1 ? "" : "s"}. ` +

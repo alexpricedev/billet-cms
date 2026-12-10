@@ -31,7 +31,7 @@ import {
   type RevisionConflict,
 } from "./drafts";
 import { bumpContentVersion, readContentVersion } from "./publishing";
-import type { RecordOptions } from "./record-options";
+import { type RecordOptions, TAG_OPTIONS_KEY } from "./record-options";
 import { refCollections, refIssues } from "./refs";
 import {
   createRevision,
@@ -39,6 +39,7 @@ import {
   getRevisionById,
   type RevisionRecord,
 } from "./revisions";
+import { listTags } from "./tags";
 
 export interface CollectionRecord {
   id: string;
@@ -228,6 +229,7 @@ const titleOf = (
 /**
  * The records every `ref` field in `fields` can pick from, keyed by
  * collection: one query per collection named, however many fields name it.
+ * A form with a `tag` field also gets every tag, under `TAG_OPTIONS_KEY`.
  */
 export const loadRecordOptions = async (
   fields: readonly FieldMetadata[],
@@ -235,6 +237,14 @@ export const loadRecordOptions = async (
 ): Promise<RecordOptions> => {
   const options: RecordOptions = new Map();
   for (const name of refCollections(fields)) {
+    if (name === TAG_OPTIONS_KEY) {
+      const tags = await listTags(sql);
+      options.set(
+        name,
+        tags.map((tag) => ({ id: tag.id, title: tag.label, published: true })),
+      );
+      continue;
+    }
     const collection = await getCollectionByName(name, sql);
     if (!collection) {
       options.set(name, []);

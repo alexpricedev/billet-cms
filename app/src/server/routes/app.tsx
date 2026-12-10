@@ -19,6 +19,7 @@ import {
   slotForm,
   slotHistory,
   slotPublish,
+  tags,
 } from "../controllers/cms";
 import { createRouteHandler } from "../utils/route-handler";
 
@@ -134,6 +135,14 @@ export const appRoutes = {
     GET: media.confirmDelete,
     POST: media.destroy,
   }),
+  // Tags: one set every collection shares. Each tag's save and delete is its
+  // own path, so its CSRF token is bound to that action alone.
+  "/cms/tags": createRouteHandler({
+    GET: tags.index,
+    POST: tags.create,
+  }),
+  "/cms/tags/:id": createRouteHandler({ POST: tags.save }),
+  "/cms/tags/:id/delete": createRouteHandler({ POST: tags.remove }),
   // Export tokens: admin-created credentials for `cms:pull`. A create shows the
   // raw token once (no redirect), and a revoke retires the row in place.
   "/cms/export": createRouteHandler({

@@ -70,8 +70,12 @@ import { createHash } from "node:crypto";
  * `preview_path`, and `record` is no longer a preview subject — a site still
  * passing `previewPath` to `collection()` or `preview` to a record read no
  * longer compiles, and a 0.14 CMS would publish into a column that is gone.
+ * 0.16.0 adds tags: `cms_tags`, one set of labels editors keep in the CMS and
+ * every collection shares, and the `tag` field kind that stores their ids. An
+ * older CMS has no table to keep them in and no control for the kind; an older
+ * site cannot validate content written with one or filter on it.
  */
-export const CONTRACT_VERSION = "0.15.0";
+export const CONTRACT_VERSION = "0.16.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -267,6 +271,7 @@ export const TABLES = {
   audit: "cms_audit",
   collections: "cms_collections",
   records: "cms_records",
+  tags: "cms_tags",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];
@@ -291,7 +296,8 @@ export type TableName = (typeof TABLES)[keyof typeof TABLES];
  *   definition (a block, page type or slot), which changes what the site
  *   renders;
  * - the CMS, on a page or slot publish, a page create / rename / settings change
- *   / delete, and a media alt-text or focal-point edit.
+ *   / delete, a media alt-text or focal-point edit, and a tag create, edit or
+ *   delete.
  */
 export const META_KEYS = {
   contractVersion: "contract_version",
@@ -322,6 +328,17 @@ export const STORED_SCHEMA_FORMAT = "billet-cms/schema";
 
 export const STORED_SCHEMA_FORMAT_VERSION = 2;
 
+/**
+ * The shape of a tag's slug: lower-case words joined by hyphens, as a site
+ * names one in `listRecords(…, { where: { tags: "planning" } })`. The CMS
+ * refuses any other on create and edit.
+ */
+export const TAG_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The longest slug and label a tag may have. */
+export const MAX_TAG_SLUG_LENGTH = 60;
+export const MAX_TAG_LABEL_LENGTH = 60;
+
 /** The vocabulary kind of a field, used to pick the CMS's form control. */
 export type FieldKind =
   | "text"
@@ -335,7 +352,8 @@ export type FieldKind =
   | "number"
   | "boolean"
   | "select"
-  | "ref";
+  | "ref"
+  | "tag";
 
 /** One choice a `select` field offers: the stored value and the editor's label. */
 export interface SelectOption {
@@ -365,7 +383,7 @@ export interface FieldMetadata {
   name: string;
   /**
    * The vocabulary kind: text, richText, image, video, link, list, group,
-   * date, number, boolean, select or ref.
+   * date, number, boolean, select, ref or tag.
    */
   kind: FieldKind;
   label?: string;
@@ -374,12 +392,12 @@ export interface FieldMetadata {
   required: boolean;
   /**
    * The upper bound: characters for text, entries for a list or a many
-   * select/ref, and the largest value for a number.
+   * select/ref/tag, and the largest value for a number.
    */
   max?: number;
   /**
-   * The lower bound: entries for a list or a many select/ref, and the smallest
-   * value for a number.
+   * The lower bound: entries for a list or a many select/ref/tag, and the
+   * smallest value for a number.
    */
   min?: number;
   /** Present for date fields: true when the value carries a wall-clock time. */
@@ -388,7 +406,7 @@ export interface FieldMetadata {
   integer?: boolean;
   /** Present for select fields: the choices, in declared order. */
   options?: SelectOption[];
-  /** Present for select and ref fields: true when the value is an array. */
+  /** Present for select, ref and tag fields: true when the value is an array. */
   many?: boolean;
   /** Present for ref fields: the collection the referenced records belong to. */
   collection?: string;
@@ -547,10 +565,11 @@ export const EXPORT_FORMAT = "billet-cms/export";
 
 /**
  * Version 2 added `records`: a collection's published records travel with the
- * pages and slots that show them. A version 1 document is refused by a pull,
- * which is also refused on the contract version it carries.
+ * pages and slots that show them. Version 3 added `tags`, which records' tag
+ * fields point at by id. An older document is refused by a pull, which is also
+ * refused on the contract version it carries.
  */
-export const EXPORT_FORMAT_VERSION = 2;
+export const EXPORT_FORMAT_VERSION = 3;
 
 /** A `cms_media` row, as the export carries it. */
 export interface ExportedMedia {
@@ -618,6 +637,15 @@ export interface ExportedRecord {
   updatedAt: string;
 }
 
+/** A `cms_tags` row. Every tag is exported, used or not. */
+export interface ExportedTag {
+  id: string;
+  slug: string;
+  label: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** A `cms_redirects` row, whose `to_page_id` is in `pages`. */
 export interface ExportedRedirect {
   id: string;
@@ -639,6 +667,7 @@ export interface CmsExport {
   pages: ExportedPage[];
   slots: ExportedSlot[];
   records: ExportedRecord[];
+  tags: ExportedTag[];
   revisions: ExportedRevision[];
   redirects: ExportedRedirect[];
   media: ExportedMedia[];
@@ -648,7 +677,7 @@ export interface CmsExport {
  * Read a value that claims to be an export document, or `null`.
  *
  * Deliberately shallow: it proves the envelope — the format marker, the version
- * and the six arrays — so a pull fails with a clear message on a wrong URL, an
+ * and the seven arrays — so a pull fails with a clear message on a wrong URL, an
  * HTML error page or an incompatible CMS, without re-validating every row (the
  * CMS wrote those). A caller that gets `null` should report the URL it fetched,
  * not the value.
@@ -662,6 +691,7 @@ export const asCmsExport = (value: unknown): CmsExport | null => {
     "pages",
     "slots",
     "records",
+    "tags",
     "revisions",
     "redirects",
     "media",

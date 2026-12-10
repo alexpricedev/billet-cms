@@ -8,11 +8,15 @@ import {
   number,
   ref,
   select,
+  tag,
   text,
 } from "@alexpricedev/billet-cms/fields";
 import { renderToString } from "preact-render-to-string";
 import { FieldControl } from "../server/components/cms/field-control";
-import type { RecordOptions } from "../server/services/content/record-options";
+import {
+  type RecordOptions,
+  TAG_OPTIONS_KEY,
+} from "../server/services/content/record-options";
 import { buildContent, buildPageContent, init } from "./cms-form";
 
 /**
@@ -31,6 +35,13 @@ const refOptions: RecordOptions = new Map([
       { id: A, title: "Ada", published: true },
       { id: B, title: "Bo", published: false },
       { id: C, title: "Cy", published: true },
+    ],
+  ],
+  [
+    TAG_OPTIONS_KEY,
+    [
+      { id: A, title: "Costs", published: true },
+      { id: B, title: "Planning", published: true },
     ],
   ],
 ]);
@@ -141,6 +152,41 @@ describe("select", () => {
       regions: ["north", "east"],
     });
     expect(roundTrip(field, undefined)).toEqual({ regions: [] });
+  });
+});
+
+describe("tag", () => {
+  test("many reads the ticked tags, offering every tag by name", () => {
+    const field = tag({ many: true }).metadata("tags");
+    render(field, [B]);
+    expect(document.body.textContent).toContain("Costs");
+    expect(document.body.textContent).toContain("Planning");
+    expect(read()).toEqual({ tags: [B] });
+    expect(roundTrip(field, undefined)).toEqual({ tags: [] });
+  });
+
+  test("a deleted tag has no box, so the next save drops it", () => {
+    expect(roundTrip(tag({ many: true }).metadata("tags"), [C, A])).toEqual({
+      tags: [A],
+    });
+  });
+
+  test("one tag round-trips its id, and Choose… reads as nothing", () => {
+    const field = tag().metadata("topic");
+    expect(roundTrip(field, A)).toEqual({ topic: A });
+    expect(roundTrip(field, undefined)).toEqual({});
+  });
+
+  test("with no tags yet, points the editor at the Tags screen", () => {
+    const html = renderToString(
+      <FieldControl
+        field={tag({ many: true }).metadata("tags")}
+        value={undefined}
+        refOptions={new Map()}
+        uploadCsrfToken="upload-token"
+      />,
+    );
+    expect(html).toContain('href="/cms/tags"');
   });
 });
 

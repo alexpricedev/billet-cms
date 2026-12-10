@@ -10,12 +10,16 @@
  * record has since been deleted. The site already drops a deleted record from
  * the page; refusing the save would stop an editor fixing an unrelated typo
  * until they had first chosen a replacement for something they never touched.
+ *
+ * A `tag` field's ids are checked the same way, against `cms_tags`: its uses
+ * carry `TAG_OPTIONS_KEY` where a ref's carry the collection.
  */
 import type { FieldMetadata } from "@alexpricedev/billet-cms/contract";
 import type { SQL } from "bun";
 import { inList } from "../../utils/sql";
 import { db } from "../database";
 import type { FieldIssue } from "./drafts";
+import { TAG_OPTIONS_KEY } from "./record-options";
 
 export interface RefUse {
   /** Dotted path to the id, e.g. `speakers.1` or `cta.author`. */
@@ -35,8 +39,10 @@ const collectFrom = (
 ): void => {
   if (value === undefined || value === null) return;
   switch (field.kind) {
-    case "ref": {
-      const collection = field.collection ?? "";
+    case "ref":
+    case "tag": {
+      const collection =
+        field.kind === "tag" ? TAG_OPTIONS_KEY : (field.collection ?? "");
       if (field.many) {
         if (!Array.isArray(value)) return;
         value.forEach((id, index) => {
@@ -88,6 +94,9 @@ export const collectRefs = (
 export const MISSING_RECORD_MESSAGE =
   "That record doesn't exist. Choose another.";
 
+/** The message on a tag field holding an id that is no tag. */
+export const MISSING_TAG_MESSAGE = "That tag doesn't exist. Choose another.";
+
 /**
  * Issues for every ref in `content` that names no record in its collection,
  * skipping ids `previous` (the content this save replaces) already held.
@@ -138,21 +147,34 @@ export const missingRefIssues = async (
   const ids = [...new Set(toCheck.map(({ id }) => id))];
   const rows = (await sql`
     SELECT id, collection FROM cms_records WHERE id IN ${inList(ids)}
+    UNION ALL
+    SELECT id, ${TAG_OPTIONS_KEY} AS collection FROM cms_tags
+    WHERE id IN ${inList(ids)}
   `) as { id: string; collection: string }[];
   const found = new Map(rows.map((row) => [row.id, row.collection]));
 
   return toCheck
     .filter(({ id, collection }) => found.get(id) !== collection)
-    .map(({ path }) => ({ path, message: MISSING_RECORD_MESSAGE }));
+    .map(({ path, collection }) => ({
+      path,
+      message:
+        collection === TAG_OPTIONS_KEY
+          ? MISSING_TAG_MESSAGE
+          : MISSING_RECORD_MESSAGE,
+    }));
 };
 
-/** The collections a metadata tree's ref fields name, for the pickers. */
+/**
+ * The collections a metadata tree's ref fields name, for the pickers, plus
+ * `TAG_OPTIONS_KEY` when it has a tag field.
+ */
 export const refCollections = (
   fields: readonly FieldMetadata[],
 ): Set<string> => {
   const names = new Set<string>();
   const walk = (field: FieldMetadata): void => {
     if (field.kind === "ref" && field.collection) names.add(field.collection);
+    if (field.kind === "tag") names.add(TAG_OPTIONS_KEY);
     if (field.of) walk(field.of);
     for (const child of field.fields ?? []) walk(child);
   };

@@ -75,6 +75,7 @@ const RESET_TABLES = [
   "cms_slots",
   "cms_page_sections",
   "cms_collections",
+  "cms_tags",
   "users",
 ] as const;
 

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { validateContent } from "../schema";
 import { formatCmsDate, isCmsDate } from "./date";
 import { block, blockStoredSchema } from "./definition";
-import { boolean, date, type Field, number, ref, select } from "./field";
+import { boolean, date, type Field, number, ref, select, tag } from "./field";
 
 const UUID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
@@ -141,6 +141,43 @@ describe("select", () => {
       "non-empty label",
     );
     expect(() => select({ options: ["a"], max: 2 })).toThrow("many: true");
+  });
+});
+
+describe("tag", () => {
+  test("one tag: a uuid, with no collection in metadata", () => {
+    const field = tag({ label: "Topic" });
+    expect(both(field, UUID)).toEqual([true, true]);
+    expect(both(field, "planning")).toEqual([false, false]);
+    expect(field.metadata("topic")).toEqual({
+      name: "topic",
+      kind: "tag",
+      required: true,
+      label: "Topic",
+    });
+    expectTypeOf<z.infer<typeof field.schema>>().toEqualTypeOf<string>();
+  });
+
+  test("many: an array of uuids, bounded and optional", () => {
+    const field = tag({ many: true, max: 1, required: false });
+    expect(both(field, [UUID])).toEqual([true, true]);
+    expect(both(field, [UUID, UUID])).toEqual([false, false]);
+    expect(both(field, undefined)).toEqual([true, true]);
+    expect(field.metadata("tags")).toEqual({
+      name: "tags",
+      kind: "tag",
+      required: false,
+      many: true,
+      max: 1,
+    });
+    expectTypeOf<z.infer<typeof field.schema>>().toEqualTypeOf<
+      string[] | undefined
+    >();
+  });
+
+  test("checks the bounds where declared", () => {
+    expect(() => tag({ min: 1 })).toThrow("many: true");
+    expect(() => tag({ many: true, min: 2, max: 1 })).toThrow();
   });
 });
 

@@ -29,6 +29,7 @@ import {
   type ExportedRedirect,
   type ExportedRevision,
   type ExportedSlot,
+  type ExportedTag,
   type MediaVariant,
 } from "@alexpricedev/billet-cms/contract";
 import type { SQL, TransactionSQL } from "bun";
@@ -71,6 +72,14 @@ interface RecordRow {
   position: number;
   published_revision_id: string | null;
   created_by: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
+interface TagRow {
+  id: string;
+  slug: string;
+  label: string;
   created_at: Date;
   updated_at: Date;
 }
@@ -138,6 +147,14 @@ const toRecord = (row: RecordRow): ExportedRecord => ({
   position: row.position,
   publishedRevisionId: row.published_revision_id,
   createdBy: row.created_by,
+  createdAt: iso(row.created_at),
+  updatedAt: iso(row.updated_at),
+});
+
+const toTag = (row: TagRow): ExportedTag => ({
+  id: row.id,
+  slug: row.slug,
+  label: row.label,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
 });
@@ -280,6 +297,12 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY r.id
     `) as RevisionRow[];
 
+    const tagRows = (await tx`
+      SELECT id, slug, label, created_at, updated_at
+      FROM cms_tags
+      ORDER BY slug
+    `) as TagRow[];
+
     const redirectRows = (await tx`
       SELECT id, from_path, to_page_id, created_at
       FROM cms_redirects
@@ -307,6 +330,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       pages: pageRows.map(toPage),
       slots: slotRows.map(toSlot),
       records: recordRows.map(toRecord),
+      tags: tagRows.map(toTag),
       revisions: revisionRows.map(toRevision),
       redirects: redirectRows.map(toRedirect),
       media: mediaRows.map(toMedia),
