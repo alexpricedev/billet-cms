@@ -1,0 +1,72 @@
+name: Image
+
+# Publishes the CMS as a container image, ghcr.io/alexpricedev/billet-cms:<version>,
+# for hosts that run containers rather than Railway's build. One image serves
+# every site; a site's CMS differs only in its environment (see the Dockerfile).
+#
+# Runs on the same release tags as release.yml. Run it by hand with an existing
+# tag to publish an image for a version that was released before this existed.
+
+on:
+  push:
+    tags: ["@alexpricedev/billet-cms@*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "An existing release tag, e.g. @alexpricedev/billet-cms@0.12.0"
+        required: true
+
+concurrency:
+  group: image-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      IMAGE: ghcr.io/alexpricedev/billet-cms
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/checkout@v7
+        with:
+          path: .image-source
+          sparse-checkout: |
+            Dockerfile
+            .dockerignore
+          sparse-checkout-cone-mode: false
+      # A tag from before the Dockerfile existed builds with this commit's.
+      - name: Dockerfile for tags that predate it
+        run: |
+          [ -f Dockerfile ] || cp .image-source/Dockerfile .
+          [ -f .dockerignore ] || cp .image-source/.dockerignore .
+          rm -rf .image-source
+      - name: Version from the tag, checked against package.json
+        id: version
+        run: |
+          version="${TAG#@alexpricedev/billet-cms@}"
+          have="$(jq -r .version packages/billet-cms/package.json)"
+          if [ "$TAG" = "$version" ] || [ "$version" != "$have" ]; then
+            echo "::error::Tag $TAG doesn't name package version $have."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Log in to ghcr.io
+        run: echo "${{ github.token }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Build
+        run: |
+          docker build --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            --label "org.opencontainers.image.version=${{ steps.version.outputs.version }}" \
+            -t "$IMAGE:${{ steps.version.outputs.version }}" .
+      - name: Push
+        run: docker push "$IMAGE:${{ steps.version.outputs.version }}"
