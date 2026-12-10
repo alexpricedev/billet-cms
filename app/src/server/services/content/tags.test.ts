@@ -1,5 +1,11 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import { block, collection, tag, text } from "@alexpricedev/billet-cms/fields";
+import {
+  block,
+  collection,
+  ref,
+  tag,
+  text,
+} from "@alexpricedev/billet-cms/fields";
 import {
   seedBlockType,
   seedCollection,
@@ -219,6 +225,28 @@ describe("tags", () => {
     expect(options.get(TAG_OPTIONS_KEY)?.map((tag) => tag.title)).toEqual([
       "Costs",
       "Planning",
+    ]);
+  });
+
+  test("a picker over a tagged collection shows each record's tags", async () => {
+    const costs = await made("Costs");
+    const planning = await made("Planning");
+    const gone = await made("Gone");
+    await saveFaq({ question: "How much?", tags: [planning, costs] });
+    await saveFaq({ question: "Who pays?", tags: [gone] });
+    await saveFaq({ question: "When?" });
+    await deleteTag(gone);
+
+    const options = await loadRecordOptions([
+      ref("faqs", { many: true }).metadata("picks"),
+    ]);
+    // In the Tags screen's order; a deleted tag left out.
+    expect(
+      options.get("faqs")?.map(({ title, tags }) => ({ title, tags })),
+    ).toEqual([
+      { title: "How much?", tags: ["Costs", "Planning"] },
+      { title: "Who pays?", tags: [] },
+      { title: "When?", tags: [] },
     ]);
   });
 

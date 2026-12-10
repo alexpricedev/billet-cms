@@ -356,7 +356,13 @@ const SearchPick = ({
   label: string;
   /** The current pick's text, shown in the box. */
   query: string;
-  options: { value: string; text: string; selected: boolean }[];
+  options: {
+    value: string;
+    text: string;
+    selected: boolean;
+    /** Shown after the text, and matched by the search like it. */
+    tags?: string[];
+  }[];
   required?: boolean;
   invalid?: boolean;
   describedBy?: string;
@@ -393,6 +399,13 @@ const SearchPick = ({
           data-value={option.value}
         >
           {option.text}
+          {option.tags && option.tags.length > 0 && (
+            // A space before it, so the search reads "Title Tag", not "TitleTag".
+            <>
+              {" "}
+              <span className="cms-pick-tags">{option.tags.join(", ")}</span>
+            </>
+          )}
         </div>
       ))}
       <div className="cms-pick-none" hidden data-pick-none>
@@ -1697,6 +1710,7 @@ export const FieldControl = ({
               value: record.id,
               text: optionText(record),
               selected: record.id === current,
+              tags: record.tags,
             }))}
             required={required}
             invalid={invalid}

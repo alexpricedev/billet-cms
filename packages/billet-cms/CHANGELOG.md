@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.13.0
+
+**A ref picker shows each record's tags, and its search finds them.** Over a
+collection with a `tag()` field, every option in a ref field's search box now
+carries the record's tag labels after its title, in a quieter line, and typing
+a tag's name narrows the list to the records that carry it. This is the use
+tags are for when a page picks its records by hand: one group of FAQs to
+choose from, not a rule that puts them on the page. The labels come from each
+record's newest saved revision, and a tag deleted since is left out. Choosing
+a record still puts its title alone in the box.
+
+Nothing in the plugin's exports changes, and the contract version stays
+`0.16.0`; this release is the CMS side, so deploy the CMS to use it.
+
 ## 0.12.0
 
 **Tags, shared by every collection.** Editors keep one set of tags on a new
