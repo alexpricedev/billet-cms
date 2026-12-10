@@ -86,7 +86,6 @@ describe("slot publish and history controllers", () => {
     slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
       label: "Home hero",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
@@ -168,7 +167,6 @@ describe("slot publish and history controllers", () => {
       const narrowSlotId = await seedSlot(db, {
         name: "home.narrow",
         blockName: "narrowHero",
-        page: "home",
       });
       const small = await createMedia({
         bytes: await makeJpeg(800, 400),

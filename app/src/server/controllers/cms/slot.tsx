@@ -30,7 +30,6 @@ import {
   warningsFrom,
   warningsParam,
 } from "./params";
-import { previewRedirect } from "./preview";
 
 /**
  * A one-line outcome shown above the form after a save, a publish or a restore.
@@ -86,13 +85,6 @@ export const formNotice = (params: URLSearchParams): Notice | null => {
       kind: "warning",
       message:
         "The block type for this slot is no longer published, so it can't be published.",
-    };
-  }
-  if (params.get("preview") === "failed") {
-    return {
-      kind: "warning",
-      message:
-        "Preview couldn't start: the CMS couldn't create a preview link. Try again.",
     };
   }
   return null;
@@ -167,7 +159,6 @@ export const renderSlotForm = async (
   const [
     formCsrfToken,
     publishCsrfToken,
-    previewCsrfToken,
     navCsrfToken,
     uploadCsrfToken,
     pickerMedia,
@@ -175,7 +166,6 @@ export const renderSlotForm = async (
   ] = await Promise.all([
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}`),
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/publish`),
-    createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/preview`),
     createCsrfToken(sessionId, "POST", "/auth/logout"),
     // The picker's drop zone posts to the media upload route, which is a
     // different path from the save — a token for the slot path would 403.
@@ -196,7 +186,6 @@ export const renderSlotForm = async (
       user={ctx.user as NonNullable<SessionContext["user"]>}
       formCsrfToken={formCsrfToken}
       publishCsrfToken={publishCsrfToken}
-      previewCsrfToken={previewCsrfToken}
       navCsrfToken={navCsrfToken}
       slot={slot}
       blockType={blockType}
@@ -385,24 +374,6 @@ export const slotForm = {
           conflict: result.newer,
         },
       );
-    }
-
-    // The editor pressed Preview and was asked to save on the way, so finish
-    // what they asked for rather than handing them a form to press it on
-    // again. Same tab, not a new one: the save is a navigation, and a
-    // `target="_blank"` submitted after one carries no user gesture, so the
-    // browser blocks the tab it would open. The banner's "Back to the editor"
-    // is the way back, and nothing is lost going there — the draft is saved.
-    if (nonEmpty(formData.get("after")) === "preview") {
-      return previewRedirect({
-        subjectType: "slot",
-        subjectId: slot.id,
-        path: slot.previewPath,
-        createdBy: ctx.user.id,
-        // A preview that cannot be minted lands back on the form with the
-        // failure said out loud. The draft is already written either way.
-        returnTo: `/cms/slots/${slot.id}`,
-      });
     }
 
     // A narrow image doesn't refuse the save (part 10), so the editor is sent

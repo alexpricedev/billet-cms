@@ -10,7 +10,6 @@ import type {
   PageTreeNode,
   PageTypeRecord,
   RedirectRecord,
-  SlotPageGroup,
 } from "../../services/content";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
@@ -32,9 +31,6 @@ export interface PagesListProps {
   pageTypes: PageTypeRecord[];
   /** Whether each page's newest edit is live. */
   pageStates: Map<string, PageState>;
-  /** The slots a site still declares, grouped, for the Site-wide list. */
-  slotGroups: SlotPageGroup[];
-  slotStates: Map<string, PageState>;
   redirects: RedirectRecord[];
   /** The CSRF token bound to `POST /cms/pages/move`. */
   moveCsrfToken: string;
@@ -186,8 +182,6 @@ export const PagesList = ({
   groups,
   pageTypes,
   pageStates,
-  slotGroups,
-  slotStates,
   redirects,
   moveCsrfToken,
   notice,
@@ -222,7 +216,7 @@ export const PagesList = ({
 
       {notice && <Flash tone="success" title={notice} dismissible />}
 
-      {pages.length === 0 && slotGroups.length === 0 ? (
+      {pages.length === 0 ? (
         pageTypes.length === 0 ? (
           <Flash
             tone="warning"
@@ -249,41 +243,6 @@ export const PagesList = ({
             </section>
           ))}
         </div>
-      )}
-
-      {slotGroups.length > 0 && (
-        <section className="cms-page" id="site-wide">
-          <h2>Site-wide</h2>
-          <p className="cms-intro">
-            Parts of the site that aren't one page, in the order the site
-            declares them.
-          </p>
-          {slotGroups.map((group) => (
-            <div className="cms-slot-group" key={group.page}>
-              <h3>{humanise(group.page)}</h3>
-              <ul className="cms-slot-list">
-                {group.slots.map((slot) => {
-                  const state = slotStates.get(slot.id);
-                  return (
-                    <li key={slot.id}>
-                      <a
-                        className="cms-slot-link"
-                        href={`/cms/slots/${slot.id}`}
-                      >
-                        {slot.label ?? humanise(slot.name)}
-                      </a>
-                      {state && (
-                        <span className="cms-slot-meta">
-                          <StateBadge state={state} />
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </section>
       )}
 
       <section className="cms-page">

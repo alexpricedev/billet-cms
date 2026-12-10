@@ -8,4 +8,5 @@ export { pages } from "./pages";
 export { slotPublish } from "./publish";
 export { collections, records } from "./records";
 export { slotForm } from "./slot";
+export { slots } from "./slots";
 export { tags } from "./tags";

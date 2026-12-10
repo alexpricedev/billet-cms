@@ -42,8 +42,6 @@ export const seedBlockType = async (
 export interface SeedSlotInput {
   name: string;
   blockName: string;
-  page: string;
-  previewPath?: string;
   label?: string;
   /** The slot's place in the site's config. */
   position?: number;
@@ -54,12 +52,10 @@ export const seedSlot = async (
   input: SeedSlotInput,
 ): Promise<string> => {
   const rows = (await db`
-    INSERT INTO cms_slots (name, block_name, page, preview_path, label, position)
+    INSERT INTO cms_slots (name, block_name, label, position)
     VALUES (
       ${input.name},
       ${input.blockName},
-      ${input.page},
-      ${input.previewPath ?? "/"},
       ${input.label ?? null},
       ${input.position ?? 0}
     )

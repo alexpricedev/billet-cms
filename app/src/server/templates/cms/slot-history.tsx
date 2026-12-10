@@ -14,7 +14,6 @@ import {
   formatTime,
   formatWhen,
 } from "../../utils/format";
-import { humanise } from "../../utils/humanise";
 import { slotTitle } from "../../utils/slot-title";
 
 export interface SlotHistoryProps {
@@ -62,8 +61,7 @@ export const SlotHistory = ({
     <PageHeader
       breadcrumb={
         <>
-          <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
-          <span>{humanise(slot.page)}</span> /{" "}
+          <a href="/cms/slots">Shared content</a> /{" "}
           <a href={`/cms/slots/${slot.id}`}>{slotTitle(slot)}</a> /{" "}
           <span>History</span>
         </>

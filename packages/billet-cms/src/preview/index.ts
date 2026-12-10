@@ -3,7 +3,7 @@
  *
  * Preview follows the same shape as the Edit content handoff — the two services
  * share a database and nothing else — but in the other direction. The CMS
- * creates a short-lived token for one subject (a page or a slot), links the
+ * creates a short-lived token for one page, links the
  * editor to the real page with `?cms_preview=…`, and the plugin checks the row
  * here before it renders. There is no API call and no shared secret: the token
  * is a row, and the plugin reads it.
@@ -22,9 +22,8 @@
  *
  * The token is single-*subject*, not single-use: the editor reloads the preview
  * as they work, so it is valid for its whole lifetime and covers exactly one
- * page or one slot. A page preview shows that page's latest draft and every
- * other slot on it as published; a slot preview shows that slot's draft inside
- * whatever app page renders it.
+ * page. A preview shows that page's latest draft, and every slot on it as
+ * published: a slot belongs to no page, so it has no preview of its own.
  */
 import { createHash } from "node:crypto";
 import type { SQL } from "bun";
@@ -32,10 +31,13 @@ import { PREVIEW_QUERY_PARAM, TABLES } from "../contract";
 
 export { PREVIEW_QUERY_PARAM, PREVIEW_TOKEN_TTL_SECONDS } from "../contract";
 
-/** The subject a preview token grants drafts for. */
-export type PreviewSubjectType = "page" | "slot";
+/**
+ * The subject a preview token grants drafts for. Only pages: slots and records
+ * belong to no one page, so there is nowhere to show their drafts.
+ */
+export type PreviewSubjectType = "page";
 
-/** What a valid preview token covers: one page or one slot. */
+/** What a valid preview token covers: one page. */
 export interface PreviewAccess {
   subjectType: PreviewSubjectType;
   subjectId: string;

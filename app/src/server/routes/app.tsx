@@ -19,6 +19,7 @@ import {
   slotForm,
   slotHistory,
   slotPublish,
+  slots,
   tags,
 } from "../controllers/cms";
 import { createRouteHandler } from "../utils/route-handler";
@@ -45,20 +46,19 @@ export const appRoutes = {
   "/account/theme": createRouteHandler({
     POST: account.saveTheme,
   }),
-  // The CMS's own surface. /cms sends people to the Pages tree, which lists
-  // the pages and the slots a site published; /cms/slots/:id is the generated
-  // editor for one slot, with publish and history alongside it. Each write is its own path so a refresh repeats a
+  // The CMS's own surface. /cms sends people to the Pages tree. Shared
+  // content (/cms/slots) lists the slots a site published, apart from any
+  // page; /cms/slots/:id is the generated editor for one, with publish and
+  // history alongside it. Each write is its own path so a refresh repeats a
   // redirect, and carries a CSRF token bound to that path.
   "/cms": dashboard.index,
+  "/cms/slots": slots.index,
   "/cms/slots/:id": createRouteHandler({
     GET: slotForm.index,
     POST: slotForm.create,
   }),
   "/cms/slots/:id/publish": createRouteHandler({
     POST: slotPublish.publish,
-  }),
-  "/cms/slots/:id/preview": createRouteHandler({
-    POST: slotPublish.preview,
   }),
   "/cms/slots/:id/restore": createRouteHandler({
     POST: slotPublish.restore,

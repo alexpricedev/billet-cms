@@ -196,7 +196,6 @@ describe("tags", () => {
     const slotId = await seedSlot(connection, {
       name: "home.topic",
       blockName: "topic",
-      page: "home",
     });
 
     const refused = await saveSlotDraft({

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.16.0
+
+**Slots are Shared content, and belong to no page.** A slot is content the site
+reads wherever it needs it: a footer on every page, an email, an error
+message, a line several pages repeat. It now has its own screen, **Shared
+content**, in the CMS sidebar beside Pages, listing every slot in the order the
+site declares them. The Pages screen lists only pages.
+
+- **No page to belong to.** `slot()` takes `label` and `help` only. The `page`
+  option, which grouped slots under the part of the name before the dot, is
+  gone, and so is `SlotDefinition.page`. A slot's name is only a key; name it
+  for what it holds, not where it first appeared.
+- **No preview.** A slot has no one place to show its draft, so the
+  `previewPath` option, the slot editor's Preview button and `getSlot`'s
+  `preview` option are gone: `getSlot` always reads the published revision.
+  A page's preview still renders the page's draft, with its slots as published.
+  Over MCP, `get_preview_url` refuses a slot, and `list_slots` and `get_slot`
+  no longer carry `page` or `previewPath`.
+
+### Breaking changes
+
+- Remove `page` and `previewPath` from every `slot()` call. Passing either
+  throws at startup with the reason, and TypeScript refuses them.
+- Remove `preview` from every `getSlot` call.
+
+**Contract `0.18.0`.** Migration `029` drops `cms_slots.page` and
+`cms_slots.preview_path`, and preview tokens are for pages only. Deploy the CMS
+first: an older site's publish writes columns that are gone.
+
 ## 0.15.0
 
 **Pages is the front of the CMS, and pages nest.** The Content screen is gone:

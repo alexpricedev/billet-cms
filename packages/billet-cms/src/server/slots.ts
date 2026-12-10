@@ -20,11 +20,9 @@
  * Reads are cached in memory and re-checked against `cms_meta.content_version`
  * at most once a second (Q3, `./cache.ts`), one poll shared with the page and
  * media readers, so a publish is visible on the site within seconds and the
- * steady state costs no queries. A valid preview token
- * (`./preview`, Phase 6) bypasses that cache for its own subject only: pass the
- * access `getPreviewAccess` returned to `getSlot` and the slot the token names
- * has its draft read instead, uncached, while every other slot on the page is
- * still served from the cache.
+ * steady state costs no queries. A slot has no preview: it belongs to no page,
+ * so the site may show it anywhere, and a read is always the published
+ * revision.
  */
 import type { SQL } from "bun";
 import { TABLES } from "../contract";
@@ -35,7 +33,6 @@ import {
   type BlockFields,
   blockContentReadSchema,
 } from "../fields/definition";
-import type { PreviewAccess } from "../preview";
 import { validateContent } from "../schema";
 import { ContentCache, readerCacheOptions } from "./cache";
 import { defaultSkipLogger, type SkipLogger } from "./log";
@@ -67,15 +64,6 @@ export interface ContentReaderOptions {
  */
 export interface SlotReadOptions {
   block?: BlockDefinitionShape;
-  /**
-   * The preview access the request carried, from `getPreviewAccess`, or `null`
-   * for a published read. When the token's subject is this slot, the newest
-   * draft is read instead of the published revision, and the read bypasses the
-   * content-version cache for this slot only — every other slot still reads
-   * from it. `null` is accepted so a site can forward the access the catch-all
-   * handed its render function without branching.
-   */
-  preview?: PreviewAccess | null;
 }
 
 export interface ContentReader {
@@ -94,7 +82,7 @@ export interface ContentReader {
   getSlot<T = SlotContent>(name: string): Promise<T | null>;
   getSlot<F extends BlockFields>(
     name: string,
-    options: { block: BlockDefinition<F>; preview?: PreviewAccess | null },
+    options: { block: BlockDefinition<F> },
   ): Promise<BlockContent<F> | null>;
   getSlot<T = SlotContent>(
     name: string,
@@ -134,24 +122,8 @@ interface JoinedSlotRow extends SlotRow {
 }
 
 /**
- * The joined slot row plus the slot's newest revision, in one read.
- *
- * `latest_revision_id`/`latest_content` come from a `LEFT JOIN LATERAL`, so a
- * preview gets the draft it must render without the two extra round trips
- * (newest-revision id, then that revision's content) a cold preview used to pay.
- * The lateral's `ORDER BY` is the same one `latestRevisionId` uses, so the
- * preview reads and the standalone helper cannot drift on which revision is
- * newest.
- */
-interface PreviewSlotRow extends JoinedSlotRow {
-  latest_revision_id: string | null;
-  latest_content: Record<string, unknown> | null;
-}
-
-/**
- * The value the slot cache holds: the published content plus the row id, so a
- * preview can tell whether a token names this slot. `null` (no cache entry at
- * all) means the slot isn't declared.
+ * The value the slot cache holds: the published content plus the row id.
+ * `null` (no cache entry at all) means the slot isn't declared.
  */
 interface CachedSlot {
   slotId: string;
@@ -193,41 +165,6 @@ export const createContentReader = (
     return slots[0] ?? null;
   };
 
-  /**
-   * The slot row, its block type, its published revision and its newest
-   * revision, in one read.
-   *
-   * A preview must reflect the editor's latest save, which the published row
-   * does not carry, so the newest revision is joined in with a `LEFT JOIN
-   * LATERAL` rather than read by a second query. The lateral's ordering matches
-   * `latestRevisionId` exactly (`created_at DESC, id DESC`), so the two agree
-   * on which revision is newest, and a slot with no revision arrives as null
-   * columns rather than a second round trip.
-   */
-  const readPreviewSlotRow = async (
-    name: string,
-  ): Promise<PreviewSlotRow | null> => {
-    const slots = (await sql.unsafe(
-      `SELECT s.id, s.name, s.block_name, s.removed_at, s.published_revision_id,
-              b.name AS block_found, b.json_schema,
-              b.removed_at AS block_removed_at,
-              r.id AS revision_found, r.content,
-              latest.id AS latest_revision_id, latest.content AS latest_content
-       FROM ${TABLES.slots} s
-       LEFT JOIN ${TABLES.blockTypes} b ON b.name = s.block_name
-       LEFT JOIN ${TABLES.revisions} r ON r.id = s.published_revision_id
-       LEFT JOIN LATERAL (
-         SELECT id, content FROM ${TABLES.revisions}
-         WHERE target_type = 'slot' AND target_id = s.id
-         ORDER BY created_at DESC, id DESC
-         LIMIT 1
-       ) latest ON true
-       WHERE s.name = $1`,
-      [name],
-    )) as PreviewSlotRow[];
-    return slots[0] ?? null;
-  };
-
   const loadSlot = async (name: string): Promise<CachedSlot | null> => {
     const slot = await readSlotRow(name);
     if (!slot) return null;
@@ -247,42 +184,10 @@ export const createContentReader = (
   };
 
   /**
-   * Read the draft when the preview token's subject is this slot.
-   *
-   * The joined row carries the block type, the published revision and the
-   * newest revision in one query, so a preview adds one read on top of the
-   * cached lookup that found the slot: `getSlot` first calls `cache.get(name)`
-   * to learn the slot id, which is one `loadSlot` query when the cache is cold,
-   * and then this joined read runs. A cold preview therefore costs two slot
-   * queries, a warm one a single joined read, and neither runs a separate
-   * `cms_revisions` query. The newest revision wins unless it is the published
-   * one, in which case the published content already in the row is reused.
-   */
-  const loadPreviewSlot = async (name: string): Promise<SlotContent | null> => {
-    const slot = await readPreviewSlotRow(name);
-    if (!slot) return null;
-    if (slot.removed_at !== null) {
-      onSkip(`slot "${name}" is no longer declared in the site's templates`);
-      return null;
-    }
-
-    const revisionId = slot.latest_revision_id;
-    if (!revisionId) return null;
-    // Reuse the joined content when the newest revision is also the published
-    // one, rather than reading the same row twice.
-    const content =
-      revisionId === slot.published_revision_id
-        ? slot.content
-        : slot.latest_content;
-    return readSlotRevision(slot, content);
-  };
-
-  /**
    * Validate one stored revision against the block type's published contract.
    *
    * Pure over the joined row and the revision's content: the block-type checks
-   * and the validation the published and preview reads share happen here, with
-   * the same skip messages and in the same order for both.
+   * and the validation happen here, each with its own skip message.
    */
   const readSlotRevision = (
     slot: JoinedSlotRow,
@@ -340,23 +245,7 @@ export const createContentReader = (
       options?: SlotReadOptions,
     ): Promise<T | null> {
       try {
-        // A preview bypasses the cache only for the token's own subject: the
-        // draft must not be served from, or written to, the published cache,
-        // and must reflect the newest save. Every other slot on the page reads
-        // the published value from the cache, so previewing one slot does not
-        // pay an uncached read for the whole page.
-        const preview = options?.preview;
-        let content: SlotContent | null;
-        if (preview?.subjectType === "slot") {
-          const cached = await cache.get(name);
-          content =
-            cached && cached.slotId === preview.subjectId
-              ? await loadPreviewSlot(name)
-              : (cached?.content ?? null);
-        } else {
-          // No preview, or a page's token: every slot reads as published.
-          content = (await cache.get(name))?.content ?? null;
-        }
+        const content = (await cache.get(name))?.content ?? null;
         if (content === null) return null;
 
         // The stored schema is the published contract; the site's own block
@@ -429,12 +318,8 @@ const readerFor = (sql: SQL): ContentReader => {
  *
  * Pass the site's own `block` to have the content parsed against its Zod
  * schema too; the result is typed from that definition, so a render function
- * gets the content its own fields declare.
- *
- * Pass `{ preview }` with the access `getPreviewAccess` returned — or the
- * `null` the catch-all hands a render function — to read the draft a token
- * covers, uncached. Only the token's own slot leaves the cache; any other slot
- * still reads as published. `null` is the published read.
+ * gets the content its own fields declare. A slot read is always the
+ * published revision: a slot has no preview.
  */
 export function getSlot<T = SlotContent>(
   sql: SQL,
@@ -443,7 +328,7 @@ export function getSlot<T = SlotContent>(
 export function getSlot<F extends BlockFields>(
   sql: SQL,
   name: string,
-  options: { block: BlockDefinition<F>; preview?: PreviewAccess | null },
+  options: { block: BlockDefinition<F> },
 ): Promise<BlockContent<F> | null>;
 export function getSlot(
   sql: SQL,

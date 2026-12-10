@@ -8,15 +8,10 @@ import {
 import {
   createCmsPageRoute,
   createCmsPages,
-  createContentReader,
   hashPreviewToken,
   readPreviewAccess,
 } from "@alexpricedev/billet-cms/server";
-import {
-  seedBlockType,
-  seedPageType,
-  seedSlot,
-} from "../../test-utils/content";
+import { seedBlockType, seedPageType } from "../../test-utils/content";
 import { testDatabase } from "../../test-utils/database";
 import { cleanupTestData, seedIdentity } from "../../test-utils/helpers";
 
@@ -32,9 +27,7 @@ import {
   createPage,
   getLatestRevision,
   publishPage,
-  publishSlot,
   savePageDraft,
-  saveSlotDraft,
 } from "./index";
 import {
   buildPreviewUrl,
@@ -64,25 +57,16 @@ const pageContent = (heading: string) => ({
   blocks: [{ type: "hero", heading, body: document }],
 });
 
-const slotContent = (heading: string) => ({ heading, body: document });
-
 const HOUR = 60 * 60 * 1000;
 
 describe("preview tokens", () => {
   let editorId: string;
-  let slotId: string;
   let pageId: string;
 
   beforeEach(async () => {
     await cleanupTestData(connection);
     await seedBlockType(connection, hero);
     await seedPageType(connection, landing);
-    slotId = await seedSlot(connection, {
-      name: "home.hero",
-      blockName: "hero",
-      page: "home",
-      previewPath: "/",
-    });
     editorId = (await seedIdentity(connection, "editor@example.com")).id;
 
     const created = await createPage({
@@ -169,8 +153,8 @@ describe("preview tokens", () => {
   test("an expired token resolves to nothing; a wrong one too", async () => {
     const longAgo = new Date(Date.now() - 2 * HOUR);
     const { rawToken } = await createPreviewToken({
-      subjectType: "slot",
-      subjectId: slotId,
+      subjectType: "page",
+      subjectId: pageId,
       createdBy: editorId,
       now: longAgo,
     });
@@ -290,35 +274,5 @@ describe("preview tokens", () => {
     const liveHtml = await live?.text();
     expect(liveHtml).toContain("<p>Published</p>");
     expect(liveHtml).not.toContain("cms-preview-banner");
-  });
-
-  test("a slot token renders that slot's draft inside the app page", async () => {
-    const saved = await saveSlotDraft({
-      slotId,
-      content: slotContent("Published hero"),
-      baseRevisionId: null,
-      actorId: editorId,
-    });
-    if (!saved.ok) throw new Error("slot save failed");
-    const published = await publishSlot({ slotId });
-    if (!published.ok) throw new Error("slot publish failed");
-    const draft = await saveSlotDraft({
-      slotId,
-      content: slotContent("Draft hero"),
-      baseRevisionId: (await getLatestRevision("slot", slotId))?.id ?? null,
-      actorId: editorId,
-    });
-    if (!draft.ok) throw new Error("slot draft save failed");
-
-    const reader = createContentReader({ sql: connection, onSkip: () => {} });
-
-    expect((await reader.getSlot("home.hero"))?.heading).toBe("Published hero");
-    expect(
-      (
-        await reader.getSlot("home.hero", {
-          preview: { subjectType: "slot", subjectId: slotId },
-        })
-      )?.heading,
-    ).toBe("Draft hero");
   });
 });

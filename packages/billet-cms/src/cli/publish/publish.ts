@@ -81,8 +81,6 @@ interface PageTypeRow extends DefinitionRow {
 
 interface SlotRow extends DefinitionRow {
   block_name: string;
-  page: string;
-  preview_path: string;
   label: string | null;
   help: string | null;
   position: number;
@@ -591,8 +589,6 @@ const slotMatches = (
 ): boolean =>
   row.position === position &&
   row.block_name === definition.blockName &&
-  row.page === definition.page &&
-  row.preview_path === definition.previewPath &&
   (row.label ?? null) === (definition.label ?? null) &&
   (row.help ?? null) === (definition.help ?? null);
 
@@ -602,7 +598,7 @@ const syncSlots = async (
   removedAt: Date,
 ): Promise<SyncResult> => {
   const existing = (await tx.unsafe(
-    `SELECT name, block_name, page, preview_path, label, help, position,
+    `SELECT name, block_name, label, help, position,
             removed_at
      FROM ${TABLES.slots}`,
   )) as SlotRow[];
@@ -613,13 +609,11 @@ const syncSlots = async (
     if (current === undefined) {
       await tx.unsafe(
         `INSERT INTO ${TABLES.slots}
-           (name, block_name, page, preview_path, label, help, position)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+           (name, block_name, label, help, position)
+         VALUES ($1, $2, $3, $4, $5)`,
         [
           definition.name,
           definition.blockName,
-          definition.page,
-          definition.previewPath,
           definition.label ?? null,
           definition.help ?? null,
           position,
@@ -632,14 +626,11 @@ const syncSlots = async (
     ) {
       await tx.unsafe(
         `UPDATE ${TABLES.slots}
-         SET block_name = $1, page = $2, preview_path = $3, label = $4,
-             help = $5, position = $6, removed_at = NULL,
-             updated_at = CURRENT_TIMESTAMP
-         WHERE name = $7`,
+         SET block_name = $1, label = $2, help = $3, position = $4,
+             removed_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE name = $5`,
         [
           definition.blockName,
-          definition.page,
-          definition.previewPath,
           definition.label ?? null,
           definition.help ?? null,
           position,

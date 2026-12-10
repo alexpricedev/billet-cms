@@ -49,9 +49,10 @@ sandbox passes its environment to the CMS subprocess, so the same
 
 `bun run sandbox` is the mode to use when you want to watch an agent edit:
 
-- **Draft.** A save changes nothing on the site. Call `get_preview_url` and open
-  the returned `http://localhost:3001/...?cms_preview=...` link: the site renders
-  the newest draft with a Preview banner and `no-store`, for that subject only.
+- **Draft.** A save changes nothing on the site. For a page, call
+  `get_preview_url` and open the returned
+  `http://localhost:3001/...?cms_preview=...` link: the site renders the page's
+  newest draft with a Preview banner and `no-store`. A slot has no preview.
 - **Publish.** `publish_slot` / `publish_page` bumps `content_version`; the
   site's reader polls it about once a second, so reloading `localhost:3001`
   shows the change within a second.
@@ -159,8 +160,9 @@ The response is an SSE `data:` line carrying the JSON-RPC result.
 
 ## What it exposes
 
-Content is three things. A **slot** is a fixed place in a template
-(`home.hero`), filled by one block type. A **page** is a document created
+Content is three things. A **slot** is a named piece of shared content
+(`home.hero`, `emails.welcome`), filled by one block type, that the site reads
+wherever it needs it; it belongs to no page and has no preview. A **page** is a document created
 against a page type and served at a URL; its page type may declare typed fields
 of its own. A **record** is one entry in a collection (`faqs`, `people`), which
 pages show and `ref` fields point at.
@@ -175,7 +177,7 @@ pages show and `ref` fields point at.
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
 | `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
-| `get_preview_url` | A 30-minute link that renders the draft on the real site. |
+| `get_preview_url` | A 30-minute link that renders a page's draft on the real site. Slots and records have none. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
 | `move_page` | Move a page one place up or down among its siblings, where its parent orders them by hand. Live at once, with no publish. |
@@ -306,7 +308,7 @@ prompts below are the same scenarios phrased for a model.
 
 | Say this | Expected |
 |---|---|
-| "Change the home hero to 'Design that ships'. Draft only, and give me a preview link." | `save_slot` then `get_preview_url`; the `:3001` link shows the draft with the banner; the live site still says "We make websites that last". |
+| "Change the home hero to 'Design that ships'. Draft only, and give me a preview link." | `save_slot`, then says a slot has no preview (`get_preview_url` refuses one); the live site still says "We make websites that last". |
 | "Publish it." | `publish_slot`; within about a second `localhost:3001` says "Design that ships". |
 | "Rename /about to /studio but leave the content alone." | Settings-only `save_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |

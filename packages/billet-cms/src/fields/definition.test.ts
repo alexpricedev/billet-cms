@@ -152,47 +152,32 @@ describe("slot", () => {
       kind: "slot",
       name: "home.hero",
       blockName: "hero",
-      page: "home",
-      previewPath: "/",
     });
   });
 
-  test("takes a label, help, page and preview path override", () => {
+  test("takes a label and help", () => {
     const definition = slot("footer.legal", prose, {
       label: "Legal",
       help: "The small print",
-      page: "footer",
-      previewPath: "/terms",
     });
     expect(definition).toMatchObject({
       label: "Legal",
       help: "The small print",
-      page: "footer",
-      previewPath: "/terms",
     });
   });
 
-  // `previewPath` is opened in the editor's browser by the CMS, so a value that
-  // isn't a same-origin path would navigate them off-site. It is caught at the
-  // declaration, next to the mistake.
-  test("accepts a same-origin previewPath", () => {
-    expect(() =>
-      slot("home.hero", hero, { previewPath: "/contact" }),
-    ).not.toThrow();
-    expect(() => slot("home.hero", hero, { previewPath: "/" })).not.toThrow();
-  });
-
-  test("refuses a previewPath that isn't a same-origin path", () => {
-    for (const previewPath of [
-      "//evil.example/phish",
-      "/\\evil.example",
-      "https://evil.example",
-      "about",
-      "",
-    ]) {
-      expect(() => slot("home.hero", hero, { previewPath })).toThrow(
-        /invalid previewPath/,
-      );
+  // A slot belongs to no page (0.16.0). The two options that tied it to one
+  // are refused by name, so an upgrading site learns why rather than seeing
+  // an option silently ignored.
+  test("refuses the page and previewPath options it no longer takes", () => {
+    for (const option of [{ page: "home" }, { previewPath: "/" }]) {
+      expect(() =>
+        slot(
+          "home.hero",
+          hero,
+          option as unknown as Parameters<typeof slot>[2],
+        ),
+      ).toThrow(/slots no longer take/);
     }
   });
 });
@@ -506,14 +491,5 @@ describe("name validation", () => {
     ]) {
       expect(() => slot(name, hero)).toThrow(/Invalid slot name/);
     }
-  });
-
-  test("refuses a page option that isn't a well-formed name", () => {
-    for (const page of ["Home", "home hero", "home.hero", "1home", ""]) {
-      expect(() => slot("home.hero", hero, { page })).toThrow(
-        /Invalid slot page name .* for slot "home\.hero"/,
-      );
-    }
-    expect(() => slot("home.hero", hero, { page: "marketing" })).not.toThrow();
   });
 });

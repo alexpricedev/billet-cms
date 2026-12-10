@@ -59,7 +59,6 @@ describe("content write layer", () => {
     slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
   });
@@ -135,7 +134,6 @@ describe("content write layer", () => {
     const bannerSlot = await seedSlot(db, {
       name: "home.banner",
       blockName: "banner",
-      page: "home",
     });
 
     const result = await saveSlotDraft({

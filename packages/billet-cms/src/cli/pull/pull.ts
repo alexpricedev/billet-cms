@@ -177,11 +177,11 @@ export const applyExport = async (
     for (const slot of document.slots) {
       await tx`
         INSERT INTO cms_slots
-          (id, name, block_name, page, preview_path, label, help,
+          (id, name, block_name, label, help,
            published_revision_id, created_at, updated_at)
         VALUES (
-          ${slot.id}, ${slot.name}, ${slot.blockName}, ${slot.page},
-          ${slot.previewPath}, ${slot.label}, ${slot.help},
+          ${slot.id}, ${slot.name}, ${slot.blockName},
+          ${slot.label}, ${slot.help},
           ${slot.publishedRevisionId}, ${new Date(slot.createdAt)},
           ${new Date(slot.updatedAt)}
         )

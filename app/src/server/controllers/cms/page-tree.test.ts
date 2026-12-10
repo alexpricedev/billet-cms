@@ -23,6 +23,7 @@ import { createAuthenticatedSession } from "../../services/sessions";
 import { createBunRequest } from "../../test-utils/bun-request";
 import { dashboard } from "./dashboard";
 import { pages } from "./pages";
+import { slots } from "./slots";
 
 const ORIGIN = process.env.APP_URL as string;
 
@@ -95,38 +96,50 @@ describe("The Pages front door", () => {
     expect(res.headers.get("location")).toBe("/cms/pages");
   });
 
-  test("lists slots under Site-wide in config order, without removed ones", async () => {
-    await seedSlot(db, {
+  test("lists slots on Shared content in config order, without removed ones", async () => {
+    const footerId = await seedSlot(db, {
       name: "site.footer",
       blockName: "hero",
-      page: "site",
       label: "Footer",
       position: 1,
     });
     await seedSlot(db, {
       name: "site.header",
       blockName: "hero",
-      page: "site",
       label: "Header",
       position: 0,
     });
     const goneId = await seedSlot(db, {
       name: "site.banner",
       blockName: "hero",
-      page: "site",
       label: "Banner",
       position: 2,
     });
     await db`UPDATE cms_slots SET removed_at = now() WHERE id = ${goneId}`;
 
-    const html = await (await pages.index(get("/cms/pages"))).text();
+    const html = await (await slots.index(get("/cms/slots"))).text();
 
-    expect(html).toContain("Site-wide");
     expect(titlesInOrder(html, ["Footer", "Header"])).toEqual([
       "Header",
       "Footer",
     ]);
+    expect(html).toContain(`href="/cms/slots/${footerId}"`);
+    expect(html).toContain("Never published");
     expect(html).not.toContain("Banner");
+  });
+
+  // A slot belongs to no page, so the Pages tree no longer lists any.
+  test("Pages lists no slots", async () => {
+    await seedSlot(db, {
+      name: "site.footer",
+      blockName: "hero",
+      label: "Footer",
+    });
+
+    const html = await (await pages.index(get("/cms/pages"))).text();
+
+    expect(html).not.toContain("Site-wide");
+    expect(html).not.toContain(">Footer</a>");
   });
 
   test("moves a page among its siblings, and the list follows", async () => {

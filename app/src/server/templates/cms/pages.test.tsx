@@ -6,7 +6,6 @@ import {
   type PageRecord,
   type PageState,
   type PageTypeRecord,
-  type SlotRecord,
 } from "../../services/content";
 import type { User } from "../../services/users";
 import { PagesList } from "./pages";
@@ -84,8 +83,6 @@ const render = (
       }))}
       pageTypes={pageTypes}
       pageStates={new Map<string, PageState>()}
-      slotGroups={[]}
-      slotStates={new Map()}
       redirects={[]}
       moveCsrfToken="tok"
       {...props}
@@ -165,23 +162,12 @@ describe("PagesList", () => {
     expect(html).toContain("cms-slot-state-live");
   });
 
-  test("lists slots under Site-wide, in the order given", () => {
-    const slot = (id: string, name: string, label: string): SlotRecord =>
-      ({ id, name, label, page: "site" }) as unknown as SlotRecord;
-    const html = render([about], {
-      slotGroups: [
-        {
-          page: "site",
-          slots: [
-            slot("s2", "site.header", "Header"),
-            slot("s1", "site.footer", "Footer"),
-          ],
-        },
-      ],
-    });
+  // Slots belong to no page, so they live on Shared content, not here.
+  test("lists no slots", () => {
+    const html = render([about]);
 
-    expect(html).toContain('id="site-wide"');
-    expect(html.indexOf(">Header<")).toBeLessThan(html.indexOf(">Footer<"));
+    expect(html).not.toContain("Site-wide");
+    expect(html).not.toContain('href="/cms/slots/');
   });
 
   test("keeps the redirects and page types sections after the tree", () => {

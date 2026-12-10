@@ -19,8 +19,7 @@ import { createSite, type E2eSite } from "./site.ts";
  * The end-to-end suite: the ticket's Done when, as an automated test.
  *
  * A fresh site publishes its definitions, an admin signs in to the CMS, edits a
- * slot's content and an image, previews the draft, publishes it, and sees it
- * live on the site — which keeps serving after the CMS process is stopped. The
+ * slot's content and an image, publishes it, and sees it live on the site — which keeps serving after the CMS process is stopped. The
  * CMS runs as a real subprocess; the site is a real `Bun.serve` on a real port.
  * Nothing here calls the CMS's services directly: the CMS is driven over HTTP,
  * as an editor's browser would.
@@ -341,12 +340,11 @@ afterAll(async () => {
   await ctx.sql.end();
 });
 
-/** GET the slot editor page and pull out the three CSRF tokens it carries. */
+/** GET the slot editor page and pull out the two CSRF tokens it carries. */
 const openSlotForm = async (): Promise<{
   html: string;
   saveCsrf: string;
   publishCsrf: string;
-  previewCsrf: string;
   baseRevision: string;
   latestRevision: string;
 }> => {
@@ -357,7 +355,6 @@ const openSlotForm = async (): Promise<{
     html,
     saveCsrf: csrfFor(html, `/cms/slots/${ctx.slotId}`),
     publishCsrf: csrfFor(html, `/cms/slots/${ctx.slotId}/publish`),
-    previewCsrf: csrfFor(html, `/cms/slots/${ctx.slotId}/preview`),
     baseRevision: attr(html, "base_revision"),
     latestRevision: attr(html, "revision"),
   };
@@ -546,7 +543,7 @@ describe("the ticket's Done when, end to end", () => {
     expect(form.html).toContain("Photo");
   }, 30_000);
 
-  test("an editor saves content and an image, previews the draft, publishes, and the site renders it", async () => {
+  test("an editor saves content and an image, publishes, and the site renders it", async () => {
     // 1. Save and publish a first draft.
     await saveDraft("Published heading");
     await publishLatest();
@@ -560,32 +557,7 @@ describe("the ticket's Done when, end to end", () => {
     ctx.site.invalidate();
     expect(await siteHtml()).toContain("Published heading");
 
-    // 3. Preview the draft: a token row, opened as a real site URL.
-    const form = await openSlotForm();
-    const preview = await cmsFetch(
-      `/cms/slots/${ctx.slotId}/preview`,
-      {
-        method: "POST",
-        headers: {
-          Origin: ctx.cmsUrl,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: new URLSearchParams({ _csrf: form.previewCsrf }),
-      },
-      ctx.cookie,
-    );
-    expect(preview.status).toBe(303);
-    const location = preview.headers.get("location");
-    expect(location).toContain(`${ctx.siteUrl}/?cms_preview=`);
-
-    const previewed = await fetch(location as string);
-    expect(previewed.status).toBe(200);
-    expect(previewed.headers.get("cache-control")).toBe("no-store");
-    const previewHtml = await previewed.text();
-    expect(previewHtml).toContain("Draft heading");
-    expect(previewHtml).toContain("showing unpublished draft content");
-
-    // 4. Publish the draft; the site picks it up.
+    // 3. Publish the draft; the site picks it up.
     await publishLatest();
     ctx.site.invalidate();
     expect(await siteHtml()).toContain("Draft heading");

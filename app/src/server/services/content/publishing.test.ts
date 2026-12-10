@@ -73,7 +73,6 @@ describe("publishing", () => {
     slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
   });
@@ -218,7 +217,6 @@ describe("publishing", () => {
     const legacySlot = await seedSlot(db, {
       name: "home.legacy-cta",
       blockName: "legacy-cta",
-      page: "home",
     });
     const revision = await createRevision({
       targetType: "slot",
@@ -254,7 +252,6 @@ describe("history and restore", () => {
     slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
     otherId = (await seedIdentity(db, "other@example.com")).id;
@@ -497,7 +494,6 @@ describe("history and restore", () => {
     const otherSlotId = await seedSlot(db, {
       name: "home.other",
       blockName: "hero",
-      page: "home",
     });
     const otherSlotRevision = await createRevision({
       targetType: "slot",

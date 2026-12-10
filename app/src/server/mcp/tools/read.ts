@@ -133,7 +133,6 @@ export const registerReadTools = (
         identity: actor ? { email: actor.email, role: actor.role } : null,
         slots: slotPage.items.map((slot) => ({
           name: slot.name,
-          page: slot.page,
           label: slot.label,
           blockType: slot.blockName,
           state: slotStates.get(slot.id)?.kind ?? "never",
@@ -205,12 +204,8 @@ export const registerReadTools = (
     {
       title: "List slots",
       description:
-        "List the content slots the site's templates declared, with whether each is live, has a draft, or was never published.",
+        "List the slots (shared content) the site declared, in its order, with whether each is live, has a draft, or was never published. A slot belongs to no page: the site may show it anywhere, or use it outside a page (an email, an error message).",
       inputSchema: z.object({
-        page: z
-          .string()
-          .optional()
-          .describe("Filter by the slot's page group."),
         limit: z.number().int().min(1).max(100).default(50),
         offset: z.number().int().min(0).default(0),
       }),
@@ -220,24 +215,19 @@ export const registerReadTools = (
         openWorldHint: false,
       },
     },
-    async ({ page, limit, offset }) => {
+    async ({ limit, offset }) => {
       const [slots, states] = await Promise.all([
         listSlots(),
         listSlotStates(),
       ]);
-      const filtered = page
-        ? slots.filter((slot) => slot.page === page)
-        : slots;
-      const result = paginate(filtered, limit, offset);
+      const result = paginate(slots, limit, offset);
 
       return okResult({
         slots: result.items.map((slot) => ({
           id: slot.id,
           name: slot.name,
-          page: slot.page,
           label: slot.label,
           blockType: slot.blockName,
-          previewPath: slot.previewPath,
           state: states.get(slot.id)?.kind ?? "never",
           removed: slot.removedAt !== null,
         })),
@@ -296,11 +286,9 @@ export const registerReadTools = (
         slot: {
           id: slot.id,
           name: slot.name,
-          page: slot.page,
           label: slot.label,
           help: slot.help,
           blockType: slot.blockName,
-          previewPath: slot.previewPath,
           state: stateOf(slot.publishedRevisionId, latest),
           baseRevisionId: latest?.id ?? null,
           publishedRevisionId: slot.publishedRevisionId,
@@ -591,7 +579,7 @@ export const registerReadTools = (
     {
       title: "Get preview URL",
       description:
-        "Mint a 30-minute preview link that renders the current draft of a slot or a page on the real site. Show it to the person instead of publishing. Records have no preview: a collection is data many pages render, so check a record through the page or slot that shows it.",
+        "Mint a 30-minute preview link that renders the current draft of a page on the real site. Show it to the person instead of publishing. Slots (shared content) and records have no preview: neither belongs to one page, so the site may show them anywhere.",
       inputSchema: z.object({
         target: z.enum(["slot", "page"]),
         handle: z
@@ -606,6 +594,12 @@ export const registerReadTools = (
       },
     },
     async ({ target, handle }) => {
+      if (target === "slot") {
+        return errorResult(
+          "Slots have no preview: shared content belongs to no page, so there is no one place to show its draft. Publish it, or check it where the site shows it.",
+          { reason: "invalid" },
+        );
+      }
       const subject = await resolveTarget(target, handle);
       if (!subject) {
         return errorResult(`No ${target} for "${handle}".`, {
@@ -613,10 +607,7 @@ export const registerReadTools = (
         });
       }
 
-      const path =
-        target === "slot"
-          ? (subject as SlotRecord).previewPath
-          : (subject as PageRecord).url;
+      const path = (subject as PageRecord).url;
       const token = await createPreviewToken({
         subjectType: target,
         subjectId: subject.id,

@@ -14,8 +14,8 @@
  * process is stopped.
  *
  * Preview rides on the same handlers: a valid `?cms_preview=` token makes
- * `getSlot` and `getPage` read the newest draft, and `applyPreview` adds the
- * banner and the no-cache headers.
+ * `getPage` read that page's newest draft, and `applyPreview` adds the banner
+ * and the no-cache headers. Slots always read as published.
  */
 import {
   createDiskStorage,
@@ -32,15 +32,12 @@ import type {
   CmsPageBlock,
   CmsPagesReader,
   ContentReader,
-  PreviewAccess,
 } from "../packages/billet-cms/src/server/index.ts";
 import {
-  applyPreview,
   createCmsMedia,
   createCmsPageRoute,
   createCmsPages,
   createContentReader,
-  getPreviewAccess,
   renderCmsImage,
   renderCmsVideo,
   renderRichText,
@@ -295,20 +292,15 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
     }
   };
 
-  /** The footer slot, on every page. A draft only shows for its own preview. */
-  const renderFooter = async (
-    preview: PreviewAccess | null,
-  ): Promise<string> => {
-    const content = await reader.getSlot("footer.cta", { block: cta, preview });
+  /** The footer slot, on every page. */
+  const renderFooter = async (): Promise<string> => {
+    const content = await reader.getSlot("footer.cta", { block: cta });
     return content ? await renderBlock({ type: "cta", ...content }) : "";
   };
 
-  /**
-   * Render the home slot, reading the draft when the request carries a valid
-   * preview token (`null` is the published read).
-   */
-  const renderHome = async (preview: PreviewAccess | null): Promise<string> => {
-    const content = await reader.getSlot("home.hero", { block: hero, preview });
+  /** Render the home slot. */
+  const renderHome = async (): Promise<string> => {
+    const content = await reader.getSlot("home.hero", { block: hero });
     if (!content) return "<h1 data-heading>No content</h1>";
     return await renderBlock({ type: "hero", ...content });
   };
@@ -316,13 +308,13 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
   const pageRoute = createCmsPageRoute({
     sql,
     reader: pagesReader,
-    render: async (page, { preview }) => {
+    render: async (page) => {
       const blocks = await Promise.all(page.blocks.map(renderBlock));
       return html(
         layout(
           page.title,
           `<h1 data-page-title>${escapeHtml(page.title)}</h1>${blocks.join("")}`,
-          await renderFooter(preview),
+          await renderFooter(),
         ),
       );
     },
@@ -365,11 +357,9 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
     }
 
     if (url.pathname === "/") {
-      const preview = await getPreviewAccess(sql, req);
-      const body = await renderHome(preview);
-      const footer = await renderFooter(preview);
-      const response = html(layout("Northwind Studio", body, footer));
-      return applyPreview(response, preview);
+      const body = await renderHome();
+      const footer = await renderFooter();
+      return html(layout("Northwind Studio", body, footer));
     }
 
     // Redirects, then published pages (and previewed drafts).

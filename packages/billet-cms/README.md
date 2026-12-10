@@ -330,7 +330,7 @@ as an id, and outside a preview only *published* pages resolve — a link to a
 draft returns `null`, so the site renders no button and the editor sees a
 preview with its buttons missing. With valid preview access a link to an
 unpublished page resolves to that page's URL, including a link to the page being
-previewed. Any valid access (a page's or a slot's token) resolves every draft,
+previewed. Any valid access resolves every draft,
 so a cross-link between two drafts has an href; following it still needs the
 target's own token or it 404s, which is more honest than a missing button. A
 published target keeps resolving from the published route cache; a draft costs
@@ -344,17 +344,14 @@ why, and a time they can compare against the save they remember making turns a
 mystery into an explanation. A site that forwards or fakes an access without it
 gets the undated banner.
 
-A slot has no URL of its own, so it declares the site path whose Preview opens
-it, and the CMS opens that page:
+Only pages preview. A slot belongs to no page (the site may show it anywhere,
+or outside a page altogether, in an email or an error message), so there is no
+one place to show its draft, and `getSlot` always reads the published
+revision. Records are the same.
 
-```ts
-export const homeHero = slot("home.hero", hero, { previewPath: "/" });
-```
-
-The catch-all (`createCmsPageRoute`) does this for a CMS-served page: it hands
-its `render` function `{ preview, req }`, so a page that also mounts a slot can
-forward the access and show that slot's draft inside it. Forward it to
-`resolveLink` as well, or the previewed page's draft links stay `null`.
+The catch-all (`createCmsPageRoute`) hands its `render` function
+`{ preview, req }`. Forward the access to `resolveLink`, or the previewed
+page's draft links stay `null`.
 
 ## Images
 
@@ -433,7 +430,7 @@ auto-install peers leaves it out, and the server will not boot without it.
      { heading: text({ max: 80, label: "Heading" }), photo: image() },
      (content) => `<h1>${content.heading}</h1>`,
    );
-   export const homeHero = slot("home.hero", hero, { previewPath: "/" });
+   export const homeHero = slot("home.hero", hero, { label: "Home hero" });
    export const landing = pageType("landing", {
      allowedBlocks: [hero],
      limits: { hero: { max: 1 } },

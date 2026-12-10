@@ -123,17 +123,14 @@ describe("saveSlotDraft and the video field", () => {
     slotId = await seedSlot(db, {
       name: "home.clip",
       blockName: "clip",
-      page: "home",
     });
     gallerySlotId = await seedSlot(db, {
       name: "home.gallery",
       blockName: "gallery",
-      page: "home",
     });
     featureSlotId = await seedSlot(db, {
       name: "home.feature",
       blockName: "feature",
-      page: "home",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
   });
@@ -443,7 +440,6 @@ describe("the MCP write tools and the video field", () => {
     slotId = await seedSlot(db, {
       name: "home.clip",
       blockName: "clip",
-      page: "home",
     });
   });
 

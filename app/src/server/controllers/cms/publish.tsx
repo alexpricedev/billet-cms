@@ -12,7 +12,6 @@ import {
 import { render404 } from "../../utils/errors";
 import { redirect } from "../../utils/response";
 import { nonEmpty, UUID_PATTERN, warningsParam } from "./params";
-import { previewRedirect } from "./preview";
 import { renderSlotForm } from "./slot";
 
 /**
@@ -23,42 +22,6 @@ import { renderSlotForm } from "./slot";
  * path — a token minted for the form can't be replayed against publish.
  */
 export const slotPublish = {
-  /**
-   * Mint a preview token and open the slot's page on the site with it.
-   *
-   * A slot has no URL of its own: it is rendered inside one of the site's own
-   * pages, so the slot is declared with a `previewPath` (publish writes it to
-   * `cms_slots.preview_path`) and the CMS opens that path. The plugin then
-   * renders this slot's draft inside the page it already renders.
-   */
-  async preview(req: BunRequest): Promise<Response> {
-    const authRedirect = await requireAuth(req);
-    if (authRedirect) return authRedirect;
-
-    const ctx = await getSessionContext(req);
-    if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
-
-    const slotId = (req.params as { id: string }).id;
-    if (!UUID_PATTERN.test(slotId)) return render404();
-
-    const csrf = await checkCsrf(req, {
-      method: "POST",
-      path: `/cms/slots/${slotId}/preview`,
-    });
-    if (!csrf.ok) return csrf.response;
-
-    const slot = await getSlotById(slotId);
-    if (!slot) return render404();
-
-    return previewRedirect({
-      subjectType: "slot",
-      subjectId: slot.id,
-      path: slot.previewPath,
-      createdBy: ctx.user.id,
-      returnTo: `/cms/slots/${slot.id}`,
-    });
-  },
-
   /** Make a draft the revision the site renders, refusing if a newer one exists. */
   async publish(req: BunRequest): Promise<Response> {
     const authRedirect = await requireAuth(req);

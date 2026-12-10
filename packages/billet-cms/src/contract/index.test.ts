@@ -25,10 +25,11 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.17.0 nests pages: an older CMS has no `children` or `position` columns
-  // for this publish to write, so both sides move together.
-  test("is the version with nested pages", () => {
-    expect(CONTRACT_VERSION).toBe("0.17.0");
+  // 0.18.0 unpins slots: an older CMS still has the `page` and
+  // `preview_path` columns this publish no longer writes, so both sides move
+  // together.
+  test("is the version with unpinned slots", () => {
+    expect(CONTRACT_VERSION).toBe("0.18.0");
   });
 });
 

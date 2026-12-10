@@ -467,7 +467,6 @@ describe("refs in a slot", () => {
     const slotId = await seedSlot(db, {
       name: "about.team",
       blockName: "team",
-      page: "about",
     });
     const ada = await createPerson("Ada");
     const event = "66666666-6666-4666-8666-666666666666";
