@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0
+
+**An MCP client can create a page.** The new `create_page` tool makes an empty
+page of a published page type at a new URL, with its title and SEO
+description, the way the editor's New page form does. The page has no draft
+and isn't live: `save_page` with `baseRevisionId: null` gives it blocks, and
+`publish_page` puts it on the site. A URL another page holds, or a page type
+the site never published, is refused with the reason. Before this, a script
+loading a site's pages had to wait for someone to make each page by hand.
+
+Nothing in the plugin's exports changes, and the contract version stays
+`0.16.0`; this release is the CMS side, so deploy the CMS to use it.
+
 ## 0.13.0
 
 **A ref picker shows each record's tags, and its search finds them.** Over a
