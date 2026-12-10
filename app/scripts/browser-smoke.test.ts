@@ -584,7 +584,8 @@ describe("browser smoke", () => {
     await clickThrough("form button.login-submit");
 
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    expect(signedIn).toContain("Content");
+    // /cms opens Pages, with the slots under Site-wide.
+    expect(signedIn).toContain("Site-wide");
     expect(signedIn).toContain("Hero");
 
     // `view.url` can lag a form POST redirect in Bun.WebView, so read the live
@@ -674,8 +675,8 @@ describe("browser smoke", () => {
   });
 
   test("the Pages list spaces every group heading from the group above", async () => {
-    // Continues signed in from the journey above. Three groups in display
-    // order: the seeded section, then the page-type fallbacks.
+    // Continues signed in from the journey above. Two groups in display
+    // order: the seeded section, then "Other pages".
     await goto(`${CMS_BASE}/cms/pages`);
 
     // For every group heading after the first, the gap from the previous
@@ -696,15 +697,13 @@ describe("browser smoke", () => {
               .slice(1)
               .map((group, index) => {
                 const cards = groups[index].querySelectorAll(
-                  ".cms-page-list-item",
+                  ".cms-tree-row",
                 );
                 const lastCard = cards[cards.length - 1];
                 const heading = group.querySelector(
                   ".cms-page-group-heading",
                 );
-                const firstCard = group.querySelector(
-                  ".cms-page-list-item",
-                );
+                const firstCard = group.querySelector(".cms-tree-row");
                 if (!lastCard || !heading || !firstCard) return null;
                 const above =
                   heading.getBoundingClientRect().top -
@@ -729,7 +728,7 @@ describe("browser smoke", () => {
       await view.resize(width, height);
       const measured = await until(
         measure,
-        (value) => value.width === width && value.pairs.length === 2,
+        (value) => value.width === width && value.pairs.length === 1,
       );
       for (const pair of measured.pairs) {
         // `--space-8` (32px) above a later heading, and at least twice the
@@ -1267,7 +1266,8 @@ describe("browser smoke", () => {
 
     await clickThrough("form button.login-submit");
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    expect(signedIn).toContain("Content");
+    // /cms opens Pages, with the slots under Site-wide.
+    expect(signedIn).toContain("Site-wide");
 
     // `view.url` can lag the form POST above, so read the live document.
     const url = await view.evaluate<string>("location.href");
