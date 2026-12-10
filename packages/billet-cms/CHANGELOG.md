@@ -31,6 +31,11 @@ the site declares them; slots a deploy removed are no longer listed.
 - **A block with no fields** shows a line saying the site draws it, so a
   section that is all code (a calculator, a search) can still be placed,
   moved and removed on a page.
+- **MCP sees the tree.** `get_context` and `list_pages` list pages in the
+  tree's order with each page's `parent` (and `list_pages` its `position`, and
+  an `under` filter); page types carry their `children` rules. The new
+  `move_page` tool moves a page up or down among its siblings, as the arrows
+  do.
 
 **Contract `0.17.0`.** Migration `028` adds `cms_page_types.children`,
 `cms_pages.position` and `cms_slots.position`. Deploy the CMS first: a site on

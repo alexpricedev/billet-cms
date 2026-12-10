@@ -239,4 +239,54 @@ describe("save_page", () => {
       '\\"nope\\" is not published',
     );
   });
+
+  // An agent sees the tree the Pages screen shows, and reorders it the same way.
+  test("list_pages gives the tree's order and parents, and move_page reorders siblings", async () => {
+    for (const [url, title] of [
+      ["/", "Home"],
+      ["/zebra", "Zebra"],
+      ["/apple", "Apple"],
+      ["/apple/pie", "Pie"],
+    ])
+      await createPage({ pageType: "landing", url, title });
+
+    const list = async (args: Record<string, unknown> = {}) => {
+      const { result } = await callTool("list_pages", args);
+      if (!result) throw new Error("list_pages returned no result");
+      return (
+        result.structuredContent as {
+          pages: { url: string; parent: string | null }[];
+        }
+      ).pages;
+    };
+
+    expect(await list()).toEqual([
+      expect.objectContaining({ url: "/", parent: null }),
+      expect.objectContaining({ url: "/apple", parent: null }),
+      expect.objectContaining({ url: "/apple/pie", parent: "/apple" }),
+      expect.objectContaining({ url: "/zebra", parent: null }),
+    ]);
+    expect((await list({ under: "/apple" })).map((p) => p.url)).toEqual([
+      "/apple/pie",
+    ]);
+
+    const moved = await callTool("move_page", {
+      url: "/zebra",
+      direction: "up",
+    });
+    expect(moved.result?.isError).toBeUndefined();
+    expect((await list()).map((p) => p.url)).toEqual([
+      "/",
+      "/zebra",
+      "/apple",
+      "/apple/pie",
+    ]);
+
+    const first = await callTool("move_page", {
+      url: "/zebra",
+      direction: "up",
+    });
+    expect(first.result?.isError).toBe(true);
+    expect(JSON.stringify(first.result)).toContain("already first");
+  });
 });
