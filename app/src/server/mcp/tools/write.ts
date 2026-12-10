@@ -26,6 +26,7 @@ import {
   getSlotById,
   getSlotByName,
   listBlockTypes,
+  movePage,
   normaliseBlockContent,
   type PageBlock,
   type PageRecord,
@@ -407,7 +408,7 @@ export const registerWriteTools = (
     {
       title: "Create page",
       description:
-        "Create an empty page of a published page type at a new URL. It has no draft and is not live: call save_page with baseRevisionId null to give it blocks, then publish_page.",
+        "Create an empty page of a published page type at a new URL. It has no draft and is not live: call save_page with baseRevisionId null to give it blocks, then publish_page. The URL places it: it sits under the nearest page its URL starts with, and a page type that lists its `children` takes only those types under it.",
       inputSchema: z.object({
         pageType: z.string().min(1).describe("Page type, by name."),
         url: z.string().min(1).describe("The page's URL, e.g. /about."),
@@ -445,6 +446,42 @@ export const registerWriteTools = (
           );
         }
         return okResult({ ok: true, page: summarizePage(result.page) });
+      }),
+  );
+
+  server.registerTool(
+    "move_page",
+    {
+      title: "Move page",
+      description:
+        "Move a page one place up or down among the pages beside it in the Pages tree, as the arrows on the Pages screen do. Only where its parent orders its children by hand: a parent ordered by title or date, or a page already first or last, is refused. Live at once, with no publish.",
+      inputSchema: z.object({
+        id: z.string().optional().describe("Page id."),
+        url: z.string().optional().describe("Page URL, e.g. /about."),
+        direction: z.enum(["up", "down"]),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ id, url, direction }) =>
+      guard("move_page", async () => {
+        const page = await findPage({ id, url });
+        if (!page) {
+          return errorResult("No page with that id or URL.", {
+            reason: "not-found",
+          });
+        }
+        if (!(await movePage(page.id, direction))) {
+          return errorResult(
+            `${page.title} can't move ${direction}: it is already ${direction === "up" ? "first" : "last"}, or the page above it orders its pages by title or date.`,
+            { reason: "invalid" },
+          );
+        }
+        return okResult({ ok: true, page: summarizePage(page) });
       }),
   );
 

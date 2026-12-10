@@ -240,6 +240,45 @@ describe("a page type's own fields", () => {
     ).rejects.toThrow('has no field "venue"');
   });
 
+  test("listPages under a page returns its children in the order it sets", async () => {
+    await seedPageType(
+      connection,
+      pageType("listing", {
+        allowedBlocks: [prose],
+        children: { order: "title" },
+      }),
+    );
+    const parent = await createPage({
+      pageType: "listing",
+      url: "/events",
+      title: "Events",
+    });
+    expect(parent.ok).toBe(true);
+    await live("/events/zebra", {});
+    await live("/events/aardvark", {});
+    await live("/elsewhere", {});
+
+    const read = reader();
+    const under = await read.listPages({ type: "event", under: "/events" });
+    expect(under.pages.map((page) => page.url)).toEqual([
+      "/events/aardvark",
+      "/events/zebra",
+    ]);
+
+    // Without a rule the order is the manual one: moved pages first.
+    await connection`UPDATE cms_page_types SET children = NULL WHERE name = 'listing'`;
+    await connection`UPDATE cms_pages SET position = 1 WHERE url = '/events/zebra'`;
+    await connection`UPDATE cms_meta SET content_version = content_version + 1`;
+    const manual = await reader().listPages({
+      type: "event",
+      under: "/events/",
+    });
+    expect(manual.pages.map((page) => page.url)).toEqual([
+      "/events/zebra",
+      "/events/aardvark",
+    ]);
+  });
+
   test("a page preview lists that page's draft fields", async () => {
     const pageId = await live("/moved", {
       start: "2026-01-01T10:00",

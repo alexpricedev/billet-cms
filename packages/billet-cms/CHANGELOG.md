@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.15.0
+
+**Pages is the front of the CMS, and pages nest.** The Content screen is gone:
+`/cms` now opens **Pages**, which lists every page as a tree nested by URL
+(`/blog/launch` sits under `/blog`), with the home page first. Each row shows
+the page's type and whether it is live, a draft or never published, and a
+branch of more than ten pages starts folded. Slots, the parts of a site that
+are no one page, are listed below the tree under **Site-wide**, in the order
+the site declares them; slots a deploy removed are no longer listed.
+
+- **Editors set the order.** In a manual order (the top level, and under any
+  page whose type sets no other), every row has Move up and Move down. The
+  order is stored on the page (`cms_pages.position`), moves the site's cache,
+  and is the order `listPages({ under })` returns. Export and pull carry it.
+- **`pageType(name, { children })`** sets the rules for the pages under a page
+  of that type: `allowed`, the page types that may go there (definitions, or
+  names), and `order`, one of `manual` (the default), `title`, `newest` or
+  `oldest`. A page of another type is refused at that URL with the reason, in
+  the editor and over MCP. Publish refuses an `allowed` type it doesn't
+  declare.
+- **Add page here.** A page that takes children has an *Add page here* link:
+  the new-page form starts the URL under it and offers only the types it
+  allows.
+- **`listPages(sql, { type, under })`** reads only the pages beneath a path,
+  in the parent's order unless an `orderBy` is given: a blog index lists its
+  posts in one call.
+- **Slots keep the site's order.** `cms_slots.position` is the slot's place in
+  the config's `slots` array.
+- **A block with no fields** shows a line saying the site draws it, so a
+  section that is all code (a calculator, a search) can still be placed,
+  moved and removed on a page.
+- **MCP sees the tree.** `get_context` and `list_pages` list pages in the
+  tree's order with each page's `parent` (and `list_pages` its `position`, and
+  an `under` filter); page types carry their `children` rules. The new
+  `move_page` tool moves a page up or down among its siblings, as the arrows
+  do.
+
+**Contract `0.17.0`.** Migration `028` adds `cms_page_types.children`,
+`cms_pages.position` and `cms_slots.position`. Deploy the CMS first: a site on
+this version refuses to publish to an older CMS, which has no columns for what
+it writes.
+
 ## 0.14.0
 
 **An MCP client can create a page.** The new `create_page` tool makes an empty

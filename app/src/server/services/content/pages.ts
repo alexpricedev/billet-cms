@@ -25,6 +25,7 @@ import type { SQL } from "bun";
 import { UUID_PATTERN } from "../../utils/uuid";
 import { db } from "../database";
 import { getPageTypeByName, type PageTypeRecord } from "./definitions";
+import { placementIssue } from "./page-tree";
 import { bumpContentVersion } from "./publishing";
 
 export interface PageRecord {
@@ -44,6 +45,11 @@ export interface PageRecord {
   publishedRevisionId: string | null;
   createdAt: Date;
   updatedAt: Date;
+  /**
+   * Where editors placed the page among its siblings, or `null` until someone
+   * moves it: unnumbered pages follow the numbered ones, by title.
+   */
+  position: number | null;
 }
 
 interface PageRow {
@@ -57,6 +63,7 @@ interface PageRow {
   published_revision_id: string | null;
   created_at: Date;
   updated_at: Date;
+  position: number | null;
 }
 
 const toPage = (row: PageRow): PageRecord => ({
@@ -70,6 +77,7 @@ const toPage = (row: PageRow): PageRecord => ({
   publishedRevisionId: row.published_revision_id,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  position: row.position,
 });
 
 /** The longest a page URL may be. Generous; a real path is far shorter. */
@@ -306,7 +314,7 @@ export type PageResult =
 export const listPages = async (): Promise<PageRecord[]> => {
   const rows = (await db`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at
+           published_revision_id, created_at, updated_at, position
     FROM cms_pages
     ORDER BY url
   `) as PageRow[];
@@ -365,7 +373,7 @@ export const listPageStates = async (): Promise<Map<string, PageState>> => {
 export const getPageById = async (id: string): Promise<PageRecord | null> => {
   const rows = (await db`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at
+           published_revision_id, created_at, updated_at, position
     FROM cms_pages
     WHERE id = ${id}
   `) as PageRow[];
@@ -375,7 +383,7 @@ export const getPageById = async (id: string): Promise<PageRecord | null> => {
 export const getPageByUrl = async (url: string): Promise<PageRecord | null> => {
   const rows = (await db`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at
+           published_revision_id, created_at, updated_at, position
     FROM cms_pages
     WHERE url = ${url}
   `) as PageRow[];
@@ -403,6 +411,9 @@ export const createPage = async (
   const typeIssue = await pageTypeIssue(input.pageType);
   if (typeIssue) return { ok: false, issues: [typeIssue] };
 
+  const placement = await placementIssue(settings.url, input.pageType, null);
+  if (placement) return { ok: false, issues: [placement] };
+
   try {
     const page = await db.begin(async (tx) => {
       const id = randomUUID();
@@ -427,7 +438,7 @@ export const createPage = async (
           ${settings.socialImageId}
         )
         RETURNING id, page_type, url, draft_url, title, seo_description, social_image_id,
-                  published_revision_id, created_at, updated_at
+                  published_revision_id, created_at, updated_at, position
       `) as PageRow[];
       // The site caches pages, redirects and links against `content_version`.
       // A new page changes what its paths resolve to, so the counter moves and
@@ -533,7 +544,7 @@ const findPageHoldingUrl = async (
 ): Promise<PageRecord | null> => {
   const rows = (await tx`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at
+           published_revision_id, created_at, updated_at, position
     FROM cms_pages
     WHERE (url = ${url} OR draft_url = ${url})
       AND id <> ${exceptPageId}
@@ -568,7 +579,7 @@ export const applyPageSettings = async (
 ): Promise<AppliedSettings> => {
   const locked = (await tx`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at
+           published_revision_id, created_at, updated_at, position
     FROM cms_pages WHERE id = ${pageId} FOR UPDATE
   `) as PageRow[];
   if (locked.length === 0) throw new Error(`Page ${pageId} not found`);
@@ -635,7 +646,7 @@ export const applyPageSettings = async (
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ${pageId}
     RETURNING id, page_type, url, draft_url, title, seo_description, social_image_id,
-              published_revision_id, created_at, updated_at
+              published_revision_id, created_at, updated_at, position
   `) as PageRow[];
   if (liveChanged) await bumpContentVersion(tx);
   return { page: toPage(rows[0]), changed: true };
@@ -707,6 +718,13 @@ export const updatePageSettings = async (
 
   const typeIssue = await pageTypeIssue(input.pageType);
   if (typeIssue) return { ok: false, issues: [typeIssue] };
+
+  const placement = await placementIssue(
+    settings.url,
+    input.pageType,
+    input.pageId,
+  );
+  if (placement) return { ok: false, issues: [placement] };
 
   try {
     const page = await db.begin(async (tx) =>

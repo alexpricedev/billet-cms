@@ -45,6 +45,8 @@ export interface SeedSlotInput {
   page: string;
   previewPath?: string;
   label?: string;
+  /** The slot's place in the site's config. */
+  position?: number;
 }
 
 export const seedSlot = async (
@@ -52,13 +54,14 @@ export const seedSlot = async (
   input: SeedSlotInput,
 ): Promise<string> => {
   const rows = (await db`
-    INSERT INTO cms_slots (name, block_name, page, preview_path, label)
+    INSERT INTO cms_slots (name, block_name, page, preview_path, label, position)
     VALUES (
       ${input.name},
       ${input.blockName},
       ${input.page},
       ${input.previewPath ?? "/"},
-      ${input.label ?? null}
+      ${input.label ?? null},
+      ${input.position ?? 0}
     )
     RETURNING id
   `) as { id: string }[];
@@ -112,8 +115,8 @@ export const seedPageType = async (
   const rows = (await db.unsafe(
     `INSERT INTO cms_page_types
        (name, label, help, allowed_blocks, required_blocks, block_limits,
-        json_schema, schema_hash, fields, fields_json_schema)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        json_schema, schema_hash, fields, fields_json_schema, children)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      RETURNING id`,
     [
       stored.name,
@@ -126,6 +129,7 @@ export const seedPageType = async (
       stored.schemaHash,
       stored.fields ?? null,
       stored.fieldsJsonSchema ?? null,
+      stored.children ?? null,
     ],
   )) as { id: string }[];
   return rows[0].id;

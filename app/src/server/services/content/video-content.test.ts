@@ -100,6 +100,7 @@ const pageTypeRecord = (definition: PageTypeDefinition): PageTypeRecord => {
     jsonSchema: stored.jsonSchema,
     fields: [],
     fieldsJsonSchema: null,
+    children: null,
     removedAt: null,
   };
 };

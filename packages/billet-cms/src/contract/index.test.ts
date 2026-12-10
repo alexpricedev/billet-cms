@@ -25,10 +25,10 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.16.0 added tags: an older CMS has no `cms_tags` to keep them in and no
-  // control for the `tag` kind, so both sides move together.
-  test("is the version with tags", () => {
-    expect(CONTRACT_VERSION).toBe("0.16.0");
+  // 0.17.0 nests pages: an older CMS has no `children` or `position` columns
+  // for this publish to write, so both sides move together.
+  test("is the version with nested pages", () => {
+    expect(CONTRACT_VERSION).toBe("0.17.0");
   });
 });
 

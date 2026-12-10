@@ -109,7 +109,7 @@ export const handoff = {
 
       // A pending MCP authorization request rides in this cookie across the
       // site's sign-in. When it is present, the browser came here from
-      // /mcp/authorize and belongs at the consent screen, not the dashboard.
+      // /mcp/authorize and belongs at the consent screen, not Pages.
       // A normal Edit content handoff has no cookie and still goes to /cms.
       const pendingMcp = req.cookies.get(MCP_AUTH_COOKIE);
       return new Response("", {

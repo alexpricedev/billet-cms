@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { testDatabase } from "../../test-utils/database";
 import { cleanupTestData } from "../../test-utils/helpers";
 import { jsonbValue } from "../../utils/sql";
-import type { PageTypeRecord } from "./definitions";
 import type { PageRecord } from "./pages";
 
 const connection = testDatabase();
@@ -32,6 +31,7 @@ const page = (url: string, pageType = "article"): PageRecord => ({
   publishedRevisionId: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
+  position: null,
 });
 
 const section = (
@@ -49,23 +49,6 @@ const section = (
   paths,
   position: options.position ?? 0,
   removedAt: options.removedAt ?? null,
-});
-
-const pageTypeRecord = (
-  name: string,
-  label: string | null = null,
-): PageTypeRecord => ({
-  id: name,
-  name,
-  label,
-  help: null,
-  allowedBlocks: [],
-  requiredBlocks: [],
-  limits: {},
-  jsonSchema: {},
-  fields: [],
-  fieldsJsonSchema: null,
-  removedAt: null,
 });
 
 describe("matchesPattern", () => {
@@ -100,7 +83,7 @@ describe("matchesPattern", () => {
 });
 
 describe("groupPages", () => {
-  test("groups under sections in config order, then page types by name", () => {
+  test("groups under sections in config order, then the rest", () => {
     const pages = [
       page("/work", "landing"),
       page("/journal/two"),
@@ -119,12 +102,8 @@ describe("groupPages", () => {
         position: 0,
       }),
     ];
-    const pageTypes = [
-      pageTypeRecord("landing", "Landing"),
-      pageTypeRecord("article", "Article"),
-    ];
 
-    expect(groupPages(pages, sections, pageTypes)).toEqual([
+    expect(groupPages(pages, sections)).toEqual([
       {
         kind: "section",
         key: "case-studies",
@@ -138,16 +117,14 @@ describe("groupPages", () => {
         pages: [page("/journal/one"), page("/journal/two")],
       },
       {
-        kind: "pageType",
-        key: "article",
-        label: "Article",
-        pages: [page("/draft-ideas")],
-      },
-      {
-        kind: "pageType",
-        key: "landing",
-        label: "Landing",
-        pages: [page("/about", "landing"), page("/work", "landing")],
+        kind: "rest",
+        key: "",
+        label: "Other pages",
+        pages: [
+          page("/about", "landing"),
+          page("/draft-ideas"),
+          page("/work", "landing"),
+        ],
       },
     ]);
   });
@@ -158,110 +135,57 @@ describe("groupPages", () => {
       section("second", ["/journal/2026/**"], { position: 1 }),
     ];
 
-    const groups = groupPages([page("/journal/2026/tides")], sections, [
-      pageTypeRecord("article"),
-    ]);
+    const groups = groupPages([page("/journal/2026/tides")], sections);
 
     expect(groups).toHaveLength(1);
     expect(groups[0].key).toBe("first");
   });
 
-  test("a page matching no section falls back to its page type", () => {
-    const groups = groupPages(
-      [page("/journal/one"), page("/about", "landing")],
-      [section("journal", ["/journal/**"])],
-      [
-        pageTypeRecord("article", "Article"),
-        pageTypeRecord("landing", "Landing"),
-      ],
-    );
-
-    expect(groups.map((group) => [group.kind, group.key])).toEqual([
-      ["section", "journal"],
-      ["pageType", "landing"],
-    ]);
-  });
-
-  test("with no sections every page groups by page type", () => {
+  // Without sections the Pages list is one tree with no heading over it.
+  test("with no sections every page is in one unheaded group", () => {
     const groups = groupPages(
       [page("/about", "landing"), page("/draft", "article")],
       [],
-      [
-        pageTypeRecord("article", "Article"),
-        pageTypeRecord("landing", "Landing"),
-      ],
     );
 
     expect(
-      groups.map((group) => [group.kind, group.key, group.pages.length]),
-    ).toEqual([
-      ["pageType", "article", 1],
-      ["pageType", "landing", 1],
-    ]);
+      groups.map((group) => [group.kind, group.label, group.pages.length]),
+    ).toEqual([["rest", "", 2]]);
   });
 
   test("empty groups are hidden", () => {
     const groups = groupPages(
       [page("/about", "landing")],
       [section("journal", ["/journal/**"])],
-      [
-        pageTypeRecord("article", "Article"),
-        pageTypeRecord("landing", "Landing"),
-      ],
     );
 
-    expect(groups.map((group) => group.key)).toEqual(["landing"]);
+    expect(groups.map((group) => group.kind)).toEqual(["rest"]);
   });
 
   test("a removed section is ignored and its pages fall through", () => {
     const groups = groupPages(
       [page("/journal/one")],
       [section("journal", ["/journal/**"], { removedAt: new Date() })],
-      [pageTypeRecord("article", "Article")],
     );
 
     expect(groups).toEqual([
-      {
-        kind: "pageType",
-        key: "article",
-        label: "Article",
-        pages: [page("/journal/one")],
-      },
+      { kind: "rest", key: "", label: "", pages: [page("/journal/one")] },
     ]);
   });
 
-  test("a page type the site no longer declares still gets a heading", () => {
+  test("a section's label falls back to the humanised name", () => {
     const groups = groupPages(
-      [page("/orphan", "legacy-guide")],
-      [],
-      [pageTypeRecord("article", "Article")],
+      [page("/journal/one")],
+      [section("journal-entries", ["/journal/**"])],
     );
 
-    expect(groups).toEqual([
-      {
-        kind: "pageType",
-        key: "legacy-guide",
-        label: "Legacy guide",
-        pages: [page("/orphan", "legacy-guide")],
-      },
-    ]);
-  });
-
-  test("a label falls back to the humanised name", () => {
-    const groups = groupPages(
-      [page("/journal/one"), page("/about", "landing")],
-      [section("journal", ["/journal/**"])],
-      [pageTypeRecord("landing")],
-    );
-
-    expect(groups.map((group) => group.label)).toEqual(["Journal", "Landing"]);
+    expect(groups.map((group) => group.label)).toEqual(["Journal entries"]);
   });
 
   test("pages stay sorted by URL inside a group", () => {
     const groups = groupPages(
       [page("/journal/two"), page("/journal/one"), page("/journal/three")],
       [],
-      [pageTypeRecord("article")],
     );
 
     expect(groups[0].pages.map((entry) => entry.url)).toEqual([

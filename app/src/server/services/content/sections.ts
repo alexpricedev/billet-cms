@@ -3,13 +3,12 @@
  *
  * A section is a heading the Pages list groups pages under, chosen by the URL
  * patterns the site publishes. A page belongs to the first section whose
- * patterns match its URL; a page that matches none falls back to its page
- * type's heading. `groupPages` is pure — the controller reads the three rows
- * and hands them over — so the rules are tested without a database.
+ * patterns match its URL; a page that matches none goes in one last group.
+ * `groupPages` is pure — the controller reads the rows and hands them over —
+ * so the rules are tested without a database.
  */
 import { humanise } from "../../utils/humanise";
 import { db } from "../database";
-import type { PageTypeRecord } from "./definitions";
 import type { PageRecord } from "./pages";
 
 export interface SectionRecord {
@@ -91,40 +90,47 @@ const compilePattern = (pattern: string): RegExp => {
 };
 
 export interface PageGroup {
-  kind: "section" | "pageType";
-  /** The section's or page type's name. */
+  /** A declared section, or the pages no section took. */
+  kind: "section" | "rest";
+  /** The section's name; empty for the rest. */
   key: string;
-  /** The heading: the declared label, else the humanised name. */
+  /**
+   * The heading: the section's label, else its humanised name. The rest is
+   * headed "Other pages" beside sections, and not at all without them.
+   */
   label: string;
-  /** The pages under the heading, sorted by URL. */
+  /** The pages in the group, in URL order; the Pages list nests them. */
   pages: PageRecord[];
 }
 
 /**
- * Group pages under their sections, then under their page types.
+ * Group pages under their sections.
  *
  * Sections come first in config order (their published `position`), each with
- * the pages matching one of its patterns. Every page no live section took falls
- * back to a group named for its page type, and those groups follow in page-type
- * name order — including a type the site no longer declares, so a page is never
- * lost from the list. Groups with no pages are dropped, and pages inside a group
- * stay in URL order.
+ * the pages matching one of its patterns. Every page no live section took goes
+ * in one last group, so a page is never lost from the list. Groups with no
+ * pages are dropped, and pages inside a group stay in URL order.
  */
 export const groupPages = (
   pages: PageRecord[],
   sections: SectionRecord[],
-  pageTypes: PageTypeRecord[],
 ): PageGroup[] => {
   const liveSections = sections
     .filter((section) => section.removedAt === null)
     .sort((a, b) => a.position - b.position);
 
-  const sectionGroups = liveSections.map((section) => ({
+  const sectionGroups: PageGroup[] = liveSections.map((section) => ({
     kind: "section" as const,
     key: section.name,
     label: section.label ?? humanise(section.name),
     pages: [] as PageRecord[],
   }));
+  const rest: PageGroup = {
+    kind: "rest",
+    key: "",
+    label: liveSections.length > 0 ? "Other pages" : "",
+    pages: [],
+  };
 
   // Compile each section's patterns once, not once per page: the Pages list
   // can hold a few hundred pages and several sections.
@@ -132,31 +138,15 @@ export const groupPages = (
     section.paths.map(compilePattern),
   );
 
-  const byPageType = new Map<string, PageRecord[]>();
   for (const page of pages) {
     const index = sectionPatterns.findIndex((patterns) =>
       patterns.some((pattern) => pattern.test(page.url)),
     );
-    if (index === -1) {
-      const existing = byPageType.get(page.pageType);
-      if (existing) existing.push(page);
-      else byPageType.set(page.pageType, [page]);
-    } else {
-      sectionGroups[index].pages.push(page);
-    }
+    if (index === -1) rest.pages.push(page);
+    else sectionGroups[index].pages.push(page);
   }
 
-  const labels = new Map(pageTypes.map((type) => [type.name, type.label]));
-  const pageTypeGroups = [...byPageType.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, typePages]) => ({
-      kind: "pageType" as const,
-      key: name,
-      label: labels.get(name) ?? humanise(name),
-      pages: typePages,
-    }));
-
-  return [...sectionGroups, ...pageTypeGroups]
+  return [...sectionGroups, rest]
     .filter((group) => group.pages.length > 0)
     .map((group) => ({
       ...group,

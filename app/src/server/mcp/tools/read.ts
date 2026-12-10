@@ -10,6 +10,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import {
   asPageContent,
+  buildPageTree,
   buildPreviewUrl,
   createPreviewToken,
   getBlockTypeByName,
@@ -29,6 +30,8 @@ import {
   listSlotStates,
   listSlots,
   type PageRecord,
+  type PageTreeNode,
+  type PageTypeRecord,
   type RevisionRecord,
   type SlotRecord,
 } from "../../services/content";
@@ -36,6 +39,26 @@ import { listMedia } from "../../services/media";
 import { SITE_NAME } from "../../services/seo";
 import type { McpActor } from "../auth";
 import { errorResult, iso, okResult, paginate, UUID_PATTERN } from "../results";
+
+/**
+ * Every page in the Pages screen's order: the Home, then each page followed by
+ * the pages under it, siblings in their parent's child order. `parent` is the
+ * URL of the page it sits under, null at the top.
+ */
+const pagesInTreeOrder = (
+  pages: PageRecord[],
+  pageTypes: PageTypeRecord[],
+): { page: PageRecord; parent: string | null }[] => {
+  const walk = (
+    nodes: PageTreeNode[],
+    parent: string | null,
+  ): { page: PageRecord; parent: string | null }[] =>
+    nodes.flatMap((node) => [
+      { page: node.page, parent },
+      ...walk(node.children, node.page.url),
+    ]);
+  return walk(buildPageTree(pages, pageTypes), null);
+};
 
 const findSlot = async (handle: string): Promise<SlotRecord | null> =>
   (await getSlotByName(handle)) ??
@@ -100,7 +123,7 @@ export const registerReadTools = (
         ]);
 
       const slotPage = paginate(slots, 50, 0);
-      const pagePage = paginate(pages, 25, 0);
+      const pagePage = paginate(pagesInTreeOrder(pages, pageTypes), 25, 0);
 
       return okResult({
         site: {
@@ -117,11 +140,13 @@ export const registerReadTools = (
           removed: slot.removedAt !== null,
         })),
         slotCount: slotPage.total,
-        pages: pagePage.items.map((page) => ({
+        // In the Pages screen's order; `parent` is the URL a page sits under.
+        pages: pagePage.items.map(({ page, parent }) => ({
           id: page.id,
           url: page.url,
           title: page.title,
           pageType: page.pageType,
+          parent,
           state: pageStates.get(page.id)?.kind ?? "never",
         })),
         pageCount: pagePage.total,
@@ -130,6 +155,9 @@ export const registerReadTools = (
           label: pageType.label,
           allowedBlocks: pageType.allowedBlocks,
           requiredBlocks: pageType.requiredBlocks,
+          // Which page types may sit under it, and their order; null when
+          // any may.
+          children: pageType.children,
         })),
         blockTypes: blockTypes.map((blockType) => blockType.name),
       });
@@ -292,9 +320,13 @@ export const registerReadTools = (
     {
       title: "List pages",
       description:
-        "List the pages editors created in the CMS, with their URL and whether they are live or have an unpublished draft.",
+        "List the pages editors created in the CMS, in the Pages screen's order: each page followed by the pages under it. A page sits under the nearest page its URL starts with (`parent`), and `position` is its place in a manual order (null until it has been moved). Each has its URL and whether it is live or has an unpublished draft.",
       inputSchema: z.object({
         pageType: z.string().optional(),
+        under: z
+          .string()
+          .optional()
+          .describe("Only the pages below this URL, at any depth, e.g. /blog."),
         limit: z.number().int().min(1).max(100).default(25),
         offset: z.number().int().min(0).default(0),
       }),
@@ -304,22 +336,28 @@ export const registerReadTools = (
         openWorldHint: false,
       },
     },
-    async ({ pageType, limit, offset }) => {
-      const [pages, states] = await Promise.all([
+    async ({ pageType, under, limit, offset }) => {
+      const [pages, states, pageTypes] = await Promise.all([
         listPages(),
         listPageStates(),
+        listPageTypes(),
       ]);
-      const filtered = pageType
-        ? pages.filter((page) => page.pageType === pageType)
-        : pages;
+      const prefix = under ? `${under.replace(/\/+$/, "")}/` : null;
+      const filtered = pagesInTreeOrder(pages, pageTypes).filter(
+        ({ page }) =>
+          (!pageType || page.pageType === pageType) &&
+          (!prefix || page.url.startsWith(prefix)),
+      );
       const result = paginate(filtered, limit, offset);
 
       return okResult({
-        pages: result.items.map((page) => ({
+        pages: result.items.map(({ page, parent }) => ({
           id: page.id,
           url: page.url,
           title: page.title,
           pageType: page.pageType,
+          parent,
+          position: page.position,
           state: states.get(page.id)?.kind ?? "never",
         })),
         total: result.total,
@@ -415,6 +453,8 @@ export const registerReadTools = (
           allowedBlocks: pageType.allowedBlocks,
           requiredBlocks: pageType.requiredBlocks,
           limits: pageType.limits,
+          // Which page types may be created under this page, and their order.
+          children: pageType.children,
           // The page's own typed fields, saved under `fields` with save_page.
           fields: pageType.fields,
         },

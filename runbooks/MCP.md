@@ -167,10 +167,10 @@ pages show and `ref` fields point at.
 
 | Tool | What it does |
 |---|---|
-| `get_context` | Site, identity, slots, pages, page types. Start here. |
+| `get_context` | Site, identity, slots, pages (in the Pages tree's order, each with its `parent`), page types (with their `children` rules). Start here. |
 | `get_profile` | The `cms_identities` row this connection acts as. |
 | `list_slots`, `get_slot` | Read slots; `get_slot` returns the field tree, draft, published content and `baseRevisionId`. |
-| `list_pages`, `get_page` | Read pages; `get_page` returns settings, page-type rules, block field trees and both contents. |
+| `list_pages`, `get_page` | Read pages; `list_pages` gives the Pages tree's order with each page's `parent` and `position`, and takes `under` to list one branch. `get_page` returns settings, page-type rules (including which types may go under it), block field trees and both contents. |
 | `list_revisions`, `get_revision` | History, for inspecting or publishing an older revision. |
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
@@ -178,6 +178,7 @@ pages show and `ref` fields point at.
 | `get_preview_url` | A 30-minute link that renders the draft on the real site. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
+| `move_page` | Move a page one place up or down among its siblings, where its parent orders them by hand. Live at once, with no publish. |
 | `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
 | `list_collections` | The site's collections, each with its field tree and record count. |

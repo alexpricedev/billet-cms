@@ -46,6 +46,7 @@ import {
   type PageContent,
   validatePageContent,
 } from "./page-content";
+import { placementIssue } from "./page-tree";
 import {
   applyDraftUrl,
   applyPageSettings,
@@ -459,6 +460,11 @@ export const savePage = async (
       reason: "settings",
       issues: [{ path: "pageType", message: "Choose a published page type." }],
     };
+  }
+
+  const placement = await placementIssue(settings.url, pageType.name, page.id);
+  if (placement) {
+    return { ok: false, reason: "settings", issues: [placement] };
   }
 
   const blockTypes = await blockTypesByName();

@@ -6,7 +6,10 @@
  * built from — is in the row the site's publish wrote. These reads are the only
  * place that turns those rows into the shapes the rest of the CMS uses.
  */
-import type { FieldMetadata } from "@alexpricedev/billet-cms/contract";
+import type {
+  FieldMetadata,
+  PageChildren,
+} from "@alexpricedev/billet-cms/contract";
 import { db } from "../database";
 
 export interface BlockTypeRecord {
@@ -41,6 +44,11 @@ export interface PageTypeRecord {
   fields: FieldMetadata[];
   /** Their JSON Schema, or `null` when the page type declares no fields. */
   fieldsJsonSchema: Record<string, unknown> | null;
+  /**
+   * The rules for pages filed under a page of this type, or `null` when it
+   * declares none: any type may go there, in the manual order.
+   */
+  children: PageChildren | null;
   removedAt: Date | null;
 }
 
@@ -65,6 +73,7 @@ interface PageTypeRow {
   json_schema: Record<string, unknown>;
   fields: FieldMetadata[] | null;
   fields_json_schema: Record<string, unknown> | null;
+  children: PageChildren | null;
   removed_at: Date | null;
 }
 
@@ -89,6 +98,7 @@ const toPageType = (row: PageTypeRow): PageTypeRecord => ({
   jsonSchema: row.json_schema,
   fields: row.fields ?? [],
   fieldsJsonSchema: row.fields_json_schema,
+  children: row.children,
   removedAt: row.removed_at,
 });
 
@@ -115,7 +125,8 @@ export const getBlockTypeByName = async (
 export const listPageTypes = async (): Promise<PageTypeRecord[]> => {
   const rows = (await db`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
-           block_limits, json_schema, fields, fields_json_schema, removed_at
+           block_limits, json_schema, fields, fields_json_schema, children,
+           removed_at
     FROM cms_page_types
     ORDER BY name
   `) as PageTypeRow[];
@@ -127,7 +138,8 @@ export const getPageTypeByName = async (
 ): Promise<PageTypeRecord | null> => {
   const rows = (await db`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
-           block_limits, json_schema, fields, fields_json_schema, removed_at
+           block_limits, json_schema, fields, fields_json_schema, children,
+           removed_at
     FROM cms_page_types
     WHERE name = ${name}
   `) as PageTypeRow[];

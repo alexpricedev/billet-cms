@@ -45,6 +45,7 @@ describe("the MCP handler", () => {
       "validate_page",
       "save_slot",
       "create_page",
+      "move_page",
       "save_page",
       "publish_slot",
       "publish_page",

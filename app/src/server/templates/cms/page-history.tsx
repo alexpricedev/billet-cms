@@ -48,7 +48,7 @@ export const PageHistory = ({
     <PageHeader
       breadcrumb={
         <>
-          <a href="/cms">Content</a> / <a href="/cms/pages">Pages</a> /{" "}
+          <a href="/cms/pages">Pages</a> /{" "}
           <a href={`/cms/pages/${page.id}`}>{page.title}</a> /{" "}
           <span>History</span>
         </>

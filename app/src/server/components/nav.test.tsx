@@ -29,7 +29,7 @@ describe("Nav", () => {
     // itself is left outside it.
     const panel = html.slice(html.indexOf('id="nav-menu"'));
 
-    expect(panel).toContain('href="/cms"');
+    expect(panel).toContain('href="/cms/pages"');
     expect(panel).toContain('href="/account"');
     expect(panel).toContain('action="/auth/logout"');
     // The label matches /account's wording rather than upstream's "Logout".

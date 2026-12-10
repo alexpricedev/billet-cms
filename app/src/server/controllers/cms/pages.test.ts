@@ -202,7 +202,7 @@ describe("Pages controller", () => {
     expect(html).toContain("/about");
   });
 
-  test("groups the list under its sections, then page types", async () => {
+  test("groups the list under its sections, then the other pages", async () => {
     await seedPageType(db, article);
     await seedSection(db, {
       name: "case-studies",
@@ -252,16 +252,16 @@ describe("Pages controller", () => {
       ...html.matchAll(/<h2 class="cms-page-group-heading">([^<]*)<\/h2>/g),
     ].map((match) => match[1]);
 
-    expect(headings).toEqual(["Case studies", "Journal", "Article", "Landing"]);
-    // Each page sits inside its own group, in URL order.
+    expect(headings).toEqual(["Case studies", "Journal", "Other pages"]);
+    // Each page sits inside its own group; the rest are in title order.
     expect(html.indexOf("Harbour")).toBeLessThan(html.indexOf("Tides"));
-    expect(html.indexOf("Tides")).toBeLessThan(html.indexOf("Working notes"));
-    expect(html.indexOf("Working notes")).toBeLessThan(
-      html.indexOf("About us"),
+    expect(html.indexOf("Tides")).toBeLessThan(html.indexOf("About us"));
+    expect(html.indexOf("About us")).toBeLessThan(
+      html.indexOf("Working notes"),
     );
   });
 
-  test("groups every page by its page type when no sections are declared", async () => {
+  test("lists every page under no heading when no sections are declared", async () => {
     await seedPageType(db, article);
     await createPage({
       pageType: "article",
@@ -280,7 +280,8 @@ describe("Pages controller", () => {
       ...html.matchAll(/<h2 class="cms-page-group-heading">([^<]*)<\/h2>/g),
     ].map((match) => match[1]);
 
-    expect(headings).toEqual(["Article", "Landing"]);
+    expect(headings).toEqual([]);
+    expect(html.indexOf("About us")).toBeLessThan(html.indexOf("Tides"));
   });
 
   test("redirects an anonymous visitor to sign in", async () => {

@@ -138,11 +138,6 @@ export const MediaList = ({
     noindex
   >
     <PageHeader
-      breadcrumb={
-        <>
-          <a href="/cms">Content</a> / <span>Media</span>
-        </>
-      }
       title="Media"
       description="Upload an image once and reuse it across the site. Alt text is required; JPEG, PNG and WebP up to 20 MB."
     />
@@ -318,8 +313,7 @@ export const MediaDetail = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> / <a href="/cms/media">Media</a> /{" "}
-            <span>{media.alt}</span>
+            <a href="/cms/media">Media</a> / <span>{media.alt}</span>
           </>
         }
         title="Image"
@@ -514,7 +508,7 @@ export const MediaDeleteConfirm = ({
     <PageHeader
       breadcrumb={
         <>
-          <a href="/cms">Content</a> / <a href="/cms/media">Media</a> /{" "}
+          <a href="/cms/media">Media</a> /{" "}
           <a href={`/cms/media/${media.id}`}>{media.alt}</a> /{" "}
           <span>Delete</span>
         </>

@@ -216,6 +216,29 @@ const { pages, total } = await listPages(sql, {
 });
 ```
 
+### Nested pages
+
+Pages nest by URL: a page sits under its nearest ancestor that is a page, so
+`/blog/launch` is under `/blog`. A page type sets the rules for the pages under
+its pages:
+
+```ts
+export const post = pageType("post", { allowedBlocks: [prose] });
+export const blog = pageType("blog", {
+  allowedBlocks: [hero],
+  children: { allowed: [post], order: "newest" },
+});
+```
+
+`allowed` (definitions or names) is the page types that may go under it; left
+out, any may. `order` is `manual` (the default: the order editors set with Move
+up and Move down), `title`, `newest` or `oldest`. The CMS lists the tree in that
+order, and `listPages` returns a page's children in it:
+
+```ts
+const { pages } = await listPages(sql, { type: "post", under: "/blog" });
+```
+
 ## Reading published content on the site
 
 `@alexpricedev/billet-cms/server` holds the server-side read helpers and the

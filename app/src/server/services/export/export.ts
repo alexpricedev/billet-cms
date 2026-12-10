@@ -50,6 +50,7 @@ interface PageRow {
   published_revision_id: string | null;
   created_at: Date;
   updated_at: Date;
+  position: number | null;
 }
 
 interface SlotRow {
@@ -125,6 +126,7 @@ const toPage = (row: PageRow): ExportedPage => ({
   publishedRevisionId: row.published_revision_id,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
+  position: row.position,
 });
 
 const toSlot = (row: SlotRow): ExportedSlot => ({
@@ -251,7 +253,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
 
     const pageRows = (await tx`
       SELECT id, page_type, url, title, seo_description, social_image_id,
-             published_revision_id, created_at, updated_at
+             published_revision_id, created_at, updated_at, position
       FROM cms_pages
       WHERE published_revision_id IS NOT NULL
       ORDER BY url

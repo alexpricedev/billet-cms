@@ -85,6 +85,7 @@ interface SlotRow extends DefinitionRow {
   preview_path: string;
   label: string | null;
   help: string | null;
+  position: number;
 }
 
 interface SectionRow extends DefinitionRow {
@@ -150,6 +151,24 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
   );
   assertBlocksResolve(definitions);
   assertRefsResolve(definitions);
+  assertChildTypesResolve(definitions);
+};
+
+/**
+ * Refuse a page type whose `children.allowed` names a type this publish doesn't
+ * declare: the CMS would offer no way to create the only pages allowed there.
+ */
+const assertChildTypesResolve = (definitions: SiteDefinitions): void => {
+  const names = new Set((definitions.pageTypes ?? []).map(({ name }) => name));
+  for (const definition of definitions.pageTypes ?? []) {
+    for (const child of definition.children?.allowed ?? []) {
+      if (!names.has(child)) {
+        throw new Error(
+          `Page type "${definition.name}" allows "${child}" pages under it, but this publish doesn't declare a page type by that name`,
+        );
+      }
+    }
+  }
 };
 
 /**
@@ -504,8 +523,8 @@ const syncPageTypes = async (
       await tx.unsafe(
         `INSERT INTO ${TABLES.pageTypes}
            (name, label, help, allowed_blocks, required_blocks, block_limits,
-            json_schema, schema_hash, fields, fields_json_schema)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            json_schema, schema_hash, fields, fields_json_schema, children)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           name,
           schema.label ?? null,
@@ -517,6 +536,7 @@ const syncPageTypes = async (
           schema.schemaHash,
           schema.fields ?? null,
           schema.fieldsJsonSchema ?? null,
+          schema.children ?? null,
         ],
       );
       changed = true;
@@ -528,9 +548,9 @@ const syncPageTypes = async (
         `UPDATE ${TABLES.pageTypes}
          SET label = $1, help = $2, allowed_blocks = $3, required_blocks = $4,
              block_limits = $5, json_schema = $6, schema_hash = $7,
-             fields = $8, fields_json_schema = $9,
+             fields = $8, fields_json_schema = $9, children = $10,
              removed_at = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE name = $10`,
+         WHERE name = $11`,
         [
           schema.label ?? null,
           schema.help ?? null,
@@ -541,6 +561,7 @@ const syncPageTypes = async (
           schema.schemaHash,
           schema.fields ?? null,
           schema.fieldsJsonSchema ?? null,
+          schema.children ?? null,
           name,
         ],
       );
@@ -558,7 +579,17 @@ const syncPageTypes = async (
   return { changed: changed || removed > 0, removed };
 };
 
-const slotMatches = (row: SlotRow, definition: SlotDefinition): boolean =>
+/**
+ * `position` is the slot's place in the config array, compared like a
+ * section's: moving a slot in the config re-publishes its row, and the CMS
+ * lists slots in that order.
+ */
+const slotMatches = (
+  row: SlotRow,
+  definition: SlotDefinition,
+  position: number,
+): boolean =>
+  row.position === position &&
   row.block_name === definition.blockName &&
   row.page === definition.page &&
   row.preview_path === definition.previewPath &&
@@ -571,18 +602,19 @@ const syncSlots = async (
   removedAt: Date,
 ): Promise<SyncResult> => {
   const existing = (await tx.unsafe(
-    `SELECT name, block_name, page, preview_path, label, help, removed_at
+    `SELECT name, block_name, page, preview_path, label, help, position,
+            removed_at
      FROM ${TABLES.slots}`,
   )) as SlotRow[];
 
   let changed = false;
-  for (const definition of slots) {
+  for (const [position, definition] of slots.entries()) {
     const current = existing.find((row) => row.name === definition.name);
     if (current === undefined) {
       await tx.unsafe(
         `INSERT INTO ${TABLES.slots}
-           (name, block_name, page, preview_path, label, help)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+           (name, block_name, page, preview_path, label, help, position)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           definition.name,
           definition.blockName,
@@ -590,24 +622,27 @@ const syncSlots = async (
           definition.previewPath,
           definition.label ?? null,
           definition.help ?? null,
+          position,
         ],
       );
       changed = true;
     } else if (
-      !slotMatches(current, definition) ||
+      !slotMatches(current, definition, position) ||
       current.removed_at !== null
     ) {
       await tx.unsafe(
         `UPDATE ${TABLES.slots}
          SET block_name = $1, page = $2, preview_path = $3, label = $4,
-             help = $5, removed_at = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE name = $6`,
+             help = $5, position = $6, removed_at = NULL,
+             updated_at = CURRENT_TIMESTAMP
+         WHERE name = $7`,
         [
           definition.blockName,
           definition.page,
           definition.previewPath,
           definition.label ?? null,
           definition.help ?? null,
+          position,
           definition.name,
         ],
       );
