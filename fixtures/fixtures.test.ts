@@ -365,10 +365,10 @@ describe("fixtures and personas", () => {
       expect(response.headers.get("location")).toStartWith(`${cmsUrl}/handoff`);
     });
 
-    test(`${person.key}: the CMS cookie reaches the dashboard`, async () => {
+    test(`${person.key}: the CMS cookie reaches Pages`, async () => {
       const printed = await cookieFor(person.key, "cms");
       expect(printed.code).toBe(0);
-      const response = await fetch(`${cmsUrl}/cms`, {
+      const response = await fetch(`${cmsUrl}/cms/pages`, {
         redirect: "manual",
         headers: { Cookie: printed.stdout.trim() },
       });

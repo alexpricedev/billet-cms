@@ -31,7 +31,13 @@ export interface ContentFieldsProps {
   idPrefix?: string;
 }
 
-/** The generated controls for one block's fields, keyed by the stored content. */
+/**
+ * The generated controls for one block's fields, keyed by the stored content.
+ *
+ * A block with no fields is one the site draws by itself (a calculator, a
+ * directory search): it still moves and comes out like any other, so it gets
+ * a line saying there's nothing to fill in rather than an empty box.
+ */
 export const ContentFields = ({
   fields,
   content,
@@ -43,6 +49,11 @@ export const ContentFields = ({
   idPrefix = "cms-field",
 }: ContentFieldsProps) => (
   <div className="cms-fields" data-cms-fields>
+    {fields.length === 0 && (
+      <p className="cms-fields-empty">
+        The site draws this section. There's nothing to fill in here.
+      </p>
+    )}
     {fields.map((field) => (
       <FieldControl
         key={field.name}

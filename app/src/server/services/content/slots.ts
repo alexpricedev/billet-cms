@@ -49,7 +49,7 @@ export const listSlots = async (): Promise<SlotRecord[]> => {
     SELECT id, name, block_name, page, preview_path, label, help, removed_at,
            published_revision_id
     FROM cms_slots
-    ORDER BY page, name
+    ORDER BY position, name
   `) as SlotRow[];
   return rows.map(toSlot);
 };
@@ -137,7 +137,11 @@ export interface SlotPageGroup {
   slots: SlotRecord[];
 }
 
-/** The slots grouped by the page they are listed under, pages in name order. */
+/**
+ * The slots grouped by the page they are listed under, in the order the site
+ * declares them: a group sits where its first slot does, and its slots keep
+ * the order they came in (`listSlots` reads them by config position).
+ */
 export const groupSlotsByPage = (slots: SlotRecord[]): SlotPageGroup[] => {
   const groups = new Map<string, SlotRecord[]>();
   for (const slot of slots) {
@@ -146,7 +150,8 @@ export const groupSlotsByPage = (slots: SlotRecord[]): SlotPageGroup[] => {
     else groups.set(slot.page, [slot]);
   }
 
-  return [...groups.entries()]
-    .map(([page, pageSlots]) => ({ page, slots: pageSlots }))
-    .sort((a, b) => a.page.localeCompare(b.page));
+  return [...groups.entries()].map(([page, pageSlots]) => ({
+    page,
+    slots: pageSlots,
+  }));
 };

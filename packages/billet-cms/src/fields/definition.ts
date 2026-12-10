@@ -9,6 +9,8 @@
 import { z } from "zod";
 import {
   type BlockLimit,
+  CHILD_ORDERS,
+  type ChildOrder,
   type CollectionOrder,
   hashJson,
   STORED_SCHEMA_FORMAT,
@@ -210,6 +212,21 @@ export interface PageTypeOptions {
    * page, and `listPages` can filter and sort on them.
    */
   fields?: BlockFields;
+  /**
+   * The rules for pages filed under a page of this type. A page is under
+   * another when the other is its nearest ancestor by URL: `/blog/launch` is
+   * under `/blog`. `allowed` lists the page types that may go there (a
+   * definition, or a name for a type declared later or for this type itself);
+   * left out, any type may. `order` is how the CMS lists them and how
+   * `listPages({ under })` returns them; it defaults to `"manual"`, the order
+   * editors set with Move up and Move down.
+   */
+  children?: PageChildrenOptions;
+}
+
+export interface PageChildrenOptions {
+  allowed?: readonly (PageTypeDefinition | string)[];
+  order?: ChildOrder;
 }
 
 export interface PageTypeDefinition {
@@ -222,6 +239,11 @@ export interface PageTypeDefinition {
   readonly limits: Record<string, BlockLimit>;
   /** The page type's own fields; absent or empty when it declares none. */
   readonly fields?: BlockFields;
+  /** The rules for the pages under it; absent when it declares none. */
+  readonly children?: {
+    readonly allowed: readonly string[];
+    readonly order: ChildOrder;
+  };
 }
 
 /**
@@ -269,6 +291,24 @@ export const pageType = (
     assertName(fieldName, "field", { context: `in page type "${name}"` });
   }
 
+  const children = options.children;
+  if (
+    children?.order !== undefined &&
+    !(CHILD_ORDERS as readonly string[]).includes(children.order)
+  ) {
+    throw new Error(
+      `Page type "${name}" has an unknown children order ${JSON.stringify(children.order)}: use one of ${CHILD_ORDERS.join(", ")}`,
+    );
+  }
+  const allowedChildren = (children?.allowed ?? []).map((entry) =>
+    typeof entry === "string" ? entry : entry.name,
+  );
+  for (const childName of allowedChildren) {
+    assertName(childName, "page type", {
+      context: `in the children of page type "${name}"`,
+    });
+  }
+
   return {
     kind: "pageType",
     name,
@@ -276,6 +316,14 @@ export const pageType = (
     requiredBlocks,
     limits,
     fields,
+    ...(children !== undefined
+      ? {
+          children: {
+            allowed: [...new Set(allowedChildren)],
+            order: children.order ?? "manual",
+          },
+        }
+      : {}),
     ...(options.label !== undefined ? { label: options.label } : {}),
     ...(options.help !== undefined ? { help: options.help } : {}),
   };
@@ -680,8 +728,19 @@ export const pageTypeStoredSchema = (
       label: definition.label,
       help: definition.help,
       ...typed,
+      // Only a page type that declares children carries them, for the same
+      // reason as `typed`: an upgrade must not republish every page type.
+      ...(definition.children ? { children: definition.children } : {}),
     }),
     ...typed,
+    ...(definition.children
+      ? {
+          children: {
+            allowed: [...definition.children.allowed],
+            order: definition.children.order,
+          },
+        }
+      : {}),
     ...(definition.label !== undefined ? { label: definition.label } : {}),
     ...(definition.help !== undefined ? { help: definition.help } : {}),
   };

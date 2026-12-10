@@ -95,7 +95,18 @@ export interface ListPagesOptions {
   type: string;
   /** Conditions on the page type's fields, the same vocabulary `listRecords` takes. */
   where?: FieldWhere;
-  /** Order by the page type's fields; ties, and the default, go by URL. */
+  /**
+   * Only the pages filed beneath this path: `under: "/blog"` reads
+   * `/blog/launch` and `/blog/2026/recap`, never `/blog` itself. Without an
+   * `orderBy` they come back in the order the page at `under` sets for its
+   * children (its page type's `children.order`, so a manual order editors set
+   * in the CMS is the order the site lists).
+   */
+  under?: string;
+  /**
+   * Order by the page type's fields; ties, and the default, go by URL. With
+   * `under` and no `orderBy`, the default is the parent's child order instead.
+   */
   orderBy?: FieldOrder | readonly FieldOrder[];
   limit?: number;
   offset?: number;
@@ -483,6 +494,7 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
 
   interface ListSpec {
     type: string;
+    under?: string;
     where?: FieldWhere;
     orderBy?: FieldOrder | readonly FieldOrder[];
     limit?: number;
@@ -506,8 +518,17 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     const typeParam = query.bind(spec.type);
     const previewParam = query.bind(spec.previewId ?? null);
     const conditions = whereConditions(query, who, fields, spec.where);
+    if (spec.under !== undefined) {
+      const prefix = spec.under.replace(/\/+$/, "");
+      conditions.push(`starts_with(url, ${query.bind(`${prefix}/`)})`);
+    }
+    const childOrder =
+      spec.under !== undefined && spec.orderBy === undefined
+        ? await loadChildOrder(spec.under)
+        : [];
     const order = [
       ...orderConditions(query, who, fields, orderList(spec.orderBy)),
+      ...childOrder,
       "url ASC",
     ].join(", ");
     const paging = pagingClauses(query, "listPages", spec.limit, spec.offset);
@@ -516,7 +537,7 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     // published revision, or the newest draft for the page a token names.
     const rows = (await sql.unsafe(
       `WITH live AS (
-         SELECT p.id, p.url,
+         SELECT p.id, p.url, p.title, p.position, p.created_at,
                 COALESCE((CASE WHEN p.id::text = ${previewParam}::text THEN (
                   SELECT content FROM ${TABLES.revisions}
                   WHERE target_type = 'page' AND target_id = p.id
@@ -540,6 +561,31 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
       ids: rows.map((row) => row.id),
       total: rows.length > 0 ? Number(rows[0].total) : 0,
     };
+  };
+
+  /**
+   * The ORDER BY terms for the pages under `url`, from the page type of the
+   * page there. No page, or a type with no rule, is the manual order: positions
+   * editors set, then the unnumbered pages by title, as the CMS lists them.
+   */
+  const loadChildOrder = async (url: string): Promise<string[]> => {
+    const rows = (await sql.unsafe(
+      `SELECT pt.children
+       FROM ${TABLES.pages} p
+       JOIN ${TABLES.pageTypes} pt ON pt.name = p.page_type
+       WHERE p.url = $1`,
+      [url.replace(/\/+$/, "") || "/"],
+    )) as { children: { order?: string } | null }[];
+    switch (rows[0]?.children?.order) {
+      case "title":
+        return ["title ASC"];
+      case "newest":
+        return ["created_at DESC"];
+      case "oldest":
+        return ["created_at ASC"];
+      default:
+        return ["position ASC NULLS LAST", "title ASC"];
+    }
   };
 
   const loadPage = async (pageId: string): Promise<CmsPage | null> => {
@@ -780,6 +826,9 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
         preview?.subjectType === "page" ? preview.subjectId : null;
       const spec: ListSpec = {
         type: listOptions.type,
+        ...(listOptions.under !== undefined
+          ? { under: listOptions.under }
+          : {}),
         ...(listOptions.where ? { where: listOptions.where } : {}),
         ...(listOptions.orderBy ? { orderBy: listOptions.orderBy } : {}),
         ...(listOptions.limit !== undefined

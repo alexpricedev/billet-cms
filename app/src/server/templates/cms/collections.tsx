@@ -35,11 +35,6 @@ export const CollectionsList = ({
     noindex
   >
     <PageHeader
-      breadcrumb={
-        <>
-          <a href="/cms">Content</a> / <span>Collections</span>
-        </>
-      }
       title="Collections"
       description="Records many pages share, such as FAQs, people and events. Each record is drafted and published on its own."
     />
@@ -122,7 +117,6 @@ export const RecordsList = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> /{" "}
             <a href="/cms/collections">Collections</a> /{" "}
             <span>{collection.label}</span>
           </>

@@ -7,6 +7,7 @@ import { checkCsrf, isRecoverableCsrfFailure } from "../../middleware/csrf";
 import {
   asPageContent,
   type BlockTypeRecord,
+  buildPageTree,
   createPage,
   deletePage,
   type FieldIssue,
@@ -17,14 +18,19 @@ import {
   getPageUsage,
   getRevisionById,
   groupPages,
+  groupSlotsByPage,
   listBlockTypes,
   listPageOptions,
   listPageRedirects,
+  listPageStates,
   listPages,
   listPageTypes,
   listRedirects,
   listSections,
+  listSlotStates,
+  listSlots,
   loadRecordOptions,
+  movePage,
   type PageContent,
   type PageRecord,
   type PageSettingsInput,
@@ -437,12 +443,21 @@ const renderNewPageForm = async (
   ctx: SessionContext,
   values: PageSettingsInput & { pageType: string },
   errors?: readonly { path: string; message: string }[],
+  parent: PageRecord | null = null,
 ): Promise<Response> => {
   const sessionId = ctx.sessionId as string;
   const user = ctx.user as NonNullable<SessionContext["user"]>;
 
-  const pageTypes = (await listPageTypes()).filter(
-    (type) => type.removedAt === null,
+  const allTypes = await listPageTypes();
+  // Under a parent whose type names the types it takes, offer only those: the
+  // save would refuse the rest. `placementIssue` is still what enforces it.
+  const allowed =
+    allTypes.find((type) => type.name === parent?.pageType)?.children
+      ?.allowed ?? [];
+  const pageTypes = allTypes.filter(
+    (type) =>
+      type.removedAt === null &&
+      (allowed.length === 0 || allowed.includes(type.name)),
   );
   const [csrfToken, navCsrfToken, uploadCsrfToken, socialImage] =
     await Promise.all([
@@ -467,12 +482,22 @@ const renderNewPageForm = async (
       }}
       socialImage={socialImage}
       uploadCsrfToken={uploadCsrfToken}
+      parent={parent}
       errors={errors?.map((issue) => ({
         path: issue.path,
         message: issue.message,
       }))}
     />,
   );
+};
+
+/** The page "Add page here" named, or `null` for a bad or missing id. */
+const parentFrom = async (
+  value: FormDataEntryValue | null,
+): Promise<PageRecord | null> => {
+  const id = nonEmpty(value);
+  if (!id || !UUID_PATTERN.test(id)) return null;
+  return await getPageById(id);
 };
 
 /** The content to show when a posted one can't be used: the revision they loaded. */
@@ -523,18 +548,28 @@ export const pages = {
     const ctx = await getSessionContext(req);
     if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
 
-    const [pages, pageTypes, sections, redirects] = await Promise.all([
+    const [
+      pages,
+      pageTypes,
+      sections,
+      redirects,
+      pageStates,
+      slots,
+      slotStates,
+    ] = await Promise.all([
       listPages(),
       listPageTypes(),
       listSections(),
       listRedirects(),
+      listPageStates(),
+      listSlots(),
+      listSlotStates(),
     ]);
 
-    const navCsrfToken = await createCsrfToken(
-      ctx.sessionId,
-      "POST",
-      "/auth/logout",
-    );
+    const [navCsrfToken, moveCsrfToken] = await Promise.all([
+      createCsrfToken(ctx.sessionId, "POST", "/auth/logout"),
+      createCsrfToken(ctx.sessionId, "POST", "/cms/pages/move"),
+    ]);
 
     const notice =
       new URL(req.url).searchParams.get("deleted") === "1"
@@ -546,12 +581,46 @@ export const pages = {
         user={ctx.user}
         navCsrfToken={navCsrfToken}
         pages={pages}
-        groups={groupPages(pages, sections, pageTypes)}
+        groups={groupPages(pages, sections).map((group) => ({
+          group,
+          tree: buildPageTree(group.pages, pageTypes),
+        }))}
         pageTypes={pageTypes}
+        pageStates={pageStates}
+        slotGroups={groupSlotsByPage(
+          slots.filter((slot) => slot.removedAt === null),
+        )}
+        slotStates={slotStates}
         redirects={redirects}
+        moveCsrfToken={moveCsrfToken}
         notice={notice}
       />,
     );
+  },
+
+  /** `POST /cms/pages/move`: one page up or down among its siblings. */
+  async move(req: BunRequest): Promise<Response> {
+    const authRedirect = await requireAuth(req);
+    if (authRedirect) return authRedirect;
+
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: "/cms/pages/move",
+    });
+    if (!csrf.ok) return csrf.response;
+
+    const formData = await req.formData();
+    const pageId = nonEmpty(formData.get("page"));
+    const direction = nonEmpty(formData.get("direction"));
+    if (
+      !pageId ||
+      !UUID_PATTERN.test(pageId) ||
+      (direction !== "up" && direction !== "down")
+    ) {
+      return redirect("/cms/pages");
+    }
+    await movePage(pageId, direction);
+    return redirect(`/cms/pages#page-${pageId}`);
   },
 
   /** The create page: pick a page type and its starting settings. */
@@ -562,13 +631,21 @@ export const pages = {
     const ctx = await getSessionContext(req);
     if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
 
-    return renderNewPageForm(ctx, {
-      pageType: "",
-      url: "",
-      title: "",
-      seoDescription: "",
-      socialImageId: "",
-    });
+    const parent = await parentFrom(
+      new URL(req.url).searchParams.get("parent"),
+    );
+    return renderNewPageForm(
+      ctx,
+      {
+        pageType: "",
+        url: parent ? `${parent.url === "/" ? "" : parent.url}/` : "",
+        title: "",
+        seoDescription: "",
+        socialImageId: "",
+      },
+      undefined,
+      parent,
+    );
   },
 
   async create(req: BunRequest): Promise<Response> {
@@ -586,16 +663,20 @@ export const pages = {
 
     const formData = await req.formData();
     const settings = settingsFrom(formData);
+    const parent = await parentFrom(formData.get("parent"));
 
     if (settings.pageType === "") {
-      return renderNewPageForm(ctx, settings, [
-        { path: "pageType", message: "Choose a page type." },
-      ]);
+      return renderNewPageForm(
+        ctx,
+        settings,
+        [{ path: "pageType", message: "Choose a page type." }],
+        parent,
+      );
     }
 
     const result = await createPage(settings);
     if (!result.ok) {
-      return renderNewPageForm(ctx, settings, result.issues);
+      return renderNewPageForm(ctx, settings, result.issues, parent);
     }
 
     return redirect(`/cms/pages/${result.page.id}`);

@@ -62,7 +62,8 @@ export const SlotHistory = ({
     <PageHeader
       breadcrumb={
         <>
-          <a href="/cms">Content</a> / <span>{humanise(slot.page)}</span> /{" "}
+          <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
+          <span>{humanise(slot.page)}</span> /{" "}
           <a href={`/cms/slots/${slot.id}`}>{slotTitle(slot)}</a> /{" "}
           <span>History</span>
         </>

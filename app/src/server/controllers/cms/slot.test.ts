@@ -204,7 +204,7 @@ describe("Slot form controller", () => {
       ).text();
       const crumb = html.match(/class="cms-breadcrumb"[^>]*>(.*?)<\/p>/s)?.[1];
       expect(crumb?.replace(/<[^>]+>/g, "").replace(/\s+/g, " ")).toBe(
-        "Content / Footer / Footer call to action",
+        "Site-wide / Footer / Footer call to action",
       );
       expect(html).not.toContain("<span>footer</span>");
       expect(html).not.toContain("Slot <code>");

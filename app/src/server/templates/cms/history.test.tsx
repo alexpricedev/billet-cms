@@ -148,7 +148,7 @@ describe("history headers", () => {
 
   test("breadcrumbs the slot by its page and its editor-facing title", () => {
     expect(slotHtml).toMatch(
-      /<p class="cms-breadcrumb">.*Content<\/a> \/ <span>Footer<\/span> \/ <a href="\/cms\/slots\/s1">Footer call to action<\/a> \/ <span>History<\/span>/,
+      /<p class="cms-breadcrumb">.*Site-wide<\/a> \/ <span>Footer<\/span> \/ <a href="\/cms\/slots\/s1">Footer call to action<\/a> \/ <span>History<\/span>/,
     );
   });
 

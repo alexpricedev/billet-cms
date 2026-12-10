@@ -74,8 +74,13 @@ import { createHash } from "node:crypto";
  * every collection shares, and the `tag` field kind that stores their ids. An
  * older CMS has no table to keep them in and no control for the kind; an older
  * site cannot validate content written with one or filter on it.
+ * 0.17.0 nests pages by URL. `cms_page_types` gains `children` (which page
+ * types may sit under a page, and in what order), `cms_pages` gains
+ * `position` (the order editors set by hand), and `cms_slots` gains `position`
+ * (the slot's place in the site's config). An older CMS has none of the
+ * columns this publish writes, and an older site cannot read `under`.
  */
-export const CONTRACT_VERSION = "0.16.0";
+export const CONTRACT_VERSION = "0.17.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -471,8 +476,35 @@ export interface StoredPageType {
   fields?: FieldMetadata[];
   /** JSON Schema for the page's `fields` object, present with `fields`. */
   fieldsJsonSchema?: Record<string, unknown>;
+  /**
+   * The rules for pages filed under this one, when it declares any: which page
+   * types may go there, and how they are ordered. See `PageChildren`.
+   */
+  children?: PageChildren;
   /** SHA-256 of the definition, for change detection on re-publish. */
   schemaHash: string;
+}
+
+/**
+ * How the pages under a page are ordered.
+ *
+ * `manual` is the order editors set with Move up and Move down; `title` is A to
+ * Z; `newest` and `oldest` go by when each page was created.
+ */
+export const CHILD_ORDERS = ["manual", "title", "newest", "oldest"] as const;
+export type ChildOrder = (typeof CHILD_ORDERS)[number];
+
+/**
+ * A page type's rules for the pages under it, stored as `cms_page_types.children`.
+ *
+ * A page is "under" another when the other is its nearest ancestor by URL:
+ * `/blog/launch` is under `/blog`. `allowed` names the page types that may be
+ * filed there; empty means any. `order` is how the CMS lists them and how the
+ * site's `listPages({ under })` returns them.
+ */
+export interface PageChildren {
+  allowed: string[];
+  order: ChildOrder;
 }
 
 /**
@@ -609,6 +641,11 @@ export interface ExportedPage {
   publishedRevisionId: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * The page's place among its siblings, as editors set it. Absent from an
+   * export made before contract 0.17, which a pull reads as unmoved.
+   */
+  position?: number | null;
 }
 
 /** A `cms_slots` row. Only published slots are exported. */

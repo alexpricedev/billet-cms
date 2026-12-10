@@ -163,8 +163,8 @@ export const SlotForm = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> / <span>{humanise(slot.page)}</span> /{" "}
-            <span>{slotTitle(slot)}</span>
+            <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
+            <span>{humanise(slot.page)}</span> / <span>{slotTitle(slot)}</span>
           </>
         }
         title={slotTitle(slot)}
@@ -395,8 +395,8 @@ export const SlotUnavailable = ({
     noindex
   >
     <p className="cms-breadcrumb">
-      <a href="/cms">Content</a> / <span>{humanise(slot.page)}</span> /{" "}
-      <span>{slotTitle(slot)}</span>
+      <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
+      <span>{humanise(slot.page)}</span> / <span>{slotTitle(slot)}</span>
     </p>
     <h1>{slotTitle(slot)}</h1>
     <Flash

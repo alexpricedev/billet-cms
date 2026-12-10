@@ -70,11 +70,6 @@ export const McpPage = ({
       noindex
     >
       <PageHeader
-        breadcrumb={
-          <>
-            <a href="/cms">Content</a> / <span>Connected apps</span>
-          </>
-        }
         title="Connected apps"
         description={
           <>

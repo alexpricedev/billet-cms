@@ -389,8 +389,7 @@ export const PageForm = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> / <a href="/cms/pages">Pages</a> /{" "}
-            <span>{page.url}</span>
+            <a href="/cms/pages">Pages</a> / <span>{page.url}</span>
             {draftPending && (
               <>
                 {" "}
@@ -815,6 +814,11 @@ export interface NewPageFormProps {
   socialImage?: PickerImage | null;
   /** The CSRF token bound to `POST /cms/media`, for the picker's drop zone. */
   uploadCsrfToken: string;
+  /**
+   * The page "Add page here" was pressed on. The URL starts under it, and the
+   * page types are already narrowed to the ones it allows.
+   */
+  parent?: Pick<PageRecord, "id" | "title" | "url"> | null;
 }
 
 /** The create form: a page type and the settings it starts with. */
@@ -827,6 +831,7 @@ export const NewPageForm = ({
   errors,
   socialImage,
   uploadCsrfToken,
+  parent = null,
 }: NewPageFormProps) => {
   const errorsByField = new Map<string, FieldError[]>();
   for (const error of errors ?? []) {
@@ -848,11 +853,16 @@ export const NewPageForm = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> / <a href="/cms/pages">Pages</a> /{" "}
+            <a href="/cms/pages">Pages</a> /{" "}
+            {parent && (
+              <>
+                <a href={`/cms/pages#page-${parent.id}`}>{parent.title}</a> /{" "}
+              </>
+            )}
             <span>New</span>
           </>
         }
-        title="New page"
+        title={parent ? `New page under ${parent.title}` : "New page"}
         description="Pick a page type, then choose the URL, title and SEO settings. You'll add blocks on the next screen, and nothing goes live until you publish."
       />
 
@@ -869,6 +879,7 @@ export const NewPageForm = ({
           className="cms-page-form cms-new-page-form"
         >
           <input type="hidden" name="_csrf" value={csrfToken} />
+          {parent && <input type="hidden" name="parent" value={parent.id} />}
           <div className="cms-field" data-field-kind="setting">
             <label className="cms-field-label" htmlFor="pageType">
               Page type
@@ -970,7 +981,7 @@ export const PageUnavailable = ({
     <PageHeader
       breadcrumb={
         <>
-          <a href="/cms">Content</a> / <span>{page.url}</span>
+          <a href="/cms/pages">Pages</a> / <span>{page.url}</span>
         </>
       }
       title={page.title}

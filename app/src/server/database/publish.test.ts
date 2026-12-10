@@ -483,6 +483,62 @@ describe("publish", () => {
     });
   });
 
+  test("writes a page type's child rules and each slot's place in the config", async () => {
+    await withDatabase("children", async (sql) => {
+      const post = pageType("post", { allowedBlocks: [hero] });
+      const blog = pageType("blog", {
+        allowedBlocks: [hero],
+        children: { allowed: [post], order: "newest" },
+      });
+      await publish(sql, {
+        blocks: [hero, cta],
+        pageTypes: [post, blog],
+        slots: [slot("site.footer", cta), slot("site.header", hero)],
+      });
+
+      const types = await sql`
+        SELECT name, children FROM cms_page_types ORDER BY name
+      `;
+      expect(types).toEqual([
+        { name: "blog", children: { allowed: ["post"], order: "newest" } },
+        { name: "post", children: null },
+      ]);
+      const slots = await sql`
+        SELECT name, position FROM cms_slots ORDER BY position
+      `;
+      expect(slots).toEqual([
+        { name: "site.footer", position: 0 },
+        { name: "site.header", position: 1 },
+      ]);
+
+      // Swapping the slots in the config rewrites their positions.
+      const swapped = await publish(sql, {
+        blocks: [hero, cta],
+        pageTypes: [post, blog],
+        slots: [slot("site.header", hero), slot("site.footer", cta)],
+      });
+      expect(swapped.changed).toBe(true);
+      const [header] = await sql`
+        SELECT position FROM cms_slots WHERE name = 'site.header'
+      `;
+      expect(header?.position).toBe(0);
+    });
+  });
+
+  test("refuses a child page type the publish doesn't declare", async () => {
+    await withDatabase("children-missing", async (sql) => {
+      const blog = pageType("blog", {
+        allowedBlocks: [hero],
+        children: { allowed: ["post"] },
+      });
+      await expect(
+        publish(sql, { blocks: [hero], pageTypes: [blog], slots: [] }),
+      ).rejects.toThrow(
+        'Page type "blog" allows "post" pages under it, but this publish doesn\'t declare a page type by that name',
+      );
+    });
+  });
+
   test("a definition a deploy drops is marked removed, never deleted, and re-adding clears it", async () => {
     await withDatabase("removed", async (sql) => {
       await publish(sql, definitions);

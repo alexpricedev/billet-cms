@@ -164,11 +164,12 @@ export const applyExport = async (
       await tx`
         INSERT INTO cms_pages
           (id, page_type, url, title, seo_description, social_image_id,
-           published_revision_id, created_at, updated_at)
+           published_revision_id, created_at, updated_at, position)
         VALUES (
           ${page.id}, ${page.pageType}, ${page.url}, ${page.title},
           ${page.seoDescription}, ${page.socialImageId}, ${page.publishedRevisionId},
-          ${new Date(page.createdAt)}, ${new Date(page.updatedAt)}
+          ${new Date(page.createdAt)}, ${new Date(page.updatedAt)},
+          ${page.position ?? null}
         )
       `;
     }

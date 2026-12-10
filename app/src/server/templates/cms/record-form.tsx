@@ -132,7 +132,6 @@ export const RecordForm = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms">Content</a> /{" "}
             <a href="/cms/collections">Collections</a> /{" "}
             <a href={listPath}>{collection.label}</a> / <span>{title}</span>
           </>

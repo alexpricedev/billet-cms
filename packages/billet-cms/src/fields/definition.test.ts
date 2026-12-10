@@ -198,6 +198,40 @@ describe("slot", () => {
 });
 
 describe("pageType", () => {
+  test("records its child rules by name, defaulting to the manual order", () => {
+    const post = pageType("post", { allowedBlocks: [prose] });
+    const blog = pageType("blog", {
+      allowedBlocks: [prose],
+      children: { allowed: [post, "post", "event"] },
+    });
+
+    expect(blog.children).toEqual({
+      allowed: ["post", "event"],
+      order: "manual",
+    });
+    expect(post.children).toBeUndefined();
+  });
+
+  test("refuses an unknown child order", () => {
+    expect(() =>
+      pageType("blog", {
+        // @ts-expect-error: the order a config mistake would write
+        children: { order: "random" },
+      }),
+    ).toThrow('Page type "blog" has an unknown children order "random"');
+  });
+
+  test("hashes child rules only when declared", () => {
+    const plain = pageTypeStoredSchema(pageType("blog", {}));
+    const nested = pageTypeStoredSchema(
+      pageType("blog", { children: { order: "title" } }),
+    );
+
+    expect(plain.children).toBeUndefined();
+    expect(nested.children).toEqual({ allowed: [], order: "title" });
+    expect(nested.schemaHash).not.toBe(plain.schemaHash);
+  });
+
   test("records the allowed, required and limited blocks", () => {
     const definition = pageType("landing", {
       allowedBlocks: [hero, prose],

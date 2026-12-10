@@ -132,11 +132,6 @@ export const TagsPage = ({
       noindex
     >
       <PageHeader
-        breadcrumb={
-          <>
-            <a href="/cms">Content</a> / <span>Tags</span>
-          </>
-        }
         title="Tags"
         description="Tags group records across every collection. A page that shows a tag shows every published record that carries it, so tagging a record adds it there."
       />

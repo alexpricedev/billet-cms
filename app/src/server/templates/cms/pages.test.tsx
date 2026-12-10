@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "preact-render-to-string";
-import type {
-  PageGroup,
-  PageRecord,
-  PageTypeRecord,
+import {
+  buildPageTree,
+  groupPages,
+  type PageRecord,
+  type PageState,
+  type PageTypeRecord,
+  type SlotRecord,
 } from "../../services/content";
 import type { User } from "../../services/users";
 import { PagesList } from "./pages";
@@ -20,113 +23,179 @@ const page = (
   publishedRevisionId: null,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   updatedAt: new Date("2026-01-01T00:00:00Z"),
+  position: null,
   ...overrides,
 });
 
-const harbour = page({
-  id: "p2",
-  title: "Harbour",
-  url: "/case-study-harbour",
-  pageType: "landing",
-  publishedRevisionId: "r1",
+const pageType = (
+  name: string,
+  overrides: Partial<PageTypeRecord> = {},
+): PageTypeRecord => ({
+  id: name,
+  name,
+  label: null,
+  help: null,
+  allowedBlocks: [],
+  requiredBlocks: [],
+  limits: {},
+  jsonSchema: {},
+  fields: [],
+  fieldsJsonSchema: null,
+  children: null,
+  removedAt: null,
+  ...overrides,
 });
-const tides = page({
-  id: "p3",
-  title: "Tides",
-  url: "/journal/one",
-  pageType: "article",
-});
+
+const home = page({ id: "p0", title: "Home", url: "/", pageType: "landing" });
 const about = page({
   id: "p1",
   title: "About us",
   url: "/about",
   pageType: "landing",
 });
+const blog = page({ id: "p2", title: "Blog", url: "/blog", pageType: "blog" });
+const post = page({
+  id: "p3",
+  title: "Launch",
+  url: "/blog/launch",
+  pageType: "post",
+});
 
-const groups: PageGroup[] = [
-  {
-    kind: "section",
-    key: "case-studies",
-    label: "Case studies",
-    pages: [harbour],
-  },
-  { kind: "section", key: "journal", label: "Journal", pages: [tides] },
-  { kind: "pageType", key: "landing", label: "Landing", pages: [about] },
+const pageTypes = [
+  pageType("landing", { label: "Landing" }),
+  pageType("blog", {
+    label: "Blog",
+    children: { allowed: ["post"], order: "newest" },
+  }),
+  pageType("post", { label: "Blog post" }),
 ];
 
-const pageTypes: PageTypeRecord[] = [
-  {
-    id: "pt1",
-    name: "landing",
-    label: null,
-    help: null,
-    allowedBlocks: [],
-    requiredBlocks: [],
-    limits: {},
-    jsonSchema: {},
-    fields: [],
-    fieldsJsonSchema: null,
-    removedAt: null,
-  },
-];
-
-const render = (props: Partial<Parameters<typeof PagesList>[0]> = {}) =>
+const render = (
+  pages: PageRecord[],
+  props: Partial<Parameters<typeof PagesList>[0]> = {},
+) =>
   renderToString(
     <PagesList
       user={user}
-      pages={[harbour, tides, about]}
-      groups={groups}
+      pages={pages}
+      groups={groupPages(pages, []).map((group) => ({
+        group,
+        tree: buildPageTree(group.pages, pageTypes),
+      }))}
       pageTypes={pageTypes}
+      pageStates={new Map<string, PageState>()}
+      slotGroups={[]}
+      slotStates={new Map()}
       redirects={[]}
+      moveCsrfToken="tok"
       {...props}
     />,
   );
 
-const headings = (html: string): string[] =>
-  [...html.matchAll(/<h2 class="cms-page-group-heading">([^<]*)<\/h2>/g)].map(
-    (match) => match[1],
-  );
-
 describe("PagesList", () => {
-  test("renders the group headings in the order it is given", () => {
-    expect(headings(render())).toEqual(["Case studies", "Journal", "Landing"]);
+  test("lists the home page first and nests a page under its parent", () => {
+    const html = render([post, about, blog, home]);
+
+    expect(html.indexOf(">Home<")).toBeLessThan(html.indexOf(">About us<"));
+    expect(html.indexOf(">About us<")).toBeLessThan(html.indexOf(">Blog<"));
+    // The post is inside the blog's folded list, not a sibling of it.
+    const blogItem = html.slice(html.indexOf('id="page-p2"'));
+    expect(blogItem).toContain("1 page under Blog");
+    expect(blogItem).toContain(">Launch<");
   });
 
-  test("renders each page's row inside its group, unchanged", () => {
-    const html = render();
+  test("names each page's type by its label", () => {
+    const html = render([post, blog]);
 
-    expect(html).toContain(
-      '<a class="cms-page-link" href="/cms/pages/p2">Harbour</a>',
-    );
-    expect(html).toContain("<code>/case-study-harbour</code>");
-    expect(html).toContain('<span class="cms-page-type">landing</span>');
-    expect(html).toContain("Published");
-
-    expect(html).toContain(
-      '<a class="cms-page-link" href="/cms/pages/p3">Tides</a>',
-    );
-    expect(html).toContain('<span class="cms-page-type">article</span>');
-    expect(html).toContain("Draft");
-
-    // A page under a section heading stays there; the fallback group follows.
-    expect(html.indexOf("Harbour")).toBeLessThan(html.indexOf("Tides"));
-    expect(html.indexOf("Tides")).toBeLessThan(html.indexOf("About us"));
+    expect(html).toContain('<span class="cms-page-type">Blog post</span>');
   });
 
-  test("keeps the redirects and page types sections after the groups", () => {
-    const html = render();
+  test("offers Add page here on a page that takes children", () => {
+    const html = render([about, blog]);
 
-    expect(html).toContain("<h2>Redirects</h2>");
-    expect(html).toContain("<h2>Page types</h2>");
+    expect(html).toContain('href="/cms/pages/new?parent=p2"');
+    expect(html).not.toContain('href="/cms/pages/new?parent=p1"');
+  });
+
+  test("shows Move up and down in a manual order, never on the home page", () => {
+    const html = render([home, about, blog]);
+
+    expect(html).toContain('aria-label="Move About us up"');
+    expect(html).toContain('aria-label="Move Blog down"');
+    expect(html).not.toContain('aria-label="Move Home');
+    // The first and last of the movable pages can't go further.
+    expect(html).toMatch(/aria-label="Move About us up"[^>]*disabled/);
+    expect(html).toMatch(/aria-label="Move Blog down"[^>]*disabled/);
+  });
+
+  test("shows no Move buttons under a parent that orders its children itself", () => {
+    const second = page({
+      id: "p4",
+      title: "Recap",
+      url: "/blog/recap",
+      pageType: "post",
+    });
+    const html = render([blog, post, second]);
+
+    expect(html).not.toContain('aria-label="Move Launch');
+  });
+
+  test("folds a long branch and leaves a short one open", () => {
+    const posts = Array.from({ length: 11 }, (_, i) =>
+      page({
+        id: `post-${i}`,
+        title: `Post ${i}`,
+        url: `/blog/post-${i}`,
+        pageType: "post",
+      }),
+    );
+    const folded = render([blog, ...posts]);
+    expect(folded).toContain("11 pages under Blog");
+    expect(folded).not.toMatch(/<details class="cms-tree-children" open/);
+
+    const open = render([blog, post]);
+    expect(open).toMatch(/<details class="cms-tree-children" open/);
+  });
+
+  test("says whether each page is live", () => {
+    const html = render([about], {
+      pageStates: new Map([["p1", { kind: "live" }]]),
+    });
+
+    expect(html).toContain("cms-slot-state-live");
+  });
+
+  test("lists slots under Site-wide, in the order given", () => {
+    const slot = (id: string, name: string, label: string): SlotRecord =>
+      ({ id, name, label, page: "site" }) as unknown as SlotRecord;
+    const html = render([about], {
+      slotGroups: [
+        {
+          page: "site",
+          slots: [
+            slot("s2", "site.header", "Header"),
+            slot("s1", "site.footer", "Footer"),
+          ],
+        },
+      ],
+    });
+
+    expect(html).toContain('id="site-wide"');
+    expect(html.indexOf(">Header<")).toBeLessThan(html.indexOf(">Footer<"));
+  });
+
+  test("keeps the redirects and page types sections after the tree", () => {
+    const html = render([about]);
+
     expect(html.indexOf("cms-page-groups")).toBeLessThan(
       html.indexOf("<h2>Redirects</h2>"),
     );
+    expect(html).toContain("<h2>Page types</h2>");
   });
 
-  test("still shows the empty state when there are no pages", () => {
-    const html = render({ pages: [], groups: [] });
+  test("shows the empty state when there are no pages", () => {
+    const html = render([]);
 
     expect(html).toContain("No pages yet.");
-    expect(headings(html)).toEqual([]);
   });
 });

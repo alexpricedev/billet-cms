@@ -15,7 +15,6 @@ interface NavItem {
 }
 
 const BASE_ITEMS: readonly NavItem[] = [
-  { href: "/cms", label: "Content", match: "/cms", icon: "house" },
   {
     href: "/cms/pages",
     label: "Pages",
@@ -45,13 +44,13 @@ const APPS_ITEM: NavItem = {
   icon: "plug",
 };
 
-// Paths that should light up an item. The dashboard is exact (`/cms`,
-// `/cms?…`) so a child route never highlights both it and its own item.
+// Paths that should light up an item. A slot's editor belongs to Pages: its
+// slots are listed there, under Site-wide.
 const isCurrent = (item: NavItem, path: string | undefined): boolean => {
   if (path === undefined) return false;
   const pathname = path.split(/[?#]/)[0];
-  if (item.match === "/cms") {
-    return pathname === "/cms" || pathname === "/cms/";
+  if (item.match === "/cms/pages" && pathname.startsWith("/cms/slots/")) {
+    return true;
   }
   return pathname === item.match || pathname.startsWith(`${item.match}/`);
 };
@@ -106,7 +105,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
                 const current =
                   isCurrent(item, canonicalPath) ||
                   (canonicalPath === undefined &&
-                    item.match === "/cms" &&
+                    item.match === "/cms/pages" &&
                     page === "cms");
                 return (
                   <li key={item.href}>

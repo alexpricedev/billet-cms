@@ -64,11 +64,6 @@ export const ExportPage = ({
     noindex
   >
     <PageHeader
-      breadcrumb={
-        <>
-          <a href="/cms">Content</a> / <span>Export</span>
-        </>
-      }
       title="Export"
       description={
         <>

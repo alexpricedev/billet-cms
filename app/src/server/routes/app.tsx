@@ -45,9 +45,9 @@ export const appRoutes = {
   "/account/theme": createRouteHandler({
     POST: account.saveTheme,
   }),
-  // The CMS's own surface. /cms lists the pages and slots a site published;
-  // /cms/slots/:id is the generated editor for one slot, with publish and
-  // history alongside it. Each write is its own path so a refresh repeats a
+  // The CMS's own surface. /cms sends people to the Pages tree, which lists
+  // the pages and the slots a site published; /cms/slots/:id is the generated
+  // editor for one slot, with publish and history alongside it. Each write is its own path so a refresh repeats a
   // redirect, and carries a CSRF token bound to that path.
   "/cms": dashboard.index,
   "/cms/slots/:id": createRouteHandler({
@@ -92,6 +92,9 @@ export const appRoutes = {
   // catch-all at their URL, with the 301 a rename writes shown alongside.
   // `/cms/pages/new` is declared so the static segment wins over `:id`.
   "/cms/pages": pages.index,
+  "/cms/pages/move": createRouteHandler({
+    POST: pages.move,
+  }),
   "/cms/pages/new": createRouteHandler({
     GET: pages.newPage,
     POST: pages.create,
