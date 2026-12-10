@@ -22,7 +22,6 @@ mock.module("../../services/database", () => ({
   },
 }));
 
-import { hashPreviewToken } from "@alexpricedev/billet-cms/preview";
 import {
   createRevision,
   publishSlot,
@@ -35,7 +34,6 @@ import { createAuthenticatedSession } from "../../services/sessions";
 import { staleCsrfToken } from "../../test-utils/auth-form";
 import { createBunRequest } from "../../test-utils/bun-request";
 import { MAX_CONTENT_BYTES } from "./params";
-import { slotPublish } from "./publish";
 import { slotForm } from "./slot";
 
 const ORIGIN = process.env.APP_URL as string;
@@ -94,10 +92,6 @@ const hiddenValue = (html: string, name: string): string | undefined =>
 const saveFormCsrf = (html: string): string | undefined =>
   html.match(/data-cms-form[\s\S]*?name="_csrf" value="([^"]*)"/)?.[1];
 
-/** Whether the Preview draft button rendered disabled. */
-const previewDisabled = (html: string): boolean =>
-  /<button[^>]*class="[^"]*cms-preview-button[^"]*"[^>]*disabled/.test(html);
-
 /** Seed `count` uploads, oldest first, and return their ids in that order. */
 const seedUploads = async (count: number): Promise<string[]> => {
   const storage = createMemoryStorage();
@@ -126,7 +120,6 @@ describe("Slot form controller", () => {
     slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
       label: "Home hero",
     });
     editorId = (await seedIdentity(db, "editor@example.com")).id;
@@ -183,11 +176,10 @@ describe("Slot form controller", () => {
       expect(res.headers.get("location")).toBe("/sign-in");
     });
 
-    test("shows the page group and slot label in the breadcrumb, key on a muted line", async () => {
+    test("starts the breadcrumb at Shared content, key on a muted line", async () => {
       const footerId = await seedSlot(db, {
         name: "footer.cta",
         blockName: "hero",
-        page: "footer",
         label: "Footer call to action",
       });
       const html = await (
@@ -204,9 +196,9 @@ describe("Slot form controller", () => {
       ).text();
       const crumb = html.match(/class="cms-breadcrumb"[^>]*>(.*?)<\/p>/s)?.[1];
       expect(crumb?.replace(/<[^>]+>/g, "").replace(/\s+/g, " ")).toBe(
-        "Site-wide / Footer / Footer call to action",
+        "Shared content / Footer call to action",
       );
-      expect(html).not.toContain("<span>footer</span>");
+      expect(crumb).toContain('<a href="/cms/slots">Shared content</a>');
       expect(html).not.toContain("Slot <code>");
       expect(html).toContain(
         '<p class="cms-slot-meta"><code>footer.cta</code> · block <code>hero</code></p>',
@@ -247,7 +239,6 @@ describe("Slot form controller", () => {
       const photoSlotId = await seedSlot(db, {
         name: "home.photo",
         blockName: "photoHero",
-        page: "home",
       });
       const [mediaId] = await seedUploads(1);
       if (!mediaId) throw new Error("seed uploads failed");
@@ -304,7 +295,7 @@ describe("Slot form controller", () => {
 
       const html = await (await slotForm.index(get())).text();
 
-      expect(html).toContain("no longer declared in the site's templates");
+      expect(html).toContain("no longer declared in the site's code");
       expect(html).toContain("data-cms-form");
     });
 
@@ -377,17 +368,17 @@ describe("Slot form controller", () => {
     const saveButton = (html: string): string =>
       html.match(/<button[^>]*class="[^"]*cms-save[^"]*"[^>]*>/)?.[0] ?? "";
 
-    test("says no draft is saved and why both buttons are off", async () => {
+    test("says no draft is saved and why Publish is off", async () => {
       const html = await (await slotForm.index(get())).text();
 
       expect(statusOf(html)).toBe("No draft saved yet.");
       expect(html).toContain("Nothing to publish: no draft saved yet.");
-      expect(html).toContain("No draft to preview.");
       expect(publishButton(html)).toContain("disabled");
       expect(publishButton(html)).toContain(
         'aria-describedby="publish-reason"',
       );
-      expect(previewDisabled(html)).toBe(true);
+      // A slot has no page of its own to open, so there is nothing to preview.
+      expect(html).not.toContain("cms-preview-button");
     });
 
     test("says what the saved draft is when nothing is live", async () => {
@@ -428,7 +419,6 @@ describe("Slot form controller", () => {
         /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. No unpublished changes\.$/,
       );
       expect(html).toContain("Nothing to publish: no unpublished changes.");
-      expect(html).toContain("Nothing to preview: no unpublished changes.");
       expect(publishButton(html)).toContain("disabled");
       expect(publishButton(html)).toContain("btn-secondary");
       // With nothing to publish, saving is the action that does something.
@@ -495,56 +485,6 @@ describe("Slot form controller", () => {
 
       const revisions = await db`SELECT id FROM cms_revisions`;
       expect(revisions).toHaveLength(1);
-    });
-
-    // The editor pressed Preview, was asked to save on the way, and said yes:
-    // finishing on the form would hand them the button to press again.
-    test("carries on to the preview when the save was on the way to one", async () => {
-      const res = await slotForm.create(
-        await post({
-          content: JSON.stringify(validContent),
-          base_revision: "",
-          after: "preview",
-        }),
-      );
-
-      expect(res.status).toBe(303);
-      const location = res.headers.get("location") ?? "";
-      expect(location.startsWith(`${process.env.SITE_APP_URL}/`)).toBe(true);
-      expect(location).toContain("cms_preview=");
-
-      // The draft is written either way: the preview is the second half of the
-      // save, not an alternative to it.
-      expect(await db`SELECT id FROM cms_revisions`).toHaveLength(1);
-      expect(await db`SELECT id FROM cms_preview_tokens`).toHaveLength(1);
-    });
-
-    test("still returns to the form on an ordinary save", async () => {
-      const res = await slotForm.create(
-        await post({
-          content: JSON.stringify(validContent),
-          base_revision: "",
-          after: "",
-        }),
-      );
-
-      expect(res.headers.get("location")).toBe(`${path(slotId)}?saved=1`);
-      expect(await db`SELECT id FROM cms_preview_tokens`).toHaveLength(0);
-    });
-
-    // A save that cannot be stored must not mint a preview for content that
-    // was never written.
-    test("does not preview a save that failed validation", async () => {
-      const res = await slotForm.create(
-        await post({
-          content: JSON.stringify({ ...validContent, heading: 5 }),
-          base_revision: "",
-          after: "preview",
-        }),
-      );
-
-      expect(res.status).toBe(200);
-      expect(await db`SELECT id FROM cms_preview_tokens`).toHaveLength(0);
     });
 
     test("re-renders with the failing field when the content is invalid", async () => {
@@ -820,7 +760,6 @@ describe("Slot form controller", () => {
       const narrowSlotId = await seedSlot(db, {
         name: "home.narrow",
         blockName: "narrowHero",
-        page: "home",
       });
       const small = await createMedia({
         bytes: await makeJpeg(800, 400),
@@ -883,156 +822,6 @@ describe("Slot form controller", () => {
       );
 
       expect(res.headers.get("location")).toBe(`${path(slotId)}?saved=1`);
-    });
-  });
-
-  describe("preview", () => {
-    test("disables Preview draft once the draft is already live", async () => {
-      // Nothing saved yet: there is no draft to preview.
-      expect(previewDisabled(await (await slotForm.index(get())).text())).toBe(
-        true,
-      );
-
-      const saved = await saveSlotDraft({
-        slotId,
-        content: validContent,
-        baseRevisionId: null,
-        actorId: editorId,
-      });
-      if (!saved.ok) throw new Error("save failed");
-
-      // A saved draft that isn't live: preview is available.
-      expect(previewDisabled(await (await slotForm.index(get())).text())).toBe(
-        false,
-      );
-
-      await publishSlot({ slotId, revisionId: saved.revision.id });
-
-      // The draft is now the published revision: nothing left to preview.
-      expect(previewDisabled(await (await slotForm.index(get())).text())).toBe(
-        true,
-      );
-    });
-
-    test("offers a Preview button and mints a token for the slot's page", async () => {
-      const html = await (await slotForm.index(get())).text();
-      expect(html).toContain(`action="${path(slotId)}/preview"`);
-
-      const formData = new FormData();
-      formData.append(
-        "_csrf",
-        await createCsrfToken(sessionId, "POST", `${path(slotId)}/preview`),
-      );
-      const res = await slotPublish.preview(
-        createBunRequest(
-          `${ORIGIN}${path(slotId)}/preview`,
-          {
-            method: "POST",
-            headers: { Origin: ORIGIN, cookie: `cms_session=${sessionId}` },
-            body: formData,
-          },
-          { id: slotId },
-        ),
-      );
-
-      expect(res.status).toBe(303);
-      const location = res.headers.get("location") ?? "";
-      // `seedSlot` defaults the preview path to the site root.
-      expect(location.startsWith("http://localhost:4000/?cms_preview=")).toBe(
-        true,
-      );
-      const raw = new URL(location).searchParams.get("cms_preview") ?? "";
-      expect(raw).not.toBe("");
-
-      const rows = (await db`
-        SELECT subject_type, subject_id, token_hash FROM cms_preview_tokens
-      `) as { subject_type: string; subject_id: string; token_hash: string }[];
-      expect(rows).toHaveLength(1);
-      expect(rows[0].subject_type).toBe("slot");
-      expect(rows[0].subject_id).toBe(slotId);
-      // Only the hash is stored, never the raw token.
-      expect(rows[0].token_hash).toBe(hashPreviewToken(raw));
-    });
-
-    test("checks the site URL before minting, so a bad one writes no token", async () => {
-      const formData = new FormData();
-      formData.append(
-        "_csrf",
-        await createCsrfToken(sessionId, "POST", `${path(slotId)}/preview`),
-      );
-
-      // A process with no site URL (validateEnv refuses to boot one, but a unit
-      // test or a mis-set variable can reach here) must not write a token it
-      // has nowhere to open.
-      const original = process.env.SITE_APP_URL;
-      process.env.SITE_APP_URL = "";
-      let res: Response;
-      try {
-        res = await slotPublish.preview(
-          createBunRequest(
-            `${ORIGIN}${path(slotId)}/preview`,
-            {
-              method: "POST",
-              headers: { Origin: ORIGIN, cookie: `cms_session=${sessionId}` },
-              body: formData,
-            },
-            { id: slotId },
-          ),
-        );
-      } finally {
-        process.env.SITE_APP_URL = original;
-      }
-
-      expect(res.status).toBe(303);
-      expect(res.headers.get("location")).toBe(
-        `${path(slotId)}?preview=failed`,
-      );
-      const rows = await db`SELECT id FROM cms_preview_tokens`;
-      expect(rows).toHaveLength(0);
-    });
-
-    test("a failed mint redirects with a notice, not an HTML 500", async () => {
-      const formData = new FormData();
-      formData.append(
-        "_csrf",
-        await createCsrfToken(sessionId, "POST", `${path(slotId)}/preview`),
-      );
-
-      // Break the mint the way an unreachable database would. Renamed rather
-      // than dropped so every later test finds the table where it left it.
-      await db`ALTER TABLE cms_preview_tokens RENAME TO cms_preview_tokens_broken`;
-      let res: Response;
-      try {
-        res = await slotPublish.preview(
-          createBunRequest(
-            `${ORIGIN}${path(slotId)}/preview`,
-            {
-              method: "POST",
-              headers: { Origin: ORIGIN, cookie: `cms_session=${sessionId}` },
-              body: formData,
-            },
-            { id: slotId },
-          ),
-        );
-      } finally {
-        await db`ALTER TABLE cms_preview_tokens_broken RENAME TO cms_preview_tokens`;
-      }
-
-      expect(res.status).toBe(303);
-      expect(res.headers.get("location")).toBe(
-        `${path(slotId)}?preview=failed`,
-      );
-
-      const html = await (
-        await slotForm.index(
-          createBunRequest(
-            `${ORIGIN}${path(slotId)}?preview=failed`,
-            { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
-            { id: slotId },
-          ),
-        )
-      ).text();
-      expect(html).toContain("create a preview link");
     });
   });
 });

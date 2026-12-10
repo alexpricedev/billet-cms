@@ -53,4 +53,16 @@ describe("Nav", () => {
 
     expect(html).toContain('aria-current="page"');
   });
+
+  // A slot belongs to no page, so its editor lights Shared content, not Pages.
+  test("marks Shared content current on a slot's editor", () => {
+    const html = renderToString(
+      <Nav page="cms" user={user} canonicalPath="/cms/slots/abc" />,
+    );
+    const link = (label: string) =>
+      html.match(new RegExp(`<a[^>]*>(?:(?!</a>).)*${label}</a>`))?.[0] ?? "";
+
+    expect(link("Shared content")).toContain('aria-current="page"');
+    expect(link("Pages")).not.toContain("aria-current");
+  });
 });

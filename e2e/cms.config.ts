@@ -40,10 +40,7 @@ export const hero = block(
   (content) => ({ heading: content.heading, photo: content.photo }),
 );
 
-export const homeHero = slot("home.hero", hero, {
-  label: "Home hero",
-  previewPath: "/",
-});
+export const homeHero = slot("home.hero", hero, { label: "Home hero" });
 
 export const textBlock = block(
   "text",
@@ -92,7 +89,6 @@ export const cta = block(
 
 export const footerCta = slot("footer.cta", cta, {
   label: "Footer call to action",
-  previewPath: "/",
 });
 
 /**

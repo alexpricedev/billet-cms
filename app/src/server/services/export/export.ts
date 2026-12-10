@@ -57,8 +57,6 @@ interface SlotRow {
   id: string;
   name: string;
   block_name: string;
-  page: string;
-  preview_path: string;
   label: string | null;
   help: string | null;
   published_revision_id: string | null;
@@ -133,8 +131,6 @@ const toSlot = (row: SlotRow): ExportedSlot => ({
   id: row.id,
   name: row.name,
   blockName: row.block_name,
-  page: row.page,
-  previewPath: row.preview_path,
   label: row.label,
   help: row.help,
   publishedRevisionId: row.published_revision_id,
@@ -260,11 +256,11 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
     `) as PageRow[];
 
     const slotRows = (await tx`
-      SELECT id, name, block_name, page, preview_path, label, help,
+      SELECT id, name, block_name, label, help,
              published_revision_id, created_at, updated_at
       FROM cms_slots
       WHERE published_revision_id IS NOT NULL
-      ORDER BY page, name
+      ORDER BY position, name
     `) as SlotRow[];
 
     // Published records only, in the order the site reads them.

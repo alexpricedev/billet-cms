@@ -140,18 +140,17 @@ repo. This file is only the invariants.
   `boundaries.test.ts` allows those departures in those files under their own
   byte budgets; keep them there.
 - **Preview is a token row, not an API.** `cms_preview_tokens` holds a hashed,
-  30-minute, single-subject token (a page or a slot). The CMS mints
+  30-minute, single-page token. The CMS mints
   one and opens `<SITE_APP_URL><path>?cms_preview=…`; the plugin
   (`packages/billet-cms/src/preview`, re-exported from `./server`) checks it and,
   for that subject only, renders the newest draft with a Preview banner and
-  `Cache-Control: no-store` / `X-Robots-Tag: noindex`. A slot's `previewPath`
-  (declared on `slot()`, published to `cms_slots.preview_path`) is the site page
-  the CMS opens for it. Records have no preview: a collection is data many
-  pages render in many ways, so it names no page (0.9.0 removed
-  `cms_collections.preview_path` and the `record` subject). An
-  unknown, expired or missing token is the published
-  view; a preview bypasses the `content_version` cache for the token's own
-  subject only, so the other slots on the page stay cached.
+  `Cache-Control: no-store` / `X-Robots-Tag: noindex`. Slots and records have
+  no preview: each belongs to no one page, so there is nowhere to show its
+  draft (0.9.0 removed `cms_collections.preview_path` and the `record`
+  subject; 0.16.0 removed `cms_slots.page`, `cms_slots.preview_path` and the
+  `slot` subject). An unknown, expired or missing token is the published
+  view; a preview bypasses the `content_version` cache for its page only, so
+  the slots on the page stay cached.
 
   Two things hang off that. The banner names **when the draft was saved**
   (`PreviewAccess.draftSavedAt`, read in the same query as the token), which is

@@ -18,7 +18,6 @@ import {
   getPageUsage,
   getRevisionById,
   groupPages,
-  groupSlotsByPage,
   listBlockTypes,
   listPageOptions,
   listPageRedirects,
@@ -27,8 +26,6 @@ import {
   listPageTypes,
   listRedirects,
   listSections,
-  listSlotStates,
-  listSlots,
   loadRecordOptions,
   movePage,
   type PageContent,
@@ -548,23 +545,14 @@ export const pages = {
     const ctx = await getSessionContext(req);
     if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
 
-    const [
-      pages,
-      pageTypes,
-      sections,
-      redirects,
-      pageStates,
-      slots,
-      slotStates,
-    ] = await Promise.all([
-      listPages(),
-      listPageTypes(),
-      listSections(),
-      listRedirects(),
-      listPageStates(),
-      listSlots(),
-      listSlotStates(),
-    ]);
+    const [pages, pageTypes, sections, redirects, pageStates] =
+      await Promise.all([
+        listPages(),
+        listPageTypes(),
+        listSections(),
+        listRedirects(),
+        listPageStates(),
+      ]);
 
     const [navCsrfToken, moveCsrfToken] = await Promise.all([
       createCsrfToken(ctx.sessionId, "POST", "/auth/logout"),
@@ -587,10 +575,6 @@ export const pages = {
         }))}
         pageTypes={pageTypes}
         pageStates={pageStates}
-        slotGroups={groupSlotsByPage(
-          slots.filter((slot) => slot.removedAt === null),
-        )}
-        slotStates={slotStates}
         redirects={redirects}
         moveCsrfToken={moveCsrfToken}
         notice={notice}

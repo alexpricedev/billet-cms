@@ -92,7 +92,6 @@ const seed = async (actorId: string): Promise<Inserted> => {
   const slotId = await seedSlot(db, {
     name: "home.hero",
     blockName: "hero",
-    page: "home",
   });
 
   const mediaRows = (await db`

@@ -30,7 +30,7 @@ import { createHash } from "node:crypto";
  * reader need both before they can serve a page at its URL. Phase 6 adds
  * `cms_preview_tokens` (the short-lived, single-subject tokens the CMS mints and
  * the plugin checks to render drafts) and `cms_slots.preview_path` (the site page
- * a slot lives on, so the CMS's Preview button opens the real page), so an older
+ * a slot lived on until 0.18.0, so the CMS's Preview button opened it), so an older
  * CMS cannot mint or read a preview. Phase 7 adds `cms_media` (the uploads an
  * editor reuses, with their renditions and focal point) and its stored variant
  * shape, so a site that reads an image through the plugin needs both before it
@@ -79,8 +79,13 @@ import { createHash } from "node:crypto";
  * `position` (the order editors set by hand), and `cms_slots` gains `position`
  * (the slot's place in the site's config). An older CMS has none of the
  * columns this publish writes, and an older site cannot read `under`.
+ * 0.18.0 unpins slots from pages. `cms_slots` loses `page` and `preview_path`,
+ * and `slot` is no longer a preview subject: a slot is content the site reads
+ * wherever it needs it, so no one page lists or previews it. A site still
+ * passing `page` or `previewPath` to `slot()`, or `preview` to `getSlot`, no
+ * longer compiles, and an older site would publish into columns that are gone.
  */
-export const CONTRACT_VERSION = "0.17.0";
+export const CONTRACT_VERSION = "0.18.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -653,8 +658,6 @@ export interface ExportedSlot {
   id: string;
   name: string;
   blockName: string;
-  page: string;
-  previewPath: string;
   label: string | null;
   help: string | null;
   publishedRevisionId: string | null;

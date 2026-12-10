@@ -289,4 +289,16 @@ describe("save_page", () => {
     expect(first.result?.isError).toBe(true);
     expect(JSON.stringify(first.result)).toContain("already first");
   });
+
+  // A slot belongs to no page, so there is no site path to open its draft on.
+  test("get_preview_url refuses a slot", async () => {
+    const { result } = await callTool("get_preview_url", {
+      target: "slot",
+      handle: "site.footer",
+    });
+
+    expect(result?.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain("Slots have no preview");
+    expect(await db`SELECT id FROM cms_preview_tokens`).toHaveLength(0);
+  });
 });

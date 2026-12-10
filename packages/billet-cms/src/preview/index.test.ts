@@ -22,7 +22,7 @@ const fakeSql = (
   tokens: Record<
     string,
     {
-      subject_type: "page" | "slot";
+      subject_type: "page";
       subject_id: string;
       draft_saved_at?: Date;
     }
@@ -67,22 +67,22 @@ describe("readPreviewAccess", () => {
     const savedAt = new Date("2026-01-11T09:00:00Z");
     const sql = fakeSql({
       [hashPreviewToken("good")]: {
-        subject_type: "slot",
-        subject_id: "s-1",
+        subject_type: "page",
+        subject_id: "p-1",
         draft_saved_at: savedAt,
       },
     });
 
     expect(await readPreviewAccess(sql, "good")).toEqual({
-      subjectType: "slot",
-      subjectId: "s-1",
+      subjectType: "page",
+      subjectId: "p-1",
       draftSavedAt: savedAt,
     });
   });
 
   test("returns null for an unknown token", async () => {
     const sql = fakeSql({
-      [hashPreviewToken("good")]: { subject_type: "slot", subject_id: "s-1" },
+      [hashPreviewToken("good")]: { subject_type: "page", subject_id: "p-1" },
     });
 
     expect(await readPreviewAccess(sql, "wrong")).toBeNull();
@@ -128,7 +128,7 @@ describe("readPreviewAccess", () => {
 
 describe("getPreviewAccess", () => {
   const sql = fakeSql({
-    [hashPreviewToken("good")]: { subject_type: "slot", subject_id: "s-1" },
+    [hashPreviewToken("good")]: { subject_type: "page", subject_id: "p-1" },
   });
 
   test("reads the token from the query string", async () => {
@@ -136,8 +136,8 @@ describe("getPreviewAccess", () => {
       `http://site.test/about?${PREVIEW_QUERY_PARAM}=good`,
     );
     expect(await getPreviewAccess(sql, req)).toEqual({
-      subjectType: "slot",
-      subjectId: "s-1",
+      subjectType: "page",
+      subjectId: "p-1",
       draftSavedAt: null,
     });
   });
@@ -237,23 +237,13 @@ describe("applyPreview", () => {
     expect(banner).toContain("position:sticky;top:0");
   });
 
-  test("links back to the slot's editor when CMS_URL is known", () => {
-    const banner = renderPreviewBanner(
-      { subjectType: "slot", subjectId: "s-1" },
-      "https://cms.example.com/",
-    );
-
-    expect(banner).toContain('href="https://cms.example.com/cms/slots/s-1"');
-    expect(banner).toContain("Back to the editor");
-  });
-
   test("keeps a path prefix on CMS_URL", () => {
     const banner = renderPreviewBanner(
-      { subjectType: "slot", subjectId: "s-1" },
+      { subjectType: "page", subjectId: "p-1" },
       "https://example.com/studio/",
     );
 
-    expect(banner).toContain('href="https://example.com/studio/cms/slots/s-1"');
+    expect(banner).toContain('href="https://example.com/studio/cms/pages/p-1"');
   });
 
   test("links back to the page's editor for a page preview", () => {
@@ -263,16 +253,17 @@ describe("applyPreview", () => {
     );
 
     expect(banner).toContain('href="https://cms.example.com/cms/pages/p-1"');
+    expect(banner).toContain("Back to the editor");
   });
 
   test("has no link without a usable CMS_URL or without access", () => {
-    const slot = { subjectType: "slot", subjectId: "s-1" } as const;
+    const page = { subjectType: "page", subjectId: "p-1" } as const;
 
-    expect(renderPreviewBanner(slot, undefined)).not.toContain("<a ");
-    expect(renderPreviewBanner(slot, "javascript:alert(1)")).not.toContain(
+    expect(renderPreviewBanner(page, undefined)).not.toContain("<a ");
+    expect(renderPreviewBanner(page, "javascript:alert(1)")).not.toContain(
       "<a ",
     );
-    expect(renderPreviewBanner(slot, "not a url")).not.toContain("<a ");
+    expect(renderPreviewBanner(page, "not a url")).not.toContain("<a ");
     expect(renderPreviewBanner(null, "https://cms.example.com")).not.toContain(
       "<a ",
     );
@@ -280,7 +271,7 @@ describe("applyPreview", () => {
 
   test("encodes the subject id so it cannot break out of the attribute", () => {
     const banner = renderPreviewBanner(
-      { subjectType: "slot", subjectId: '"><script>x</script>' },
+      { subjectType: "page", subjectId: '"><script>x</script>' },
       "https://cms.example.com",
     );
 
@@ -403,13 +394,13 @@ describe("applyPreview", () => {
 });
 
 describe("the banner's draft time", () => {
-  const slot = { subjectType: "slot" as const, subjectId: "s-1" };
+  const page = { subjectType: "page" as const, subjectId: "p-1" };
 
   // The whole point: an editor who previewed before saving sees a time older
   // than the edit they just made, and the page stops being a mystery.
   test("names when the draft was saved", () => {
     const banner = renderPreviewBanner(
-      { ...slot, draftSavedAt: new Date("2026-01-11T09:00:00Z") },
+      { ...page, draftSavedAt: new Date("2026-01-11T09:00:00Z") },
       undefined,
     );
 
@@ -417,10 +408,10 @@ describe("the banner's draft time", () => {
   });
 
   test("says nothing about a draft that has never been saved", () => {
-    expect(renderPreviewBanner({ ...slot, draftSavedAt: null })).not.toContain(
+    expect(renderPreviewBanner({ ...page, draftSavedAt: null })).not.toContain(
       "Draft saved",
     );
-    expect(renderPreviewBanner(slot)).not.toContain("Draft saved");
+    expect(renderPreviewBanner(page)).not.toContain("Draft saved");
   });
 
   // Same lesson as the CMS's own formatWhen: ICU picks what joins a date and a

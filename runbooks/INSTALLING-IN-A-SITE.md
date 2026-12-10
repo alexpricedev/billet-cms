@@ -85,11 +85,12 @@ export const hero = block(
 /** The validated content a block's render function sees, for templates. */
 export type HeroContent = BlockContent<typeof hero.fields>;
 
-/** A slot is content the CMS edits in place on a page the site already has. */
-export const homeHero = slot("home.hero", hero, {
-  previewPath: "/",
-  label: "Home hero",
-});
+/**
+ * A slot is a named piece of content the site reads wherever it needs it: a
+ * hero, a footer, an email, an error message. It belongs to no page; the CMS
+ * lists it under Shared content.
+ */
+export const homeHero = slot("home.hero", hero, { label: "Home hero" });
 
 /** A page type lets an editor create whole pages at their own URLs. */
 export const landing = pageType("landing", {
@@ -395,16 +396,16 @@ import {
 } from "@alexpricedev/billet-cms/server";
 
 const preview = await getPreviewAccess(db, req);
-const content = await getSlot(db, "home.hero", { block: hero, preview });
+const content = await getSlot(db, "home.hero", { block: hero });
 const response = await applyPreview(render(/* … */), preview);
 ```
 
 `preview` is `null` for a request without a valid token, so it can be forwarded
 without branching. `applyPreview` sets the preview headers (`no-store`,
 `noindex`, `no-referrer`), injects the banner into an HTML response, and leaves
-the access-`null` case untouched. A CMS page that also mounts a slot can pass
-along the `preview` its render function received, which is how a slot preview
-shows inside a CMS-served page.
+the access-`null` case untouched. Only a page previews: a slot on the page
+reads as published, because a slot belongs to no page and has no draft view of
+its own.
 
 ### Collections and records
 

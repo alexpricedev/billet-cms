@@ -66,7 +66,6 @@ describe("site content reader", () => {
     slotId = await seedSlot(connection, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
     editorId = (await seedIdentity(connection, "editor@example.com")).id;
   });

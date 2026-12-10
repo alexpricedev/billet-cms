@@ -59,8 +59,7 @@ import { defaultSkipLogger, type SkipLogger } from "./log";
 import { latestRevisionId } from "./revisions";
 
 // Re-exported for the sites and tests that imported it from here before it
-// moved to the field vocabulary (`../fields/path`), where `slot()` can also
-// apply the same rule to a declared `previewPath`.
+// moved to the field vocabulary (`../fields/path`).
 export { sameOriginPath };
 
 /** One block of a page's content: its fields plus the `type` discriminator. */

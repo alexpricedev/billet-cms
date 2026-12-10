@@ -22,6 +22,12 @@ const BASE_ITEMS: readonly NavItem[] = [
     icon: "file-text",
   },
   {
+    href: "/cms/slots",
+    label: "Shared content",
+    match: "/cms/slots",
+    icon: "blocks",
+  },
+  {
     href: "/cms/collections",
     label: "Collections",
     match: "/cms/collections",
@@ -44,14 +50,10 @@ const APPS_ITEM: NavItem = {
   icon: "plug",
 };
 
-// Paths that should light up an item. A slot's editor belongs to Pages: its
-// slots are listed there, under Site-wide.
+// Paths that should light up an item: its own, and the ones beneath it.
 const isCurrent = (item: NavItem, path: string | undefined): boolean => {
   if (path === undefined) return false;
   const pathname = path.split(/[?#]/)[0];
-  if (item.match === "/cms/pages" && pathname.startsWith("/cms/slots/")) {
-    return true;
-  }
   return pathname === item.match || pathname.startsWith(`${item.match}/`);
 };
 

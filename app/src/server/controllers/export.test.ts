@@ -60,7 +60,7 @@ describe("GET /export", () => {
     await cleanupTestData(db);
     actorId = (await seedIdentity(db, "editor@example.com")).id;
     await seedBlockType(db, hero);
-    await seedSlot(db, { name: "home.hero", blockName: "hero", page: "home" });
+    await seedSlot(db, { name: "home.hero", blockName: "hero" });
   });
 
   afterAll(async () => {

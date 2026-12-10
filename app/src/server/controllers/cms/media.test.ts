@@ -351,7 +351,6 @@ describe("Media controller", () => {
     const slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
 
     const image = await upload("In use");

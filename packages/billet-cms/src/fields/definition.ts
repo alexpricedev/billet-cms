@@ -22,7 +22,7 @@ import {
 import { type Field, readSchemaOf } from "./field";
 import { assertName, SLOT_NAME_PATTERN } from "./name";
 import { assertMinMax, assertNonNegativeInteger } from "./options";
-import { sameOriginPath, sameOriginPathPattern } from "./path";
+import { sameOriginPathPattern } from "./path";
 
 export type BlockFields = Record<string, Field>;
 
@@ -131,18 +131,6 @@ export const block = <F extends BlockFields>(
 export interface SlotOptions {
   label?: string;
   help?: string;
-  /**
-   * The page the slot belongs to, used by the CMS to group slots. Defaults to
-   * the first segment of the slot name: `slot("home.hero", hero)` is on `home`.
-   */
-  page?: string;
-  /**
-   * The site path that renders this slot, opened by the CMS's Preview button.
-   * For example `"/"` for a header slot, `"/contact"` for one on the contact
-   * page. Must be a same-origin path (check the `sameOriginPath` rule) or `slot()`
-   * throws. Defaults to the site root when the deploy doesn't set one.
-   */
-  previewPath?: string;
 }
 
 export interface SlotDefinition {
@@ -151,15 +139,15 @@ export interface SlotDefinition {
   readonly name: string;
   /** The block type that fills the slot. */
   readonly blockName: string;
-  /** The page the slot is listed under in the CMS. */
-  readonly page: string;
-  /** The site path whose Preview opens this slot. */
-  readonly previewPath: string;
   readonly label?: string;
   readonly help?: string;
 }
 
-/** Define a named slot in a template, filled by a block type. */
+/**
+ * Define a slot: a named piece of content, filled by a block type, that the
+ * site reads wherever it needs it (a footer, an email, an error message). It
+ * belongs to no page; the name's dots are only for the site's own order.
+ */
 export const slot = (
   name: string,
   definition: BlockDefinitionShape,
@@ -167,31 +155,22 @@ export const slot = (
 ): SlotDefinition => {
   assertName(name, "slot", { pattern: SLOT_NAME_PATTERN });
 
-  // `page` becomes `cms_slots.page`, the value the CMS groups slots under, so a
-  // typo (`page: "Home"`, or a stray dot) is caught beside the declaration
-  // rather than showing up as a page the CMS lists but the site never uses.
-  if (options.page !== undefined) {
-    assertName(options.page, "slot page", { context: `for slot "${name}"` });
-  }
-
-  const previewPath = options.previewPath ?? "/";
-  // The CMS opens this path in the editor's browser, so a config mistake that
-  // sends them off-site — a bare host, `//host`, or a backslash the browser
-  // reads as one — is refused where it is written, not on the first preview.
-  if (sameOriginPath(previewPath) === null) {
-    throw new Error(
-      `Slot "${name}" has an invalid previewPath ` +
-        `${JSON.stringify(options.previewPath)}: it must be a same-origin ` +
-        'path starting with "/" (not "//" and without a backslash)',
-    );
+  // A slot belongs to no page (0.16.0): a site still passing the options
+  // that tied it to one is told why here, not left wondering where they went.
+  for (const removed of ["page", "previewPath"] as const) {
+    if (removed in options) {
+      throw new Error(
+        `Slot "${name}" passes \`${removed}\`, which slots no longer take: ` +
+          "a slot belongs to no page, so the CMS lists it under Shared content " +
+          "and it has no preview. Remove the option.",
+      );
+    }
   }
 
   return {
     kind: "slot",
     name,
     blockName: definition.name,
-    page: options.page ?? name.split(".")[0],
-    previewPath,
     ...(options.label !== undefined ? { label: options.label } : {}),
     ...(options.help !== undefined ? { help: options.help } : {}),
   };

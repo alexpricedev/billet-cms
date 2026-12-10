@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import type { SQL } from "bun";
-import { block, text } from "../fields";
 import { hashPreviewToken } from "../preview";
 import { createCmsMedia } from "./media";
 import {
@@ -239,7 +238,7 @@ describe("createCmsPages", () => {
 
   describe("resolveLink during preview", () => {
     const pagePreview = { subjectType: "page" as const, subjectId: "page-2" };
-    const slotPreview = { subjectType: "slot" as const, subjectId: "slot-1" };
+    const otherPreview = { subjectType: "page" as const, subjectId: "page-9" };
 
     test("resolves a draft page the token names", async () => {
       const { sql } = fakeSql({ draft: DRAFT_PAGE });
@@ -314,14 +313,14 @@ describe("createCmsPages", () => {
 
     // The plan's answer to the ticket's open question: any valid access counts,
     // not only a page token for the target, so cross-links between drafts work.
-    test("a slot token resolves a draft page too", async () => {
+    test("a token for another page resolves a draft page too", async () => {
       const { sql } = fakeSql({ draft: DRAFT_PAGE });
       const pages = createCmsPages({ sql, onSkip: () => {} });
 
       expect(
         await pages.resolveLink(
           { type: "page", pageId: "page-2" },
-          { preview: slotPreview },
+          { preview: otherPreview },
         ),
       ).toBe("/marketing-page");
     });
@@ -561,7 +560,7 @@ describe("preview reads", () => {
     redirects?: Record<string, string>;
     tokens?: Record<
       string,
-      { subject_type: "page" | "slot"; subject_id: string; expires_at: Date }
+      { subject_type: "page"; subject_id: string; expires_at: Date }
     >;
   }) => {
     const page = options.page === undefined ? PAGE_ROW : options.page;
@@ -630,14 +629,6 @@ describe("preview reads", () => {
   const pageToken = (subjectId: string) => ({
     [hashPreviewToken("good")]: {
       subject_type: "page" as const,
-      subject_id: subjectId,
-      expires_at: new Date("2099-01-01T00:00:00Z"),
-    },
-  });
-
-  const slotToken = (subjectId: string) => ({
-    [hashPreviewToken("good")]: {
-      subject_type: "slot" as const,
       subject_id: subjectId,
       expires_at: new Date("2099-01-01T00:00:00Z"),
     },
@@ -791,28 +782,8 @@ describe("preview reads", () => {
     expect(html).toContain("cms-preview-banner");
   });
 
-  // The slot reader keeps the cache for slots a token does not cover; the page
-  // reader has to do the same, or previewing one slot would re-read every page
-  // on the site. A slot's token shows the published page, from the cache.
-  test("a slot token serves the published page from the cache", async () => {
-    const { sql, queries } = countingPreviewSql(
-      previewSql({ tokens: slotToken("slot-1") }),
-    );
-    const pages = createCmsPages({ sql, onSkip: () => {}, now: () => 0 });
-    const preview = { subjectType: "slot" as const, subjectId: "slot-1" };
-
-    const first = await pages.getPage("/about", { preview });
-    expect(first?.blocks).toEqual([{ type: "hero", heading: "Published" }]);
-
-    const warm = queries();
-    const second = await pages.getPage("/about", { preview });
-    expect(second?.blocks).toEqual([{ type: "hero", heading: "Published" }]);
-    // A second read inside the interval costs nothing: the page stayed cached.
-    expect(queries()).toBe(warm);
-  });
-
-  // Same for a page token that names a different page: only the token's own
-  // page leaves the cache.
+  // Only the token's own page leaves the cache, or previewing one page would
+  // re-read every page on the site.
   test("a page token for another page serves this one from the cache", async () => {
     const { sql, queries } = countingPreviewSql(
       previewSql({ tokens: pageToken("page-2") }),
@@ -989,6 +960,59 @@ describe("preview reads", () => {
     expect(res?.headers.get("Cache-Control")).toBe("no-store");
     expect(res?.headers.get("X-Robots-Tag")).toBe("noindex");
   });
+
+  // A slot has no preview: a page token shows the page's draft, and every slot
+  // the page renders stays the published revision.
+  test("a page token leaves the slots on the page published", async () => {
+    const base = previewSql({ tokens: pageToken("page-1") }) as unknown as {
+      unsafe: (query: string, params?: unknown[]) => Promise<unknown>;
+    };
+    const sql = {
+      unsafe: (query: string, params?: unknown[]) => {
+        if (query.includes("cms_meta")) {
+          return Promise.resolve([{ content_version: 1 }]);
+        }
+        if (query.includes("cms_slots")) {
+          return Promise.resolve([
+            {
+              id: "slot-1",
+              name: "home.hero",
+              block_name: "hero",
+              removed_at: null,
+              published_revision_id: "slot-rev-1",
+              block_found: "hero",
+              json_schema: { type: "object" },
+              block_removed_at: null,
+              revision_found: "slot-rev-1",
+              content: { heading: "Published hero" },
+            },
+          ]);
+        }
+        return base.unsafe(query, params);
+      },
+    } as unknown as SQL;
+
+    const route = createCmsPageRoute({
+      sql,
+      onSkip: () => {},
+      render: async (page) => {
+        const hero = await getSlot(sql, "home.hero");
+        return new Response(
+          `<html><body><p>${String(page.blocks[0]?.heading)}</p><p>${String(hero?.heading)}</p></body></html>`,
+          { headers: { "Content-Type": "text/html" } },
+        );
+      },
+    });
+
+    const res = await route(
+      new Request("http://localhost/about?cms_preview=good"),
+    );
+
+    const html = await res?.text();
+    expect(html).toContain("<p>Draft</p>");
+    expect(html).toContain("<p>Published hero</p>");
+    expect(html).toContain("cms-preview-banner");
+  });
 });
 
 describe("the catch-all's render context", () => {
@@ -1012,109 +1036,6 @@ describe("the catch-all's render context", () => {
 
     expect(seen.preview).toBeNull();
     expect(seen.req).toBe(req);
-  });
-
-  /**
-   * The bug review round 1 found: a slot's previewPath can be a CMS-served page,
-   * and the slot's draft must render inside it. The catch-all has to hand its
-   * render function the preview access so the page can forward it to `getSlot`.
-   */
-  test("a slot token renders that slot's draft inside a CMS page", async () => {
-    const hero = block(
-      "hero",
-      { label: "Hero" },
-      { heading: text({ max: 80 }) },
-      () => null,
-    );
-    const tokens = {
-      [hashPreviewToken("good")]: {
-        subject_type: "slot" as const,
-        subject_id: "slot-1",
-        expires_at: new Date("2099-01-01T00:00:00Z"),
-      },
-    };
-
-    const sql = {
-      unsafe: (query: string, params: unknown[] = []) => {
-        if (query.includes("cms_preview_tokens")) {
-          const row = tokens[params[0] as string];
-          if (!row) return Promise.resolve([]);
-          return Promise.resolve(
-            (params[1] as Date) > row.expires_at ? [] : [row],
-          );
-        }
-        if (query.includes("cms_meta")) {
-          return Promise.resolve([{ content_version: 1 }]);
-        }
-        if (query.includes("cms_pages")) {
-          return Promise.resolve([PAGE_ROW]);
-        }
-        if (query.includes("cms_slots")) {
-          return Promise.resolve([
-            {
-              id: "slot-1",
-              name: "home.hero",
-              block_name: "hero",
-              removed_at: null,
-              published_revision_id: "slot-rev-1",
-              block_found: "hero",
-              json_schema: { type: "object" },
-              block_removed_at: null,
-              revision_found: "slot-rev-1",
-              content: { heading: "Published hero" },
-              latest_revision_id: "slot-rev-2",
-              latest_content: { heading: "Draft hero" },
-            },
-          ]);
-        }
-        if (query.includes("cms_revisions")) {
-          if (query.includes("LIMIT 1") && query.includes("target_id")) {
-            return Promise.resolve([{ id: "slot-rev-2" }]);
-          }
-          const id = params[0] as string;
-          const heading =
-            id === "slot-rev-2"
-              ? "Draft hero"
-              : id === "slot-rev-1"
-                ? "Published hero"
-                : "Page";
-          return Promise.resolve([{ content: { heading } }]);
-        }
-        if (query.includes("cms_block_types")) {
-          return Promise.resolve([
-            { name: "hero", json_schema: { type: "object" }, removed_at: null },
-          ]);
-        }
-        return Promise.resolve([]);
-      },
-    } as unknown as SQL;
-
-    const route = createCmsPageRoute({
-      sql,
-      onSkip: () => {},
-      render: async (page, { preview }) => {
-        const heroContent = await getSlot(sql, "home.hero", {
-          block: hero,
-          preview,
-        });
-        return new Response(
-          `<html><body><h1>${page.title}</h1><p>${String(heroContent?.heading)}</p></body></html>`,
-          { headers: { "Content-Type": "text/html" } },
-        );
-      },
-    });
-
-    const res = await route(
-      new Request("http://localhost/about?cms_preview=good"),
-    );
-
-    const html = await res?.text();
-    // The page itself is published — the token is for a slot — but the slot's
-    // draft is rendered inside it, under the banner and no-cache headers.
-    expect(res?.headers.get("Cache-Control")).toBe("no-store");
-    expect(html).toContain("<h1>About us</h1>");
-    expect(html).toContain("<p>Draft hero</p>");
-    expect(html).toContain("cms-preview-banner");
   });
 });
 

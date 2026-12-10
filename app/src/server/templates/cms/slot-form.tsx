@@ -2,7 +2,6 @@ import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
-import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import { getAssetUrl } from "../../services/assets";
@@ -16,12 +15,7 @@ import type {
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
-import { humanise } from "../../utils/humanise";
-import {
-  previewReason,
-  publishReason,
-  publishStatusLine,
-} from "../../utils/publish-status";
+import { publishReason, publishStatusLine } from "../../utils/publish-status";
 import { slotTitle } from "../../utils/slot-title";
 
 export interface SlotFormProps {
@@ -30,8 +24,6 @@ export interface SlotFormProps {
   formCsrfToken: string;
   /** The CSRF token bound to the publish POST. */
   publishCsrfToken: string;
-  /** The CSRF token bound to the preview POST that mints a token. */
-  previewCsrfToken: string;
   /** The CSRF token bound to the nav's sign-out POST. */
   navCsrfToken?: string;
   slot: SlotRecord;
@@ -76,7 +68,6 @@ export const SlotForm = ({
   user,
   formCsrfToken,
   publishCsrfToken,
-  previewCsrfToken,
   navCsrfToken,
   slot,
   blockType,
@@ -116,7 +107,6 @@ export const SlotForm = ({
     publishedRevisionAt,
   });
   const publishWhy = publishReason(hasDraft, upToDate);
-  const previewWhy = previewReason(hasDraft, upToDate);
 
   const errorsByField = new Map<string, FieldError[]>();
   for (const issue of errors ?? []) {
@@ -163,8 +153,8 @@ export const SlotForm = ({
       <PageHeader
         breadcrumb={
           <>
-            <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
-            <span>{humanise(slot.page)}</span> / <span>{slotTitle(slot)}</span>
+            <a href="/cms/slots">Shared content</a> /{" "}
+            <span>{slotTitle(slot)}</span>
           </>
         }
         title={slotTitle(slot)}
@@ -178,7 +168,7 @@ export const SlotForm = ({
       {slot.removedAt && (
         <Flash
           tone="warning"
-          title="This slot is no longer declared in the site's templates. Its saved content is kept and can still be edited, but a deploy no longer renders it."
+          title="This slot is no longer declared in the site's code. Its saved content is kept and can still be edited, but the site no longer reads it."
         />
       )}
 
@@ -257,10 +247,6 @@ export const SlotForm = ({
           name="base_revision"
           value={baseRevisionId ?? ""}
         />
-        {/* Set by the editor when a save is what stands between them and the
-            preview they asked for, so the redirect can bring them back to it.
-            Empty on an ordinary save, and ignored without JavaScript. */}
-        <input type="hidden" name="after" value="" data-save-after />
 
         <noscript>
           <p className="cms-noscript">
@@ -289,7 +275,7 @@ export const SlotForm = ({
         <div className="cms-action-buttons">
           {/* Outside the save form so the bar can be sticky and hold every
               action, but still a submit of it: `form` is what keeps Enter in a
-              field saving, and the preview guard's `requestSubmit` working. */}
+              field saving. */}
           <button
             type="submit"
             form="cms-slot-form"
@@ -323,32 +309,6 @@ export const SlotForm = ({
               Publish
             </button>
           </form>
-          {/* Preview mints a short-lived token and opens the slot's declared
-              page on the site in a new tab, so the editor sees the draft inside
-              the real page. Disabled with no draft, and when the draft is
-              already the live revision: from a clean page there is no
-              unpublished change to preview. The preview guard enables it on
-              the first edit — unsaved edits are an unpublished change — and
-              that click saves first. Publish stays disabled in the same two
-              cases. */}
-          <form
-            method="POST"
-            action={`/cms/slots/${slot.id}/preview`}
-            target="_blank"
-            rel="noopener"
-          >
-            <input type="hidden" name="_csrf" value={previewCsrfToken} />
-            <button
-              type="submit"
-              className="cms-preview-button btn btn-secondary"
-              disabled={!canPublish}
-              aria-describedby={previewWhy ? "preview-reason" : undefined}
-              data-preview-submit
-            >
-              Preview draft <Icon name="external-link" size={14} />
-              <span className="sr-only">(opens in a new tab)</span>
-            </button>
-          </form>
           <a
             className="cms-history-link btn btn-ghost"
             href={`/cms/slots/${slot.id}/history`}
@@ -356,15 +316,9 @@ export const SlotForm = ({
             History
           </a>
         </div>
-        {(publishWhy || previewWhy) && (
+        {publishWhy && (
           <p className="cms-action-reason">
-            {publishWhy && <span id="publish-reason">{publishWhy}</span>}
-            {publishWhy && previewWhy && " "}
-            {previewWhy && (
-              <span id="preview-reason" data-preview-reason>
-                {previewWhy}
-              </span>
-            )}
+            <span id="publish-reason">{publishWhy}</span>
           </p>
         )}
       </section>
@@ -395,8 +349,7 @@ export const SlotUnavailable = ({
     noindex
   >
     <p className="cms-breadcrumb">
-      <a href="/cms/pages#site-wide">Site-wide</a> /{" "}
-      <span>{humanise(slot.page)}</span> / <span>{slotTitle(slot)}</span>
+      <a href="/cms/slots">Shared content</a> / <span>{slotTitle(slot)}</span>
     </p>
     <h1>{slotTitle(slot)}</h1>
     <Flash

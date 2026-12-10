@@ -790,7 +790,6 @@ describe("image guidance", () => {
     const slotId = await seedSlot(db, {
       name: "home.banner",
       blockName: "banner",
-      page: "home",
     });
 
     const small = await createMedia({
@@ -876,7 +875,6 @@ describe("image guidance", () => {
     const slotId = await seedSlot(db, {
       name: "home.square",
       blockName: "square",
-      page: "home",
     });
 
     const wide = await createMedia({
@@ -925,7 +923,6 @@ describe("media usage and delete protection", () => {
     const slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
 
     const storage = createMemoryStorage();
@@ -1017,7 +1014,6 @@ describe("media usage and delete protection", () => {
     const slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
 
     const storage = createMemoryStorage();
@@ -1073,7 +1069,6 @@ describe("media usage and delete protection", () => {
     const slotId = await seedSlot(db, {
       name: "home.hero",
       blockName: "hero",
-      page: "home",
     });
 
     const storage = createMemoryStorage();

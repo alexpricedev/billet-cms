@@ -467,7 +467,6 @@ beforeAll(async () => {
   slotId = await seedSlot(sql, {
     name: "home.hero",
     blockName: "hero",
-    page: "home",
     label: "Hero",
   });
 
@@ -584,14 +583,18 @@ describe("browser smoke", () => {
     await clickThrough("form button.login-submit");
 
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    // /cms opens Pages, with the slots under Site-wide.
-    expect(signedIn).toContain("Site-wide");
-    expect(signedIn).toContain("Hero");
+    // /cms opens Pages; the slots are a nav item away, on Shared content.
+    expect(signedIn).toContain("Shared content");
+    expect(signedIn).not.toContain("Site-wide");
 
     // `view.url` can lag a form POST redirect in Bun.WebView, so read the live
     // document location instead.
     const url = await view.evaluate<string>("location.href");
     expect(url.startsWith(`${CMS_BASE}/cms`)).toBe(true);
+
+    await goto(`${CMS_BASE}/cms/slots`);
+    const shared = await until(bodyText, (text) => text.includes("Hero"));
+    expect(shared).toContain("Hero");
   });
 
   // The tap target is a `@media (pointer: coarse)` rule, so it can only be
@@ -1266,8 +1269,8 @@ describe("browser smoke", () => {
 
     await clickThrough("form button.login-submit");
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    // /cms opens Pages, with the slots under Site-wide.
-    expect(signedIn).toContain("Site-wide");
+    // /cms opens Pages, with Shared content beside it in the nav.
+    expect(signedIn).toContain("Shared content");
 
     // `view.url` can lag the form POST above, so read the live document.
     const url = await view.evaluate<string>("location.href");

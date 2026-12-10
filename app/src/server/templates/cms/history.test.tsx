@@ -20,7 +20,6 @@ const user = { id: "u1", email: "priya@example.com" } as unknown as User;
 const slot = {
   id: "s1",
   name: "footer.cta",
-  page: "footer",
   label: "Footer call to action",
 } as SlotRecord;
 const hero = { name: "cta" } as BlockTypeRecord;
@@ -146,9 +145,9 @@ describe("history headers", () => {
   const slotHtml = renders[0][1];
   const pageHtml = renders[1][1];
 
-  test("breadcrumbs the slot by its page and its editor-facing title", () => {
+  test("breadcrumbs the slot from Shared content by its editor-facing title", () => {
     expect(slotHtml).toMatch(
-      /<p class="cms-breadcrumb">.*Site-wide<\/a> \/ <span>Footer<\/span> \/ <a href="\/cms\/slots\/s1">Footer call to action<\/a> \/ <span>History<\/span>/,
+      /<p class="cms-breadcrumb"><a href="\/cms\/slots">Shared content<\/a> \/ <a href="\/cms\/slots\/s1">Footer call to action<\/a> \/ <span>History<\/span>/,
     );
   });
 

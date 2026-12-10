@@ -112,7 +112,7 @@ const snapshot = async (sql: SQL) => ({
     FROM cms_page_types ORDER BY name
   `,
   slots: await sql`
-    SELECT id, name, block_name, page, removed_at, updated_at
+    SELECT id, name, block_name, removed_at, updated_at
     FROM cms_slots ORDER BY name
   `,
   sections: await sql`
@@ -166,11 +166,11 @@ describe("publish", () => {
       });
 
       const slots = await sql`
-        SELECT name, block_name, page FROM cms_slots ORDER BY name
+        SELECT name, block_name FROM cms_slots ORDER BY name
       `;
       expect(slots).toEqual([
-        { name: "home.cta", block_name: "cta", page: "home" },
-        { name: "home.hero", block_name: "hero", page: "home" },
+        { name: "home.cta", block_name: "cta" },
+        { name: "home.hero", block_name: "hero" },
       ]);
 
       const pageTypes = await sql`
