@@ -11,6 +11,12 @@ export interface RecordOption {
   title: string;
   /** False for a record that has never been published (the site can't see it). */
   published: boolean;
+  /**
+   * The labels of the tags its newest saved revision carries, for a collection
+   * with a `tag()` field. The picker shows them beside the title, and its
+   * search matches them, so typing a tag narrows the list to that group.
+   */
+  tags?: string[];
 }
 
 export type RecordOptions = Map<string, RecordOption[]>;

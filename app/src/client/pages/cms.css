@@ -2645,6 +2645,14 @@ h1 {
   cursor: default;
 }
 
+/* A record's tags, after its title: a quieter line the search also matches. */
+.cms-pick-options .cms-pick-tags {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+  margin-left: var(--space-1);
+}
+
 /* ---- Row hover ------------------------------------------------------------ */
 
 /* Last in the file, so specificity only rises down it: a list's own row hover

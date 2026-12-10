@@ -251,16 +251,60 @@ export const loadRecordOptions = async (
       continue;
     }
     const records = await listCollectionRecords(collection, {}, sql);
+    const tags = await recordTagLabels(collection, sql);
     options.set(
       name,
       records.map((record) => ({
         id: record.id,
         title: record.title,
         published: record.publishedRevisionId !== null,
+        ...(tags && { tags: tags.get(record.id) ?? [] }),
       })),
     );
   }
   return options;
+};
+
+/**
+ * Each record's tag labels, from the top-level `tag()` fields of its newest
+ * saved revision, in the Tags screen's order; null for a collection with no
+ * tag field. Reads only those fields, not the whole content. A tag deleted
+ * since the record was saved is left out, as the site leaves it out.
+ */
+const recordTagLabels = async (
+  collection: CollectionRecord,
+  sql: SQL,
+): Promise<Map<string, string[]> | null> => {
+  const fields = collection.fields.filter((field) => field.kind === "tag");
+  if (fields.length === 0) return null;
+  const tags = await listTags(sql);
+  const held = new Map<string, Set<string>>();
+  for (const field of fields) {
+    const rows = (await sql`
+      SELECT r.id, latest.content -> ${field.name}::text AS value
+      FROM cms_records r
+      LEFT JOIN LATERAL (
+        SELECT content FROM cms_revisions
+        WHERE target_type = 'record' AND target_id = r.id
+        ORDER BY created_at DESC, id DESC
+        LIMIT 1
+      ) latest ON true
+      WHERE r.collection = ${collection.name}
+    `) as { id: string; value: unknown }[];
+    for (const row of rows) {
+      const ids = held.get(row.id) ?? new Set<string>();
+      const value = row.value;
+      for (const id of Array.isArray(value) ? value : [value])
+        if (typeof id === "string") ids.add(id);
+      held.set(row.id, ids);
+    }
+  }
+  return new Map(
+    [...held].map(([id, ids]) => [
+      id,
+      tags.filter((tag) => ids.has(tag.id)).map((tag) => tag.label),
+    ]),
+  );
 };
 
 export type SaveRecordResult =

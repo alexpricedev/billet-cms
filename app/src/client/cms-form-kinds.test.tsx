@@ -38,6 +38,14 @@ const refOptions: RecordOptions = new Map([
     ],
   ],
   [
+    "faqs",
+    [
+      { id: A, title: "How much?", published: true, tags: ["Costs"] },
+      { id: B, title: "Who plans?", published: true, tags: [] },
+      { id: C, title: "When?", published: true, tags: ["Costs", "Planning"] },
+    ],
+  ],
+  [
     TAG_OPTIONS_KEY,
     [
       { id: A, title: "Costs", published: true },
@@ -292,6 +300,22 @@ describe("ref search", () => {
     expect(box().value).toBe("Cy");
     expect(option("Cy").getAttribute("aria-selected")).toBe("true");
     expect(option("Ada").getAttribute("aria-selected")).toBe("false");
+  });
+
+  test("a record's tags show beside it, and typing one narrows to that group", () => {
+    render(ref("faqs").metadata("question"), "");
+    expect(option("When?").textContent).toBe("When? Costs, Planning");
+
+    type("plan");
+    // "Who plans?" by its title, "When?" by its tag.
+    expect(shown()).toEqual(["Who plans?", "When? Costs, Planning"]);
+    type("costs");
+    expect(shown()).toEqual(["How much? Costs", "When? Costs, Planning"]);
+
+    key("Enter");
+    expect(read()).toEqual({ question: A });
+    // The box holds the title alone, not the tags.
+    expect(box().value).toBe("How much?");
   });
 
   test("no match says so, and Escape puts the current pick back", () => {
