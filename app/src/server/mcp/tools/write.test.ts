@@ -180,4 +180,63 @@ describe("save_page", () => {
     expect(bad.result?.isError).toBe(true);
     expect(JSON.stringify(bad.result)).toContain("No media");
   });
+
+  // A loader making a site's pages creates each one, then saves its blocks
+  // from no revision at all, then publishes.
+  test("create_page makes an empty page that save_page and publish_page fill", async () => {
+    const { result } = await callTool("create_page", {
+      pageType: "landing",
+      url: "/about",
+      title: "About us",
+      seoDescription: "Who we are.",
+    });
+    expect(result?.isError).toBeUndefined();
+    if (!result) throw new Error("create_page returned no result");
+    const { page } = result.structuredContent as {
+      page: { id: string; url: string };
+    };
+    expect(page.url).toBe("/about");
+    const stored = await getPageById(page.id);
+    expect(stored?.seoDescription).toBe("Who we are.");
+    expect(stored?.publishedRevisionId).toBeNull();
+
+    const saved = await callTool("save_page", {
+      id: page.id,
+      baseRevisionId: null,
+      blocks: [{ type: "hero", heading: "Hi" }],
+    });
+    expect(saved.result?.isError).toBeUndefined();
+    if (!saved.result) throw new Error("save_page returned no result");
+    const { revisionId } = saved.result.structuredContent as {
+      revisionId: string;
+    };
+    const published = await callTool("publish_page", {
+      id: page.id,
+      revisionId,
+    });
+    expect(published.result?.isError).toBeUndefined();
+    expect((await getPageById(page.id))?.publishedRevisionId).toBe(revisionId);
+  });
+
+  test("create_page refuses a taken URL and a page type the site never published", async () => {
+    await createPage({ pageType: "landing", url: "/about", title: "About" });
+
+    const taken = await callTool("create_page", {
+      pageType: "landing",
+      url: "/about",
+      title: "Another",
+    });
+    expect(taken.result?.isError).toBe(true);
+    expect(JSON.stringify(taken.result)).toContain("/about");
+
+    const unknown = await callTool("create_page", {
+      pageType: "nope",
+      url: "/new",
+      title: "New",
+    });
+    expect(unknown.result?.isError).toBe(true);
+    expect(JSON.stringify(unknown.result)).toContain(
+      '\\"nope\\" is not published',
+    );
+  });
 });

@@ -16,6 +16,7 @@ import {
   asPageContent,
   type BlockTypeRecord,
   blockContentIssues,
+  createPage,
   type FieldIssue,
   getBlockTypeByName,
   getLatestRevision,
@@ -398,6 +399,52 @@ export const registerWriteTools = (
           "conflict",
           { newer: result.newer },
         );
+      }),
+  );
+
+  server.registerTool(
+    "create_page",
+    {
+      title: "Create page",
+      description:
+        "Create an empty page of a published page type at a new URL. It has no draft and is not live: call save_page with baseRevisionId null to give it blocks, then publish_page.",
+      inputSchema: z.object({
+        pageType: z.string().min(1).describe("Page type, by name."),
+        url: z.string().min(1).describe("The page's URL, e.g. /about."),
+        title: z.string().min(1),
+        seoDescription: z.string().nullable().optional(),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ pageType, url, title, seoDescription }) =>
+      guard("create_page", async () => {
+        // The form only offers published page types; an MCP caller can name
+        // any, so a type the site never published is refused by name here
+        // rather than as a settings issue.
+        if (!(await getPageTypeByName(pageType))) {
+          return errorResult(`Page type "${pageType}" is not published.`, {
+            reason: "not-found",
+          });
+        }
+        const result = await createPage({
+          pageType,
+          url,
+          title,
+          seoDescription: seoDescription ?? null,
+        });
+        if (!result.ok) {
+          return issuesResult(
+            `The page was not created: ${result.issues.length} issue(s).`,
+            "invalid",
+            { issues: result.issues },
+          );
+        }
+        return okResult({ ok: true, page: summarizePage(result.page) });
       }),
   );
 

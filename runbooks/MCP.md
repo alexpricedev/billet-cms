@@ -177,6 +177,7 @@ pages show and `ref` fields point at.
 | `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
 | `get_preview_url` | A 30-minute link that renders the draft on the real site. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
+| `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
 | `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
 | `list_collections` | The site's collections, each with its field tree and record count. |
