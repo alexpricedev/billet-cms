@@ -906,11 +906,27 @@ h1 {
 
 /* A row's Up, Down and Remove are a block's controls (`.cms-block-move`,
    `.cms-block-remove`) one size down, so a row still reads as sitting inside
-   its block. They sit beside the row's fields, at the top. */
+   its block. They sit in a strip across the top of the row, above its fields,
+   so the fields keep the row's whole width: beside them they took a column
+   the fields then had to squeeze around. The strip names the row by its
+   place ("Item 2", from a counter, so a row the script adds or moves numbers
+   itself) the way a block's header names the block. */
 .cms-list-actions {
-  align-self: start;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
   display: flex;
   gap: var(--space-1);
+  grid-row: 1;
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.cms-list-actions::before {
+  color: var(--text-secondary);
+  content: "Item " counter(cms-list-row);
+  font-size: 12px;
+  font-weight: 500;
+  margin-right: auto;
 }
 
 .cms-row-control {
@@ -968,14 +984,18 @@ h1 {
   grid-column: auto;
 }
 
+[data-list-items] {
+  counter-reset: cms-list-row;
+}
+
 .cms-list-item {
-  align-items: start;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+  counter-increment: cms-list-row;
   display: grid;
   gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   margin-bottom: var(--space-2);
   padding: var(--space-3);
 }
@@ -1955,17 +1975,6 @@ h1 {
   display: none;
 }
 
-/* Export: the create form reads as a panel and keeps its button compact. */
-.cms-export-create {
-  display: grid;
-  gap: var(--space-4);
-  max-width: 32rem;
-}
-
-.cms-export-create .cms-save {
-  justify-self: start;
-}
-
 /* A grid item's default minimum is its content; `min(12rem, 100%)` floors the
    track at the viewport so a long unbroken alt can't widen it past a phone. */
 .cms-media-grid {
@@ -2864,20 +2873,119 @@ h1 {
 
 /* ---- Tags -------------------------------------------------------------- */
 
-/* A tag's row is its edit form (name, slug, Save) beside its use count and
-   Delete; the new-tag form is the same fields in a panel. */
-.cms-tag-form {
-  align-items: start;
+/* The tag list is one bordered table: a header row naming the columns once,
+   then a row per tag holding its edit form (name, slug), its use count and
+   its Save and Delete. The row's edit form is `display: contents`, so its two
+   fields are cells of the row's grid alongside the count and the buttons,
+   which line up on the boxes' line whatever the error under a box adds. */
+.cms-tag-table {
+  --tag-columns: minmax(0, 1fr) minmax(0, 1fr) 7rem auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.cms-tag-head,
+.cms-tag-row {
+  column-gap: var(--space-3);
   display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  grid-template-columns: var(--tag-columns);
+  padding-inline: var(--space-4);
 }
 
-.cms-tag-save {
-  align-self: end;
-  justify-self: start;
+.cms-tag-head {
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding-block: var(--space-2);
 }
 
-.cms-tag-create {
-  max-width: 40rem;
+.cms-tag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cms-tag-row {
+  align-items: start;
+  border-bottom: 1px solid var(--border);
+  padding-block: var(--space-3);
+}
+
+.cms-tag-form {
+  display: contents;
+}
+
+/* Each row's labels name its boxes for a screen reader; the header row names
+   them on screen. */
+.cms-tag-row .form-field label {
+  clip: rect(0, 0, 0, 0);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* The count and the buttons sit on the boxes' centre line: a box is
+   `--field-height` tall, so each cell is given that height to centre in. */
+.cms-tag-uses,
+.cms-tag-actions {
+  align-items: center;
+  display: flex;
+  min-height: var(--field-height);
+}
+
+.cms-tag-uses {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+
+.cms-tag-actions {
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.cms-tag-delete {
+  color: var(--danger);
+}
+
+.cms-tag-note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.cms-tag-required {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+/* On a phone a row cannot hold four columns: the header goes, each row
+   stacks its two labelled boxes, and the count and the buttons share the last
+   line. */
+@media (width <= 640px) {
+  .cms-tag-head {
+    display: none;
+  }
+
+  .cms-tag-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-3);
+  }
+
+  .cms-tag-row .form-field {
+    grid-column: 1 / -1;
+  }
+
+  .cms-tag-row .form-field label {
+    clip: auto;
+    height: auto;
+    overflow: visible;
+    position: static;
+    white-space: normal;
+    width: auto;
+  }
 }

@@ -65,33 +65,38 @@ export const Account = ({
         </dl>
       </section>
 
-      <section className="account-section card">
-        <h2>Theme</h2>
+      <section className="account-section form-card">
         {/* A plain form: with JavaScript off the radios post and the page
           redirects back with its notice, like every other mutation here. */}
-        <form
-          method="POST"
-          action="/account/theme"
-          className="account-theme-form"
-        >
+        <form method="POST" action="/account/theme">
           <CsrfField token={themeCsrfToken} />
-          <fieldset className="field choice-group">
-            <legend className="sr-only">Theme</legend>
-            {THEME_OPTIONS.map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={option.value}
-                  checked={currentTheme === option.value}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
-          <button type="submit" className="btn btn-primary">
-            Save theme
-          </button>
+          <div className="form-card-body">
+            <h2 id="account-theme-heading">Theme</h2>
+            <fieldset
+              className="segmented"
+              aria-labelledby="account-theme-heading"
+            >
+              {THEME_OPTIONS.map((option) => (
+                <label key={option.value}>
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={option.value}
+                    checked={currentTheme === option.value}
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </fieldset>
+            <p className="field-hint account-theme-hint">
+              System follows your device's light or dark setting.
+            </p>
+          </div>
+          <div className="form-card-footer">
+            <button type="submit" className="btn btn-primary">
+              Save theme
+            </button>
+          </div>
         </form>
       </section>
     </Layout>

@@ -159,29 +159,33 @@ export const ExportPage = ({
       <form
         method="POST"
         action="/cms/export"
-        className="panel cms-export-create"
+        className="form-card cms-export-create"
       >
         <input type="hidden" name="_csrf" value={createCsrfToken} />
         <input type="hidden" name="nonce" value={nonce} />
-        <div className="form-field">
-          <label htmlFor="export-label">Name (required)</label>
-          <input
-            id="export-label"
-            name="label"
-            type="text"
-            aria-required="true"
-            aria-invalid={labelInvalid ? "true" : undefined}
-            maxLength={100}
-            placeholder="e.g. Alex's laptop"
-            aria-describedby="export-label-help"
-          />
-          <p className="cms-field-help" id="export-label-help">
-            Only so you can tell tokens apart in this list.
-          </p>
+        <div className="form-card-body">
+          <div className="form-field">
+            <label htmlFor="export-label">Name (required)</label>
+            <input
+              id="export-label"
+              name="label"
+              type="text"
+              aria-required="true"
+              aria-invalid={labelInvalid ? "true" : undefined}
+              maxLength={100}
+              placeholder="e.g. Alex's laptop"
+              aria-describedby="export-label-help"
+            />
+            <p className="cms-field-help" id="export-label-help">
+              Only so you can tell tokens apart in this list.
+            </p>
+          </div>
         </div>
-        <button type="submit" className="cms-save btn btn-primary">
-          Create token
-        </button>
+        <div className="form-card-footer">
+          <button type="submit" className="cms-save btn btn-primary">
+            Create token
+          </button>
+        </div>
       </form>
     </section>
   </Layout>
