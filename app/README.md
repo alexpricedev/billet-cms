@@ -3,9 +3,9 @@
 `app/` is the CMS service of [billet-cms](../README.md): its own web app, on its
 own host (`cms.<domain>`), sharing the site's PostgreSQL database.
 
-The site declares its blocks, slots and page types in code and publishes them
-into `cms_`-prefixed tables on deploy; the CMS builds its forms from those rows
-and never imports site code. It has **no sign-in of its own**: a signed-out visit
+The site declares its blocks, slots, menus and page types in code and publishes
+them into `cms_`-prefixed tables on deploy; the CMS builds its forms from those
+rows and never imports site code. It has **no sign-in of its own**: a signed-out visit
 is handed to the site's Billet app, which mints a single-use handoff token the
 CMS spends to start a session. It stores no account and no password.
 
@@ -78,7 +78,7 @@ src/
 │   │   ├── app/            # Origin landing page, robots/sitemap/llms/security.txt
 │   │   ├── api/            # Stats endpoint, request guard
 │   │   ├── auth/           # Sign-in handoff, /handoff, account, logout
-│   │   └── cms/            # The CMS surface: pages, slots, media, export tokens
+│   │   └── cms/            # The CMS surface: pages, slots, menus, media, export tokens
 │   ├── templates/          # Full-page JSX templates (incl. templates/cms/)
 │   ├── components/         # Reusable server JSX
 │   ├── services/           # Content, media, export, handoff, sessions, auth
@@ -109,7 +109,7 @@ data.
 
 ## The database is the runtime contract
 
-Block, slot and page definitions live in site code and are published into `cms_`
+Block, slot, menu and page definitions live in site code and are published into `cms_`
 rows on deploy; the CMS never imports site code. Every relation the CMS creates
 is `cms_`-prefixed, because it shares the database with the site's own Billet
 app. `cms_meta` holds `contract_version` (written at boot) and

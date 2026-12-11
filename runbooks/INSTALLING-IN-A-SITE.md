@@ -42,7 +42,7 @@ other at publish time. Upgrading one side past what the other can read stops the
 deploy with a message that names the side to upgrade, rather than writing rows
 the other service can't read.
 
-## 2. Declare the site's blocks, slots and page types
+## 2. Declare the site's blocks, slots, menus and page types
 
 A site declares what an editor may put on a page in code, and publishes that
 vocabulary into the database. The CMS builds its forms from those rows and never
@@ -55,6 +55,7 @@ templates and the typechecker. For a Billet core site that is
 ```tsx
 import {
   block,
+  menu,
   pageType,
   richText,
   slot,
@@ -92,6 +93,12 @@ export type HeroContent = BlockContent<typeof hero.fields>;
  */
 export const homeHero = slot("home.hero", hero, { label: "Home hero" });
 
+/**
+ * A menu is a tree of links editors build, drawn wherever the site reads it.
+ * Two levels deep and eight items at most; the CMS lists it under Menus.
+ */
+export const header = menu("header", { label: "Top menu", depth: 2, max: 8 });
+
 /** A page type lets an editor create whole pages at their own URLs. */
 export const landing = pageType("landing", {
   allowedBlocks: [hero],
@@ -100,6 +107,7 @@ export const landing = pageType("landing", {
 
 export const blocks = [hero];
 export const slots = [homeHero];
+export const menus = [header];
 export const pageTypes = [landing];
 ```
 
@@ -107,11 +115,12 @@ Then the file the publish CLI reads by default, `cms.config.ts` at the site's
 root:
 
 ```ts
-export { blocks, pageTypes, slots } from "./src/server/cms/definitions";
+export { blocks, menus, pageTypes, slots } from "./src/server/cms/definitions";
 ```
 
 A site with collections (§5, "Collections and records") exports `collections`
-from the same file; one without simply leaves it out.
+from the same file; one without simply leaves it out. `menus` is optional the
+same way.
 
 Rules that are easy to get wrong:
 
@@ -441,6 +450,55 @@ const { records, total } = await listRecords(db, listings, {
 The plugin's README has the field kinds (`date`, `number`, `boolean`, `select`,
 `ref`), the full `where` vocabulary and the ordering rules.
 
+### Menus
+
+A menu is the other thing the site draws on pages it owns: the header's links,
+the footer's columns. Read it with `getMenu` and draw the entries in the site's
+own markup:
+
+```tsx
+import { getMenu, type MenuEntry } from "@alexpricedev/billet-cms/server";
+
+const MenuItems = ({ entries }: { entries: MenuEntry[] }) =>
+  entries.length === 0 ? null : (
+    <ul>
+      {entries.map((entry) => (
+        <li>
+          {entry.href === null ? (
+            <span>{entry.label}</span>
+          ) : (
+            <a
+              href={entry.href}
+              {...(entry.newTab ? { target: "_blank", rel: "noopener" } : {})}
+            >
+              {entry.label}
+            </a>
+          )}
+          <MenuItems entries={entry.children} />
+        </li>
+      ))}
+    </ul>
+  );
+
+const header = await getMenu(db, "header");
+// In the layout:
+<nav aria-label="Main">
+  <MenuItems entries={header} />
+</nav>;
+```
+
+- An entry is `{ href, label, newTab, children }`. `href` is `null` for a
+  label-only heading, which an editor uses to hold children (a dropdown's
+  trigger, a footer column's title) — draw it as text, not a link.
+- A page link reads as the page's current URL, and as its title unless the
+  editor gave it words of its own. A link to a page that is unpublished or
+  deleted drops with its children, and a heading left empty is skipped.
+- `[]` means "nothing to draw": unknown, removed, never published or no longer
+  validating. Like `getSlot`, nothing throws on a page; keep a hard-coded
+  fallback if the header must never be empty.
+- Menus have no preview. A menu shows on every page, so a page's preview reads
+  it as published; editors publish a menu to see it on the site.
+
 ## 6. Mount CMS sign-in
 
 The CMS has no accounts and no sign-in of its own. A signed-out visit is sent to
@@ -671,7 +729,7 @@ CMS_EXPORT_TOKEN=… bun run cms:pull --from https://cms.example.com
 ```
 
 It replaces local `cms_` content with the CMS's published content — pages, slots,
-published revisions, redirects and media rows. It is one-way, carries published
+menus, collection records, tags, published revisions, redirects and media rows. It is one-way, carries published
 content only (no drafts, users, sessions or tokens), keeps production image
 URLs, and refuses to run under `NODE_ENV=production`. Because it replaces local
 content wholesale, local drafts are discarded.

@@ -23,6 +23,7 @@ import {
   getSlotById,
   getSlotByName,
   listBlockTypes,
+  listMenuHistory,
   listMenuStates,
   listMenus,
   listPageHistory,
@@ -32,6 +33,7 @@ import {
   listSlotHistory,
   listSlotStates,
   listSlots,
+  type MenuRecord,
   type PageRecord,
   type PageTreeNode,
   type PageTypeRecord,
@@ -88,10 +90,11 @@ const stateOf = (
 };
 
 const resolveTarget = async (
-  target: "slot" | "page",
+  target: "slot" | "page" | "menu",
   handle: string,
-): Promise<SlotRecord | PageRecord | null> => {
+): Promise<SlotRecord | PageRecord | MenuRecord | null> => {
   if (target === "slot") return findSlot(handle);
+  if (target === "menu") return getMenuByName(handle);
   // The one-handle form has to pick: a UUID is an id, anything else is a URL.
   // Passing it as both lets `findPage` prefer the id and miss every URL.
   return UUID_PATTERN.test(handle) ? getPageById(handle) : getPageByUrl(handle);
@@ -564,13 +567,13 @@ export const registerReadTools = (
     {
       title: "List revisions",
       description:
-        "List a page's or slot's saved revisions, newest first, with author and whether each is live. Use the id with publish_page/publish_slot to publish an older revision.",
+        "List a page's, slot's or menu's saved revisions, newest first, with author and whether each is live. Use the id with publish_page/publish_slot/publish_menu to publish an older revision.",
       inputSchema: z.object({
-        target: z.enum(["slot", "page"]),
+        target: z.enum(["slot", "page", "menu"]),
         handle: z
           .string()
           .min(1)
-          .describe("Slot name/id, or a page id or URL."),
+          .describe("Slot name/id, a page id or URL, or a menu name."),
         limit: z.number().int().min(1).max(50).default(20),
       }),
       annotations: {
@@ -590,7 +593,9 @@ export const registerReadTools = (
       const history =
         target === "slot"
           ? await listSlotHistory(subject as SlotRecord)
-          : await listPageHistory(subject as PageRecord);
+          : target === "menu"
+            ? await listMenuHistory(subject as MenuRecord)
+            : await listPageHistory(subject as PageRecord);
       const shown = history.revisions.slice(0, limit);
 
       return okResult({

@@ -21,7 +21,7 @@ Three things live here:
 | `runbooks/` | Installing the CMS in a site (`INSTALLING-IN-A-SITE.md`), the sandbox (`SANDBOX.md`), and the MCP spike (`MCP.md`). |
 
 The CMS is never on the public site's request path. A site declares its blocks,
-slots and page types in code and publishes them into `cms_` tables on deploy;
+slots, menus and page types in code and publishes them into `cms_` tables on deploy;
 the CMS builds its forms from those rows and never imports site code. Both sides
 share one Postgres database, so **every relation the CMS creates is
 `cms_`-prefixed** — the site's own Billet tables are untouched.
@@ -91,8 +91,8 @@ in the image, `APP_URL` and `SITE_APP_URL` must be `https://`.
 
 ## Installing the plugin in a site
 
-A site adds `@alexpricedev/billet-cms`, declares its blocks, slots and page types
-in `cms.config.ts`, and publishes them on deploy. It then mounts the plugin's
+A site adds `@alexpricedev/billet-cms`, declares its blocks, slots, menus and
+page types in `cms.config.ts`, and publishes them on deploy. It then mounts the plugin's
 page catch-all and its `/cms/sign-in` route, merges CMS pages into its own
 sitemap, and allows the media bucket in its CSP.
 
@@ -115,7 +115,7 @@ CMS_EXPORT_TOKEN=… bun run cms:pull --from https://cms.example.com
 It fetches the CMS's published content and replaces local `cms_` content with
 it. It is one-way and carries **published content only** — the export never
 contains drafts, users, sessions or tokens — but because it replaces local
-pages, slots and revisions wholesale, **it also discards local drafts**, so
+pages, slots, menus and revisions wholesale, **it also discards local drafts**, so
 anything unpublished in the local CMS is gone after a pull. Images keep the
 production bucket's URLs, and it refuses to run under `NODE_ENV=production`.
 

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { applyExport } from "@alexpricedev/billet-cms/cli/pull";
 import {
   CONTRACT_VERSION,
   type MediaVariant,
@@ -7,6 +8,7 @@ import { block, image, text } from "@alexpricedev/billet-cms/fields";
 import type { SQL } from "bun";
 import {
   seedBlockType,
+  seedMenu,
   seedPageType,
   seedSlot,
 } from "../../test-utils/content";
@@ -188,7 +190,7 @@ describe("export document", () => {
 
     // Envelope.
     expect(document.format).toBe("billet-cms/export");
-    expect(document.version).toBe(3);
+    expect(document.version).toBe(4);
     // The constant, not a literal: the assertion is that the export stamps the
     // contract it was written against, and pinning the number here only means
     // a bump fails a test about something else.
@@ -201,6 +203,7 @@ describe("export document", () => {
       "exportedAt",
       "format",
       "media",
+      "menus",
       "pages",
       "records",
       "redirects",
@@ -273,6 +276,128 @@ describe("export document", () => {
     expect(document.revisions.map((revision) => revision.id)).toEqual([
       published[0].id,
     ]);
+  });
+
+  test("carries published menus and their revisions, never a draft menu", async () => {
+    const headerId = await seedMenu(db, {
+      name: "header",
+      label: "Header",
+      depth: 2,
+      max: 8,
+      position: 0,
+    });
+    const footerId = await seedMenu(db, { name: "footer", position: 1 });
+    // A menu a deploy stopped declaring, still published: it travels with its
+    // removed_at, as the site's reader needs the row to stay unread.
+    const oldId = await seedMenu(db, {
+      name: "old",
+      position: 2,
+      removed: true,
+    });
+
+    const publish = async (menuId: string, label: string) => {
+      const rows = (await db`
+        INSERT INTO cms_revisions (target_type, target_id, content)
+        VALUES ('menu', ${menuId}, ${jsonbValue({
+          items: [{ label, link: { type: "url", url: "/contact" } }],
+        })})
+        RETURNING id
+      `) as { id: string }[];
+      await db`
+        UPDATE cms_menus SET published_revision_id = ${rows[0].id}
+        WHERE id = ${menuId}
+      `;
+      return rows[0].id;
+    };
+    const headerRevision = await publish(headerId, "Contact");
+    const oldRevision = await publish(oldId, "Gone");
+    // The footer only ever had a draft.
+    await db`
+      INSERT INTO cms_revisions (target_type, target_id, content)
+      VALUES ('menu', ${footerId}, ${jsonbValue({ items: [] })})
+    `;
+
+    const document = await buildExport();
+
+    expect(document.menus.map((menu) => menu.name)).toEqual(["header", "old"]);
+    expect(document.menus[0]).toMatchObject({
+      id: headerId,
+      label: "Header",
+      depth: 2,
+      maxItems: 8,
+      position: 0,
+      removedAt: null,
+      publishedRevisionId: headerRevision,
+    });
+    expect(document.menus[1].removedAt).not.toBeNull();
+    expect(document.revisions.map((revision) => revision.id).sort()).toEqual(
+      [headerRevision, oldRevision].sort(),
+    );
+    expect(
+      document.revisions.every((revision) => revision.targetType === "menu"),
+    ).toBe(true);
+  });
+
+  // Export, then pull that document back over the same database: the menu rows
+  // and their revisions come back exactly, ids and removed_at included.
+  test("a menu survives an export and pull round trip", async () => {
+    await seed(actorId);
+    const menuId = await seedMenu(db, {
+      name: "header",
+      label: "Header",
+      help: "The links across the top",
+      depth: 3,
+      max: 12,
+      position: 1,
+    });
+    const removedId = await seedMenu(db, {
+      name: "old",
+      position: 2,
+      removed: true,
+    });
+    for (const id of [menuId, removedId]) {
+      const rows = (await db`
+        INSERT INTO cms_revisions (target_type, target_id, content, created_by)
+        VALUES ('menu', ${id}, ${jsonbValue({
+          items: [
+            {
+              label: "Studio",
+              children: [{ link: { type: "url", url: "https://example.com" } }],
+            },
+          ],
+        })}, ${actorId})
+        RETURNING id
+      `) as { id: string }[];
+      await db`
+        UPDATE cms_menus SET published_revision_id = ${rows[0].id}
+        WHERE id = ${id}
+      `;
+    }
+
+    const readMenus = async () =>
+      (await db`
+        SELECT id, name, label, help, depth, max_items, position, removed_at,
+               published_revision_id, created_at, updated_at
+        FROM cms_menus ORDER BY position
+      `) as Record<string, unknown>[];
+    const readMenuRevisions = async () =>
+      (await db`
+        SELECT id, target_id, content, created_by, created_at
+        FROM cms_revisions WHERE target_type = 'menu' ORDER BY id
+      `) as Record<string, unknown>[];
+
+    const menusBefore = await readMenus();
+    const revisionsBefore = await readMenuRevisions();
+    const exported = await buildExport();
+
+    const summary = await applyExport(db, exported);
+    expect(summary.menus).toBe(2);
+
+    expect(await readMenus()).toEqual(menusBefore);
+    expect(await readMenuRevisions()).toEqual(revisionsBefore);
+    const again = await buildExport();
+    expect(again.menus).toEqual(exported.menus);
+    expect(again.revisions).toEqual(exported.revisions);
   });
 
   // The whole document is one snapshot: every read runs in a single read-only

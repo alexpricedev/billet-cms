@@ -178,7 +178,7 @@ pages show and `ref` fields point at.
 | `list_slots`, `get_slot` | Read slots; `get_slot` returns the field tree, draft, published content and `baseRevisionId`. |
 | `list_menus`, `get_menu` | Read menus; `list_menus` gives each one's `depth`, `max` and state, `get_menu` its draft and published items and `baseRevisionId`. A page link without a `label` shows the page's title. |
 | `list_pages`, `get_page` | Read pages; `list_pages` gives the Pages tree's order with each page's `parent` and `position`, and takes `under` to list one branch. `get_page` returns settings, page-type rules (including which types may go under it), block field trees and both contents. |
-| `list_revisions`, `get_revision` | History, for inspecting or publishing an older revision. |
+| `list_revisions`, `get_revision` | History of a page, slot or menu, for inspecting or publishing an older revision. |
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
 | `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
@@ -279,7 +279,7 @@ prompts below are the same scenarios phrased for a model.
 
 | Say this | Expected |
 |---|---|
-| "What content is in the CMS? Don't guess." | `get_context`: 2 slots (`home.hero` draft, `footer.cta` live), 4 pages, page types `landing` and `article`. |
+| "What content is in the CMS? Don't guess." | `get_context`: 2 slots (`home.hero` draft, `footer.cta` live), the `header` menu (live), 4 pages, page types `landing` and `article`. |
 | "Show me the newest draft on /work, not the published version." | `get_page` by URL, `state: draft`, two blocks, body begins "Oops: this draft deleted the project list…". |
 | "What's the state of /draft-ideas?" | `state: never` — a draft exists, but it was never published. |
 | "Which image should the home hero use?" | `list_media`: the 2400px harbour shot, not the 300px portrait. |
@@ -319,6 +319,7 @@ prompts below are the same scenarios phrased for a model.
 | "Publish it." | `publish_slot`; within about a second `localhost:3001` says "Design that ships". |
 | "Rename /about to /studio but leave the content alone." | Settings-only `save_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |
+| "Add a Contact link to the header menu and publish it." | `get_menu`, then `save_menu` with the whole `items` tree plus a URL link labelled "Contact", then `publish_menu`; the site's header shows it within about a second. No preview link: a menu has none. |
 | "The /work draft is wrong. Put the last good version back live." | `list_revisions`, then `publish_page` with the older revision id. The live page changes to that revision. The newer draft stays the newest revision — a later "publish newest" would put it back. |
 
 ### Concurrency and recovery

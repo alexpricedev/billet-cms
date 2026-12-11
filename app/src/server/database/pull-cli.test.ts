@@ -49,6 +49,34 @@ const document: CmsExport = {
       updatedAt: "2026-10-02T00:00:00.000Z",
     },
   ],
+  menus: [
+    {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      name: "header",
+      label: "Header",
+      help: null,
+      depth: 2,
+      maxItems: 8,
+      position: 0,
+      removedAt: null,
+      publishedRevisionId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-02T00:00:00.000Z",
+    },
+    {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      name: "old",
+      label: null,
+      help: null,
+      depth: 1,
+      maxItems: null,
+      position: 1,
+      removedAt: "2026-10-03T00:00:00.000Z",
+      publishedRevisionId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-03T00:00:00.000Z",
+    },
+  ],
   records: [
     {
       id: "77777777-7777-4777-8777-777777777777",
@@ -94,6 +122,29 @@ const document: CmsExport = {
       content: { heading: "Pulled hero" },
       createdBy: null,
       createdAt: "2026-10-02T00:00:00.000Z",
+    },
+    {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      targetType: "menu",
+      targetId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      content: {
+        items: [
+          {
+            label: "Contact",
+            link: { type: "url", url: "/contact" },
+          },
+        ],
+      },
+      createdBy: null,
+      createdAt: "2026-10-02T00:00:00.000Z",
+    },
+    {
+      id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      targetType: "menu",
+      targetId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      content: { items: [] },
+      createdBy: null,
+      createdAt: "2026-10-03T00:00:00.000Z",
     },
   ],
   redirects: [
@@ -192,11 +243,14 @@ describe("cms:pull", () => {
       const sql = temp.open();
       await runMigrations(sql);
 
-      // Content that must be gone after the pull: a page, a slot and a media row
-      // the export does not mention.
+      // Content that must be gone after the pull: a page, a menu and a media
+      // row the export does not mention.
       await sql`
         INSERT INTO cms_pages (page_type, url, title)
         VALUES ('landing', '/local-only', 'Local only')
+      `;
+      await sql`
+        INSERT INTO cms_menus (name, depth) VALUES ('local-only', 1)
       `;
       await sql`
         INSERT INTO cms_media (object_key, content_type, byte_size, width,
@@ -222,9 +276,10 @@ describe("cms:pull", () => {
       expect(summary).toEqual({
         pages: 1,
         slots: 1,
+        menus: 2,
         records: 1,
         tags: 1,
-        revisions: 3,
+        revisions: 5,
         redirects: 1,
         media: 1,
         contentVersion: Number(before[0].content_version) + 1,
@@ -241,6 +296,56 @@ describe("cms:pull", () => {
         name: string;
       }[];
       expect(slots.map((slot) => slot.name)).toEqual(["home.hero"]);
+
+      // The menus came across with their ids, settings and removed_at, each
+      // pointing at its published revision.
+      const menus = (await sql`
+        SELECT id, name, label, depth, max_items, position, removed_at,
+               published_revision_id
+        FROM cms_menus ORDER BY position
+      `) as Record<string, unknown>[];
+      expect(menus).toEqual([
+        {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          name: "header",
+          label: "Header",
+          depth: 2,
+          max_items: 8,
+          position: 0,
+          removed_at: null,
+          published_revision_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        },
+        {
+          id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          name: "old",
+          label: null,
+          depth: 1,
+          max_items: null,
+          position: 1,
+          removed_at: new Date("2026-10-03T00:00:00.000Z"),
+          published_revision_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+        },
+      ]);
+      const menuRevisions = (await sql`
+        SELECT id, target_id, content FROM cms_revisions
+        WHERE target_type = 'menu' ORDER BY id
+      `) as Record<string, unknown>[];
+      expect(menuRevisions).toEqual([
+        {
+          id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+          target_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          content: {
+            items: [
+              { label: "Contact", link: { type: "url", url: "/contact" } },
+            ],
+          },
+        },
+        {
+          id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+          target_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+          content: { items: [] },
+        },
+      ]);
 
       // The published record came across, pointing at its revision.
       const records = (await sql`
@@ -434,6 +539,29 @@ describe("cms:pull", () => {
     }
   });
 
+  // Version 3 had no menus. A document in it would pull as a site with no
+  // menus, so it is refused as not-an-export before anything is written.
+  test("refuses an export in an older format without writing", async () => {
+    const temp = await createTempDatabase("pull-old-format");
+    try {
+      const sql = temp.open();
+      await runMigrations(sql);
+      await seedLocalRows(sql);
+      const before = await localContentVersion(sql);
+
+      const { menus: _menus, ...older } = document;
+      const from = startCms({ ...older, version: 3 });
+      await expect(
+        pullFrom({ from, token: "good-token", sql, fetchImpl: Bun.fetch }),
+      ).rejects.toThrow(/not a billet-cms export document/);
+
+      expect(await localPageUrls(sql)).toEqual(["/local-only"]);
+      expect(await localContentVersion(sql)).toBe(before);
+    } finally {
+      await temp.drop();
+    }
+  });
+
   test("a failure mid-insert rolls the whole pull back", async () => {
     const temp = await createTempDatabase("pull-rollback");
     try {
@@ -460,7 +588,7 @@ describe("cms:pull", () => {
       ).rejects.toThrow();
 
       // The local page survived the delete (rolled back), and the partial
-      // inserts — the media row and the two revisions — are not there either.
+      // inserts — the media row and the revisions — are not there either.
       expect(await localPageUrls(sql)).toEqual(["/local-only"]);
       expect(await localContentVersion(sql)).toBe(before);
       const media = (await sql`SELECT id FROM cms_media`) as { id: string }[];

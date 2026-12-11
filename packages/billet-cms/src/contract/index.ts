@@ -596,9 +596,9 @@ const canonicalJson = (value: unknown): unknown => {
  * database credentials: an admin-created token authenticates the request, and
  * the pull replaces local `cms_` content with what came back. It is one-way —
  * nothing is ever pushed back — and it carries **published content only**:
- * pages, slots, the published revisions those point at, redirects and media
- * rows, and published collection records. Drafts, users, sessions, tokens and
- * definitions are never in it.
+ * pages, slots, menus, the published revisions those point at, redirects and
+ * media rows, and published collection records. Drafts, users, sessions, tokens
+ * and definitions are never in it.
  *
  * The shape is fixed here rather than in either service so the CMS's writer and
  * the pull's reader cannot drift. Every field is camelCase and every timestamp
@@ -613,10 +613,11 @@ export const EXPORT_FORMAT = "billet-cms/export";
 /**
  * Version 2 added `records`: a collection's published records travel with the
  * pages and slots that show them. Version 3 added `tags`, which records' tag
- * fields point at by id. An older document is refused by a pull, which is also
- * refused on the contract version it carries.
+ * fields point at by id. Version 4 added `menus`, with their published
+ * revisions among the others. An older document is refused by a pull, which is
+ * also refused on the contract version it carries.
  */
-export const EXPORT_FORMAT_VERSION = 3;
+export const EXPORT_FORMAT_VERSION = 4;
 
 /** A `cms_media` row, as the export carries it. */
 export interface ExportedMedia {
@@ -635,10 +636,10 @@ export interface ExportedMedia {
   updatedAt: string;
 }
 
-/** A `cms_revisions` row, for a revision the exported pages/slots publish. */
+/** A `cms_revisions` row, for a revision the exported content publishes. */
 export interface ExportedRevision {
   id: string;
-  targetType: "page" | "slot" | "record";
+  targetType: "page" | "slot" | "record" | "menu";
   targetId: string;
   content: Record<string, unknown>;
   createdBy: string | null;
@@ -670,6 +671,24 @@ export interface ExportedSlot {
   blockName: string;
   label: string | null;
   help: string | null;
+  publishedRevisionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * A `cms_menus` row. Only published menus are exported, and one a deploy
+ * stopped declaring keeps its `removedAt`.
+ */
+export interface ExportedMenu {
+  id: string;
+  name: string;
+  label: string | null;
+  help: string | null;
+  depth: number;
+  maxItems: number | null;
+  position: number;
+  removedAt: string | null;
   publishedRevisionId: string | null;
   createdAt: string;
   updatedAt: string;
@@ -716,6 +735,7 @@ export interface CmsExport {
   exportedAt: string;
   pages: ExportedPage[];
   slots: ExportedSlot[];
+  menus: ExportedMenu[];
   records: ExportedRecord[];
   tags: ExportedTag[];
   revisions: ExportedRevision[];
@@ -727,7 +747,7 @@ export interface CmsExport {
  * Read a value that claims to be an export document, or `null`.
  *
  * Deliberately shallow: it proves the envelope — the format marker, the version
- * and the seven arrays — so a pull fails with a clear message on a wrong URL, an
+ * and the eight arrays — so a pull fails with a clear message on a wrong URL, an
  * HTML error page or an incompatible CMS, without re-validating every row (the
  * CMS wrote those). A caller that gets `null` should report the URL it fetched,
  * not the value.
@@ -740,6 +760,7 @@ export const asCmsExport = (value: unknown): CmsExport | null => {
   const arrays = [
     "pages",
     "slots",
+    "menus",
     "records",
     "tags",
     "revisions",

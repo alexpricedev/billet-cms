@@ -169,6 +169,25 @@ describe("the menu tools", () => {
     expect(live.data.published).toEqual(live.data.draft);
   });
 
+  test("list_revisions lists a menu's revisions, the live one marked", async () => {
+    const first = await save([{ link: { type: "page", pageId: PAGE } }]);
+    await structured("publish_menu", { menu: "header" });
+    const second = await save(
+      [{ link: { type: "url", url: "https://example.com" }, label: "Shop" }],
+      first.data.revisionId as string,
+    );
+
+    const listed = await structured("list_revisions", {
+      target: "menu",
+      handle: "header",
+    });
+    expect(listed.isError).toBe(false);
+    expect(listed.data.revisions).toMatchObject([
+      { id: second.data.revisionId, isLatest: true, isPublished: false },
+      { id: first.data.revisionId, isLatest: false, isPublished: true },
+    ]);
+  });
+
   test("save_menu refuses a URL link without text", async () => {
     const { isError, data } = await save([
       { link: { type: "url", url: "/blog" } },

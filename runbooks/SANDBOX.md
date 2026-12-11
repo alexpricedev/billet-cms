@@ -65,8 +65,9 @@ Everything has a fixed id and timestamp; loading twice gives identical rows
 - **Definitions** (from `e2e/cms.config.ts`, published by the loader): blocks
   `hero`, `text`, `gallery`, `quote`, `cta`, `steps`, `banner`, `feature`,
   `faq` (a heading and a `ref("faqs", { many: true })`); slots `home.hero` and
-  `footer.cta`; the menu `header` (two levels, eight items at most); page types `landing` and `article` (whose optional page fields
-  are a kind, a date and an author); collections `people`, `faq-categories`,
+  `footer.cta`; the menu `header` (two levels, eight items at most); page
+  types `landing` and `article` (whose optional page fields are a kind, a
+  date and an author); collections `people`, `faq-categories`,
   `faqs` and `events`. `banner` is
   one `link({ label: "Button link" })` field and no separate text field: its
   Button text lives in the link, the shape a site declares now.

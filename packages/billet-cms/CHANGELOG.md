@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.17.0
+
+**Menus.** A menu is a named tree of links editors build and the site draws
+wherever it needs one: the header, the footer, a sidebar. The site declares
+each one in code; editors fill it in on a new **Menus** screen in the CMS
+sidebar, beside Shared content, and publish it to every page that shows it at
+once.
+
+- **Declaring.** `menu(name, { label, help, depth, max })` from
+  `@alexpricedev/billet-cms/fields`, exported from `cms.config.ts` as `menus`
+  (optional, like `collections`). `depth` is how many levels the tree may have,
+  from 1 to 3 (2 by default), and `max` caps the items across every level; a
+  value outside those throws where the menu is declared. A publish keeps the
+  config's order, and a menu a deploy stops declaring keeps its content but
+  can't be edited until it is declared again. `PublishSummary` gains `menus`
+  and `removedMenus`.
+- **Three kinds of item.** A page link, stored as the page's id, whose words
+  default to the page's current title; a URL link, which needs its words; and a
+  label-only item with no link, holding children — a dropdown's trigger, a
+  footer column's heading. Either link may open in a new tab.
+- **The editor works without JavaScript.** The tree is a plain form of rows,
+  each with its level, kind, destination and words. Add, remove, move up and
+  down, indent and outdent post back and re-render the rows without saving, and
+  an item moves with everything under it. A save is checked against the menu's
+  depth and item cap, with the message on the row it is about.
+- **Draft, publish, history.** A menu is drafted, published and restored as a
+  slot is, with the same stale-save refusal and a History screen. It has **no
+  preview**: it shows on every page, so no one page is the place for its draft.
+- **Reading.** `getMenu(sql, name)`, or `reader.getMenu(name)` on a content
+  reader, returns `MenuEntry[]` — `{ href, label, newTab, children }`, with
+  `href` `null` for a heading — always from the published revision. A link to
+  a page that is unpublished or deleted drops with its children, a heading left
+  with nothing under it is skipped, and an unknown, removed, never-published or
+  invalid menu is `[]`, so a template never guards. Reads share the slots'
+  cache and its `content_version` poll; a page's URL or title change moves
+  that version, so a cached menu never outlives the address it resolved. The
+  reader checks the tree against the deepest a menu can be rather than the
+  declared depth, so a deploy that tightens a limit leaves the published menu
+  on the site until an editor next saves it.
+- **MCP:** `list_menus`, `get_menu`, `save_menu` and `publish_menu`, and
+  `get_context` lists menus, and `list_revisions` takes a menu, so an older
+  one goes back live with `publish_menu`. `save_menu` takes the whole `items` tree;
+  `get_preview_url` has nothing to give for a menu.
+- **Export and pull carry menus.** The export document moves to version 4,
+  with a `menus` array and the menus' published revisions among `revisions`;
+  ids and `removedAt` are kept. A pull refuses a version 3 document, and
+  `PullSummary` gains `menus`.
+
+**Contract `0.19.0`.** Migration `030` adds `cms_menus` and the `menu`
+revision target. Deploy the CMS first: a site on this version refuses to
+publish to a CMS that hasn't run migration `030`, which has no table for its
+menus. A `cms:pull` between a 0.17 and an older CMS is refused on the contract
+version.
+
 ## 0.16.0
 
 **Slots are Shared content, and belong to no page.** A slot is content the site

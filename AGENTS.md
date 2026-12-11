@@ -144,13 +144,13 @@ repo. This file is only the invariants.
   one and opens `<SITE_APP_URL><path>?cms_preview=…`; the plugin
   (`packages/billet-cms/src/preview`, re-exported from `./server`) checks it and,
   for that subject only, renders the newest draft with a Preview banner and
-  `Cache-Control: no-store` / `X-Robots-Tag: noindex`. Slots and records have
-  no preview: each belongs to no one page, so there is nowhere to show its
-  draft (0.9.0 removed `cms_collections.preview_path` and the `record`
+  `Cache-Control: no-store` / `X-Robots-Tag: noindex`. Slots, menus and
+  records have no preview: each belongs to no one page, so there is nowhere to
+  show its draft (0.9.0 removed `cms_collections.preview_path` and the `record`
   subject; 0.16.0 removed `cms_slots.page`, `cms_slots.preview_path` and the
-  `slot` subject). An unknown, expired or missing token is the published
-  view; a preview bypasses the `content_version` cache for its page only, so
-  the slots on the page stay cached.
+  `slot` subject; menus never had one). An unknown, expired or missing token
+  is the published view; a preview bypasses the `content_version` cache for
+  its page only, so the slots and menus on the page stay cached.
 
   Two things hang off that. The banner names **when the draft was saved**
   (`PreviewAccess.draftSavedAt`, read in the same query as the token), which is
@@ -215,6 +215,24 @@ repo. This file is only the invariants.
   but refuses edits. Creating a record or moving one takes
   `pg_advisory_xact_lock(hashtext('cms_records:' || name))`, so two creates
   never share a position. `services/content/records.ts`.
+- **Menus are definitions; their trees are content.** A site declares
+  `menu(name, { label, help, depth, max })` and publishes it into `cms_menus`
+  (migration `030`, contract `0.19.0`) the way it publishes a slot: in
+  declaration order, and marked `removed_at`, never deleted, when a deploy
+  stops declaring it — its content is kept but refuses edits. The tree is a
+  revision (`target_type = 'menu'`) holding `{ items }`: page links by id, URL
+  links and label-only headings with children. A save is checked against the
+  stored `depth` and `max_items` with the plugin's own `menuContentSchema`, and
+  draft, publish, history and restore follow the slot's rules
+  (`services/content/menus.ts`). The editor (**Menus** in the sidebar) is a
+  plain form: it posts the tree as a flat list of rows with a level, and the
+  row buttons (add, remove, move, indent, outdent) post back and re-render
+  without saving (`services/content/menu-rows.ts`), so it needs no client
+  script and is not a fourth exception. The site's `getMenu` resolves page
+  links on read and drops a dead one with its children; it validates against
+  `MAX_MENU_DEPTH` rather than the declared depth, so a deploy that tightens a
+  limit never takes a published menu off the site. Export and pull carry
+  `cms_menus` and their published revisions.
 - **A `ref` is checked on write and forgiven on read.** A save refuses an id
   that names no record in the ref's collection, except ids the revision being
   replaced already held (so deleting a record never makes its pickers

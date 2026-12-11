@@ -63,9 +63,9 @@ private palette. New CSS uses the semantic names.
 
 Status always pairs colour with a word or a shape. Badges use a soft surface, a
 1px border and the status text colour; they are never a solid saturated pill.
-The single exception is the draft badge in a slot list, whose filled treatment
-is there to pull the eye to unpublished work. It still carries the words
-"Draft since".
+The single exception is the draft badge in a slot or menu list, whose filled
+treatment is there to pull the eye to unpublished work. It still carries the
+words "Draft since".
 
 ## Typography
 
@@ -271,7 +271,7 @@ padding, its hit area supplying the rest; a banner without one gets `14px` on
 the right, to match the left.
 
 Banners that describe the page's own state — no page types published, a page
-type or slot no longer declared, a block type no longer published, a
+type, slot or menu no longer declared, a block type no longer published, a
 cookie-failure on handoff or consent — never carry a ×: closing one would
 leave the page empty, and a reload brings it back.
 

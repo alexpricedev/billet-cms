@@ -27,7 +27,7 @@ const INSTRUCTIONS = `${SITE_NAME} holds four kinds of content, and the tags rec
 - tags: one set of labels every collection shares. A tag field stores tag ids:
   list_tags for the ids, save_tag to add one. Tags have no draft; a change is live.
 
-Start with get_context, then read the exact target with get_slot or get_page.
+Start with get_context, then read the exact target with get_slot, get_menu or get_page.
 Every save needs the baseRevisionId that read returned; a stale one is refused
 instead of overwriting someone else's work.
 
@@ -37,8 +37,8 @@ within about a second — only do that when the person asked for it. get_preview
 on the real site, which is usually the better way to show a change.
 
 Content is validated against schemas the site publishes on deploy. validate_slot
-and validate_page check without writing. Block types, page types and slots are
-read-only: they come from the site's code, not from the CMS.
+and validate_page check without writing. Block types, page types, slots and menus
+are read-only: they come from the site's code, not from the CMS.
 
 Image fields take {mediaId, alt?}; get ids from list_media, or add an image with
 upload_media (base64 bytes and alt text), which answers with its mediaId. A rich text field

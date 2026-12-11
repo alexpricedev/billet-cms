@@ -8,8 +8,8 @@
  * **refuses to run under `NODE_ENV=production`**, because overwriting a live
  * site's content from another CMS is never what an operator meant.
  *
- * What it replaces: published pages, slots, collection records, their published
- * revisions, redirects and media rows. Because it deletes every local `cms_revisions` row before it
+ * What it replaces: published pages, slots, menus, collection records, their
+ * published revisions, redirects and media rows. Because it deletes every local `cms_revisions` row before it
  * inserts, it **discards local drafts** too: anything not published on the
  * source CMS is gone from this database after a pull, and the export document
  * itself carries no draft. What it never touches: local block/page type
@@ -46,6 +46,7 @@ export class ExportDocumentError extends Error {
 export interface PullSummary {
   pages: number;
   slots: number;
+  menus: number;
   records: number;
   tags: number;
   revisions: number;
@@ -111,11 +112,11 @@ const bumpContentVersion = async (sql: SQL): Promise<number> => {
  * Replace local content with the export, in one transaction.
  *
  * Children before parents on the way in and the reverse on the way out: the
- * deletes go redirects → pages/slots/records → revisions → media so no foreign
- * key is violated, and the inserts go media/revisions → pages/slots/records →
- * redirects. Tags are replaced too, since records point at them by id. Local
- * collections are left alone: like block and page types, they
- * come from the local deploy.
+ * deletes go redirects → pages/slots/menus/records → revisions → media so no
+ * foreign key is violated, and the inserts go media/revisions →
+ * pages/slots/menus/records → redirects. Tags are replaced too, since records
+ * point at them by id. Local collections are left alone: like block and page
+ * types, they come from the local deploy.
  */
 export const applyExport = async (
   sql: SQL,
@@ -129,6 +130,7 @@ export const applyExport = async (
     await tx`DELETE FROM cms_redirects`;
     await tx`DELETE FROM cms_pages`;
     await tx`DELETE FROM cms_slots`;
+    await tx`DELETE FROM cms_menus`;
     await tx`DELETE FROM cms_records`;
     await tx`DELETE FROM cms_tags`;
     await tx`DELETE FROM cms_revisions`;
@@ -188,6 +190,21 @@ export const applyExport = async (
       `;
     }
 
+    for (const menu of document.menus) {
+      await tx`
+        INSERT INTO cms_menus
+          (id, name, label, help, depth, max_items, position, removed_at,
+           published_revision_id, created_at, updated_at)
+        VALUES (
+          ${menu.id}, ${menu.name}, ${menu.label}, ${menu.help},
+          ${menu.depth}, ${menu.maxItems}, ${menu.position},
+          ${menu.removedAt ? new Date(menu.removedAt) : null},
+          ${menu.publishedRevisionId}, ${new Date(menu.createdAt)},
+          ${new Date(menu.updatedAt)}
+        )
+      `;
+    }
+
     for (const record of document.records) {
       await tx`
         INSERT INTO cms_records
@@ -225,6 +242,7 @@ export const applyExport = async (
     return {
       pages: document.pages.length,
       slots: document.slots.length,
+      menus: document.menus.length,
       records: document.records.length,
       tags: document.tags.length,
       revisions: document.revisions.length,
