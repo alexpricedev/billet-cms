@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { MAX_UPLOAD_BYTES } from "@alexpricedev/billet-cms/contract";
+import {
+  MAX_FILE_UPLOAD_BYTES,
+  MAX_UPLOAD_BYTES,
+} from "@alexpricedev/billet-cms/contract";
 import {
   base64Length,
   MAX_MCP_REQUEST_BODY_BYTES,
@@ -33,6 +36,25 @@ describe("MAX_REQUEST_BODY_BYTES", () => {
     expect(MAX_MCP_REQUEST_BODY_BYTES).toBeLessThanOrEqual(
       MAX_REQUEST_BODY_BYTES,
     );
+  });
+
+  test("fits an MCP upload_file call carrying a PDF at the file cap", () => {
+    const data = Buffer.alloc(MAX_FILE_UPLOAD_BYTES).toString("base64");
+    const call = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "upload_file",
+        arguments: {
+          data,
+          filename: "x".repeat(255),
+          name: "n".repeat(200),
+        },
+      },
+    });
+    expect(call.length).toBeLessThanOrEqual(MAX_MCP_REQUEST_BODY_BYTES);
+    expect(MAX_REQUEST_BODY_BYTES).toBeGreaterThan(MAX_FILE_UPLOAD_BYTES);
   });
 
   // `main.ts` hands this to `Bun.serve` as `maxRequestBodySize`. The unit

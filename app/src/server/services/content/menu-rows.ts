@@ -3,7 +3,8 @@
  *
  * The editor is a plain form, so it cannot post a tree: it posts a flat,
  * ordered list of rows, each with a level (1 for the top, up to the menu's
- * depth), a kind (a page link, a URL link or a label-only heading), the link's
+ * depth), a kind (a page link, a file link, a URL link or a label-only
+ * heading), the link's
  * parts and the item's words. A row sits under the nearest row above it with a
  * lower level, which is how an outline reads. Turning the rows into the stored
  * `MenuItem` tree is here, as are the row actions the form's buttons post
@@ -18,7 +19,7 @@
 import type { MenuItem } from "@alexpricedev/billet-cms/fields";
 import type { FieldIssue } from "./drafts";
 
-export type MenuRowKind = "page" | "url" | "label";
+export type MenuRowKind = "page" | "file" | "url" | "label";
 
 export interface MenuRow {
   /** 1 at the top of the tree, up to the menu's depth. */
@@ -26,10 +27,15 @@ export interface MenuRow {
   kind: MenuRowKind;
   /** The page a page link goes to; empty until one is chosen. */
   pageId: string;
+  /** The file a file link goes to; empty until one is chosen. */
+  fileId: string;
   /** Where a URL link goes. */
   url: string;
   newTab: boolean;
-  /** The item's words; empty for a page link that reads as the page's title. */
+  /**
+   * The item's words; empty for a page or file link that reads as the page's
+   * title or the file's name.
+   */
   label: string;
 }
 
@@ -38,6 +44,7 @@ export const blankRow = (level: number): MenuRow => ({
   level,
   kind: "page",
   pageId: "",
+  fileId: "",
   url: "",
   newTab: false,
   label: "",
@@ -53,6 +60,7 @@ export const rowsFromItems = (
       level,
       kind: item.link ? item.link.type : "label",
       pageId: item.link?.type === "page" ? item.link.pageId : "",
+      fileId: item.link?.type === "file" ? item.link.fileId : "",
       url: item.link?.type === "url" ? item.link.url : "",
       newTab: item.link?.newTab === true,
       label: item.label ?? "",
@@ -60,7 +68,7 @@ export const rowsFromItems = (
     ...rowsFromItems(item.children ?? [], level + 1),
   ]);
 
-const KINDS: readonly MenuRowKind[] = ["page", "url", "label"];
+const KINDS: readonly MenuRowKind[] = ["page", "file", "url", "label"];
 
 const text = (value: FormDataEntryValue | null): string =>
   typeof value === "string" ? value : "";
@@ -88,6 +96,7 @@ export const readMenuRows = (formData: FormData): MenuRow[] => {
         level: Number.isSafeInteger(level) && level > 0 ? level : 1,
         kind: KINDS.includes(kind) ? kind : "page",
         pageId: text(field("page")).trim(),
+        fileId: text(field("file")).trim(),
         url: text(field("url")).trim(),
         newTab: field("new_tab") !== null,
         label: text(field("label")),
@@ -101,6 +110,9 @@ const itemOf = (row: MenuRow): MenuItem => {
   if (row.kind === "label") return label;
   if (row.kind === "url") {
     return { ...label, link: { type: "url", url: row.url, ...newTab } };
+  }
+  if (row.kind === "file") {
+    return { ...label, link: { type: "file", fileId: row.fileId, ...newTab } };
   }
   return { ...label, link: { type: "page", pageId: row.pageId, ...newTab } };
 };
@@ -182,7 +194,10 @@ export const itemsFromRows = (
 
 /** Where a validation issue belongs: a row's box, the row as a whole, or the menu. */
 export interface PlacedIssues {
-  /** Keyed by row index, then by the part of the row: `label`, `url`, `page` or `row`. */
+  /**
+   * Keyed by row index, then by the part of the row: `label`, `url`, `page`,
+   * `file` or `row`.
+   */
   byRow: Map<number, Map<string, string[]>>;
   /** Issues about the whole menu, such as its item cap. */
   menu: string[];
@@ -192,6 +207,7 @@ const PART_BY_SUFFIX: Record<string, string> = {
   label: "label",
   "link.url": "url",
   "link.pageId": "page",
+  "link.fileId": "file",
 };
 
 /**

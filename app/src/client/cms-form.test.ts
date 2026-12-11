@@ -2784,3 +2784,89 @@ describe("video fields", () => {
     expect(input("[data-cms-content]").value).toBe(stored);
   });
 });
+
+describe("file links", () => {
+  const FILE_ID = "33333333-3333-4333-8333-333333333333";
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+    delete (document as unknown as { execCommand?: unknown }).execCommand;
+  });
+
+  test("a File destination saves the chosen file's id", () => {
+    mount(`
+      <form data-cms-form>
+        <div data-field data-field-kind="link" data-field-name="cta">
+          <input type="radio" name="cta-type" value="url" data-link-type>
+          <input type="radio" name="cta-type" value="file" data-link-type checked>
+          <div data-link-destination="url">
+            <input type="url" data-link-url value="https://example.com">
+          </div>
+          <div data-link-destination="file">
+            <select data-link-file>
+              <option value="">Choose a file…</option>
+              <option value="${FILE_ID}" selected>Price list (price-list.pdf)</option>
+            </select>
+          </div>
+          <input type="text" data-link-label value="Download">
+          <input type="text" data-link-title value="">
+          <input type="checkbox" data-link-newtab>
+        </div>
+      </form>
+    `);
+    expect(buildContent(form())).toEqual({
+      cta: { type: "file", fileId: FILE_ID, label: "Download" },
+    });
+  });
+
+  test("a rich text anchor to the stand-in address reads back as the file id", () => {
+    const editor = document.createElement("div");
+    editor.innerHTML = `<p>See <a href="#cms-file-${FILE_ID}">the list</a> and <a href="https://a.example" target="_blank">this</a>.</p>`;
+    const marks = (
+      serializeRichText(editor) as {
+        content: { content: { marks?: unknown[] }[] }[];
+      }
+    ).content[0].content.map((node) => node.marks);
+    expect(marks).toEqual([
+      undefined,
+      [{ type: "link", attrs: { fileId: FILE_ID } }],
+      undefined,
+      [
+        {
+          type: "link",
+          attrs: { href: "https://a.example", target: "_blank" },
+        },
+      ],
+      undefined,
+    ]);
+  });
+
+  test("the toolbar's File menu links the selection and resets", () => {
+    const calls: [string, unknown][] = [];
+    (
+      document as unknown as {
+        execCommand: (command: string, ui: boolean, value: unknown) => void;
+      }
+    ).execCommand = (command, _ui, value) => {
+      calls.push([command, value]);
+    };
+    mount(`
+      <form data-cms-form>
+        <div data-field data-field-kind="richText" data-field-name="body" data-rich-text-field>
+          <div class="cms-rte-toolbar">
+            <select data-rich-file>
+              <option value="">File…</option>
+              <option value="${FILE_ID}">Price list</option>
+            </select>
+          </div>
+          <div data-rich-text contenteditable="true"><p>the list</p></div>
+        </div>
+      </form>
+    `);
+    const select = input<HTMLSelectElement>("[data-rich-file]");
+    select.value = FILE_ID;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(calls).toEqual([["createLink", `#cms-file-${FILE_ID}`]]);
+    expect(select.value).toBe("");
+  });
+});

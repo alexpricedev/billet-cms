@@ -137,7 +137,8 @@ export interface ImageValue {
 }
 
 /**
- * A link to a CMS page (by id, so it survives URL changes) or a free URL.
+ * A link to a CMS page (by id, so it survives URL changes), a file in the CMS's
+ * files library (by id, so it survives a replace), or a free URL.
  *
  * `label` is the link's visible text; `title` is the hover text a browser shows
  * as a tooltip. Both are optional, and a link written before `title` existed
@@ -147,6 +148,13 @@ export type LinkValue =
   | {
       type: "page";
       pageId: string;
+      label?: string;
+      title?: string;
+      newTab?: boolean;
+    }
+  | {
+      type: "file";
+      fileId: string;
       label?: string;
       title?: string;
       newTab?: boolean;
@@ -314,6 +322,14 @@ const pageLink = z.strictObject({
   newTab: z.boolean().optional(),
 });
 
+const fileLink = z.strictObject({
+  type: z.literal("file"),
+  fileId: z.uuid(),
+  label: z.string().optional(),
+  title: z.string().optional(),
+  newTab: z.boolean().optional(),
+});
+
 const urlLink = z.strictObject({
   type: z.literal("url"),
   url: z.string().regex(URL_PATTERN, URL_PATTERN_MESSAGE),
@@ -322,9 +338,9 @@ const urlLink = z.strictObject({
   newTab: z.boolean().optional(),
 });
 
-const linkValue = z.discriminatedUnion("type", [pageLink, urlLink]);
+const linkValue = z.discriminatedUnion("type", [pageLink, fileLink, urlLink]);
 
-/** A link to a CMS page or a free URL. */
+/** A link to a CMS page, a CMS file or a free URL. */
 export const link = <O extends LinkOptions = DefaultOptions>(
   options: O = {} as O,
 ): Field<FieldValue<LinkValue, O>> => ({

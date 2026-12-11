@@ -61,6 +61,12 @@ describe("the MCP handler", () => {
       "list_tags",
       "save_tag",
       "delete_tag",
+      "upload_file",
+      "list_files",
+      "get_file",
+      "replace_file",
+      "rename_file",
+      "delete_file",
     ]) {
       expect(body).toContain(name);
     }

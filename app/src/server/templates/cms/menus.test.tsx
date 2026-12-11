@@ -32,6 +32,8 @@ const menu = (
 
 const PAGE = "30000000-0000-4000-8000-000000000001";
 const pages = [{ id: PAGE, title: "About us", url: "/about" }];
+const FILE = "30000000-0000-4000-8000-000000000002";
+const files = [{ id: FILE, name: "Price list", filename: "price-list.pdf" }];
 
 const form = (
   rows: MenuRow[],
@@ -48,6 +50,7 @@ const form = (
       menu={extra.menu ?? menu("m1", "header", "Header")}
       rows={rows}
       pages={pages}
+      files={files}
       baseRevisionId={null}
       latestRevisionId={null}
       latestRevisionAt={null}
@@ -193,5 +196,26 @@ describe("MenuUnavailable", () => {
       '<a href="/cms/menus">Menus</a> / <span>Legacy</span>',
     );
     expect(html).toContain("is no longer declared in the site");
+  });
+});
+
+describe("MenuForm file rows", () => {
+  test("offers File as a kind and selects a row's file", () => {
+    const html = form([{ ...blankRow(1), kind: "file", fileId: FILE }]);
+    expect(html).toMatch(/value="file"[^>]*checked/);
+    expect(html).toContain('name="rows.0.file"');
+    expect(html).toMatch(
+      new RegExp(
+        `<option value="${FILE}" selected[^>]*>Price list \\(price-list.pdf\\)`,
+      ),
+    );
+    // An empty label reads as the file's name on the site, so the box shows it.
+    expect(html).toContain('placeholder="Price list"');
+  });
+
+  test("names a file that no longer exists", () => {
+    const gone = "30000000-0000-4000-8000-000000000009";
+    const html = form([{ ...blankRow(1), kind: "file", fileId: gone }]);
+    expect(html).toContain("A file that no longer exists");
   });
 });

@@ -12,3 +12,9 @@ export const FRAGMENT_HEADER = "X-Fragment";
 // the same header so the client can retry once.
 export const CSRF_HEADER = "X-CSRF-Token";
 export const CSRF_FIELD = "_csrf";
+
+// The editor's stand-in address for a rich text link to a file. The server
+// renders a stored `attrs.fileId` as an anchor to this plus the id, and
+// `cms-form.ts` reads such an anchor back as the id: a file link stores no
+// URL, because a replace gives the file a new one.
+export const FILE_LINK_PREFIX = "#cms-file-";

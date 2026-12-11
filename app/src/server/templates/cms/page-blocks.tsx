@@ -11,6 +11,7 @@ import type {
   UnavailableBlock,
 } from "../../services/content";
 import type { PageOption } from "../../services/content/pages";
+import type { FileOption } from "../../services/files";
 import { blockLabel } from "../../utils/block-title";
 
 export interface PageBlocksProps {
@@ -32,6 +33,8 @@ export interface PageBlocksProps {
   alertsByBlock?: Map<number, string>;
   /** The CMS pages a `link` field's picker offers. */
   pages?: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   /**
    * The uploads the blocks' `image` fields currently reference, keyed by media
    * id. One map serves every block and list row.
@@ -156,6 +159,7 @@ const EditableBlock = ({
   errors,
   alert,
   pages,
+  files,
   pickerImages,
   refOptions,
   uploadCsrfToken,
@@ -166,6 +170,8 @@ const EditableBlock = ({
   errors?: Map<string, FieldError[]>;
   alert?: string;
   pages?: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   pickerImages?: Map<string, PickerImage>;
   refOptions?: RecordOptions;
   uploadCsrfToken: string;
@@ -196,6 +202,7 @@ const EditableBlock = ({
       content={block}
       errorsByField={errors}
       pages={pages}
+      files={files}
       pickerImages={pickerImages}
       refOptions={refOptions}
       uploadCsrfToken={uploadCsrfToken}
@@ -226,6 +233,7 @@ export const PageBlocks = ({
   errorsByBlock,
   alertsByBlock,
   pages,
+  files,
   pickerImages,
   refOptions,
   uploadCsrfToken,
@@ -278,6 +286,7 @@ export const PageBlocks = ({
               errors={errorsByBlock?.get(index)}
               alert={alertsByBlock?.get(index)}
               pages={pages}
+              files={files}
               pickerImages={pickerImages}
               refOptions={refOptions}
               uploadCsrfToken={uploadCsrfToken}
@@ -310,6 +319,7 @@ export const PageBlocks = ({
             block={{ type: blockType.name }}
             index={-1}
             pages={pages}
+            files={files}
             pickerImages={pickerImages}
             refOptions={refOptions}
             uploadCsrfToken={uploadCsrfToken}

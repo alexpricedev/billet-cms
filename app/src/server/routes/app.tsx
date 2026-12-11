@@ -12,6 +12,7 @@ import {
   connectedApps,
   dashboard,
   exportTokens,
+  files,
   media,
   menuForm,
   menuHistory,
@@ -156,6 +157,22 @@ export const appRoutes = {
   "/cms/media/:id/delete": createRouteHandler({
     GET: media.confirmDelete,
     POST: media.destroy,
+  }),
+  // The files library: PDFs only. Every write is a plain form; a file's
+  // rename, replace and delete are each their own path, so each CSRF token is
+  // bound to that action alone.
+  "/cms/files": createRouteHandler({
+    GET: files.index,
+    POST: files.upload,
+  }),
+  "/cms/files/:id": createRouteHandler({
+    GET: files.show,
+    POST: files.rename,
+  }),
+  "/cms/files/:id/replace": createRouteHandler({ POST: files.replace }),
+  "/cms/files/:id/delete": createRouteHandler({
+    GET: files.confirmDelete,
+    POST: files.destroy,
   }),
   // Tags: one set every collection shares. Each tag's save and delete is its
   // own path, so its CSRF token is bound to that action alone.

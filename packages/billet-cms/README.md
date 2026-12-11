@@ -319,16 +319,18 @@ deploy leaves the published menu on the site as it is until an editor next
 saves it. A menu the config stops declaring keeps its content, reads as empty
 and can't be edited until it is declared again.
 
-An item is one of three kinds:
+An item is one of four kinds:
 
 - **A page link**, stored as the page's id. Its words default to the page's
   current title, so renaming a page renames the link; an editor can give it
   words of its own.
+- **A file link**, stored as the file's id (see [Files](#files)). Its words
+  default to the file's name, and its href is the file's current URL.
 - **A URL link**, which needs its words.
 - **A label-only item**: a heading with no link, holding children — a
   dropdown's trigger, a footer column's title.
 
-Either link may open in a new tab. Editors build the tree on the CMS's
+Any link may open in a new tab. Editors build the tree on the CMS's
 **Menus** screen and draft, publish and restore it like a slot.
 
 Read it with `getMenu(sql, name)`, or `reader.getMenu(name)` on a reader built
@@ -466,6 +468,46 @@ focal-point or alt change shows within about a second.
 > that edge's own TTL expires. If a deletion has to take effect immediately
 > (a mistaken upload of something private), purge the `media/<id>/…` paths in the
 > CDN by hand as well as deleting the row.
+
+## Files
+
+Editors upload PDFs to the CMS's **Files** screen (or with the MCP
+`upload_file` tool) and link to them from a `link()` field
+(`{ type: "file", fileId }`), from rich text (a link mark with `attrs.fileId`
+in place of `href`) and from a menu item. Content stores the id, never the URL:
+a replace gives the file new bytes under a new key
+(`files/<id>/<version>/<name>.pdf`), so a stored URL would break, and the id is
+what every link follows.
+
+The readers resolve it for you. `resolveLink(link)` answers a file link with the
+file's current URL; `getSlot`, `getPage`, `renderPage` and the record reads
+return rich text whose file links already carry `attrs.href`, ready for
+`renderRichText`; `getMenu` gives a file item the file's URL and, without a
+label of its own, its name. A link to a deleted file reads as no link: `null`
+from `resolveLink`, plain words in rich text, a menu item left out.
+
+To read a file directly:
+
+```ts
+import { getFile, getFileByName, listFiles, type CmsFile } from "@alexpricedev/billet-cms/server";
+
+const file = await getFileByName(sql, "price-list.pdf");
+// { id, name, filename, url, contentType, size, updatedAt } | null
+await getFile(sql, id);
+await listFiles(sql); // every file, by display name
+```
+
+`getFileByName` matches the name the current bytes were uploaded as, case
+ignored, and the most recently changed file wins a tie, which lets a site map
+an old `/docs/price-list.pdf` address onto the library. Reads are one query for
+the whole library, cached against `cms_meta.content_version` like everything
+else, so a replace is on the site within about a second. `createCmsFiles` builds
+a reader with its own clock and poll, and `resolveFileLinks(content, lookup)`
+resolves the file links in content a site reads some other way.
+
+> **Caching:** set the same immutable `Cache-Control` rule on `files/*` as on
+> `media/*`. A key is never rewritten: a replace writes a new version's key and
+> deletes the old object.
 
 ## Installing in a site
 
@@ -632,10 +674,10 @@ Add the convenience script to the site's `package.json`:
 The token comes from `CMS_EXPORT_TOKEN` (preferred) or `--token`; an admin
 creates it in the CMS under **Export**. The command fetches `GET /export` and **replaces** local
 `cms_` content (pages, slots, menus, collection records, tags, published revisions,
-redirects, media rows) with what came back. It is one-way and the export never contains drafts, definitions,
+redirects, media rows, files) with what came back. It is one-way and the export never contains drafts, definitions,
 users, sessions or tokens — but because it replaces local content wholesale, it
 **discards local drafts** too: anything unpublished in the local CMS is gone
-after a pull. Images keep pointing at the production bucket, and it **refuses to
+after a pull. Images and files keep pointing at the production bucket, and it **refuses to
 run under `NODE_ENV=production`**.
 
 

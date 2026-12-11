@@ -35,6 +35,17 @@ describe("the tool-call audit parser", () => {
     ).toEqual({ slot: "home.hero", id: "abc", revisionId: 3 });
   });
 
+  test("keeps a file call's id, filename and force, never its bytes", () => {
+    expect(
+      targetOf({
+        fileId: "f1",
+        filename: "report.pdf",
+        data: "JVBERi0xLjc=",
+        force: true,
+      }),
+    ).toEqual({ fileId: "f1", filename: "report.pdf", force: true });
+  });
+
   test("reads a JSON result's outcome", () => {
     expect(
       parseToolResult(

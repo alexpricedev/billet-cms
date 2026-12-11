@@ -1,5 +1,6 @@
 export { dashboard } from "./dashboard";
 export { exportTokens } from "./export";
+export { files } from "./files";
 export { slotHistory } from "./history";
 export { connectedApps } from "./mcp";
 export { media } from "./media";

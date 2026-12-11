@@ -205,6 +205,26 @@ repo. This file is only the invariants.
   cap are sized for a base64'd file at the upload cap
   (`utils/request-body.ts`); lowering either silently caps MCP uploads below
   the web's.
+- **Files are PDFs, behind `cms_files`, linked by id.** A table of their own
+  (migration `031`), not rows in `cms_media`, whose columns are all about a
+  picture. An upload is sniffed for `%PDF-` (the name and the browser's type
+  are never trusted), capped at `MAX_FILE_UPLOAD_BYTES` (25 MB), and stored
+  byte for byte at `files/<id>/<version>/<slug>.pdf` in the media bucket.
+  Identical bytes always answer with the file that holds them, from the web or
+  MCP, under an advisory lock on the hash. Content never stores a file's URL:
+  a link field is `{type: "file", fileId}`, a rich text link mark carries
+  `attrs.fileId` (drawn in the editor as `#cms-file-<id>`,
+  `FILE_LINK_PREFIX` in `shared/protocol.ts`), and a menu item links the same
+  way. The package's readers resolve the id when they read (`resolveFileLinks`
+  in the page, slot and record readers, `resolveLink`, `getMenu`), so a
+  replace — new bytes, `version` + 1, a new key, the old object deleted after
+  the commit — moves every link at once with nothing republished, and a delete
+  turns each link into its words. Every file write bumps `content_version`.
+  Usage (`getFileUsage`) is computed live with `jsonb_path_exists` over the
+  published and newest-draft revisions of pages, slots, records and menus; a
+  delete is refused while it finds any, unless the caller confirms (the web's
+  "Delete anyway", which posts how many uses it showed, or MCP `force`).
+  Links to files are not checked on save, as page links aren't.
 - **Collections are definitions; records are content.** A site declares
   `collection()`s in code and publishes them into `cms_collections`, as it does
   block and page types; the CMS never creates or edits one. Each record is a

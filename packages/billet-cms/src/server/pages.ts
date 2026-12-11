@@ -55,6 +55,7 @@ import {
   Query,
   whereConditions,
 } from "./field-query";
+import { createFilesReader, resolveFileLinks } from "./files";
 import { defaultSkipLogger, type SkipLogger } from "./log";
 import { latestRevisionId } from "./revisions";
 
@@ -161,7 +162,9 @@ export interface CmsPagesReader {
   /** The current URL a redirect at `path` points at, or `null`. */
   getRedirect(path: string): Promise<string | null>;
   /**
-   * The href a stored link resolves to, or `null` when its page is gone.
+   * The href a stored link resolves to, or `null` when its page or file is
+   * gone. A file link resolves to the file's current URL, which a replace
+   * changes.
    *
    * Pass `{ preview }` with valid preview access to resolve a link to an
    * unpublished page, the way `getPage` reads one: a published target still
@@ -301,6 +304,14 @@ const loadRoutes = async (sql: SQL): Promise<RouteTable> => {
 export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
   const { sql } = options;
   const onSkip = options.onSkip ?? defaultSkipLogger;
+  // One poll for the whole pool, shared with the slot and media readers, so a
+  // process asks `cms_meta` once a second rather than once per reader. A
+  // failed version check is logged by the shared poll through the default
+  // logger, not this reader's `onSkip` (see `readerCacheOptions`).
+  const cacheOptions = readerCacheOptions(sql, options, onSkip);
+  // The files library, on the same poll: a file link's URL, and the rich text
+  // file links in a page's blocks and fields, are resolved through it.
+  const files = createFilesReader({ sql, onSkip, cache: cacheOptions });
 
   /**
    * The draft URLs already read for a preview access, by page id.
@@ -431,8 +442,13 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
       seoDescription: optionalText(page.seo_description),
       socialImageId: page.social_image_id,
       pageType: page.page_type,
-      blocks: rendered,
-      fields: await readFields(page, revision.content.fields),
+      // A rich text link to a file is stored by id and read with the file's
+      // current URL, so a replace reaches every page that links to it.
+      blocks: await resolveFileLinks(rendered, files.getFile),
+      fields: await resolveFileLinks(
+        await readFields(page, revision.content.fields),
+        files.getFile,
+      ),
       lastModified: page.updated_at,
     };
   };
@@ -671,11 +687,7 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
   };
 
   const cache = new ContentCache<unknown>({
-    // One poll for the whole pool, shared with the slot and media readers, so a
-    // process asks `cms_meta` once a second rather than once per reader. A
-    // failed version check is logged by the shared poll through the default
-    // logger, not this reader's `onSkip` (see `readerCacheOptions`).
-    ...readerCacheOptions(sql, options, onSkip),
+    ...cacheOptions,
     load: loadByKey,
   });
 
@@ -780,6 +792,10 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
       readOptions?: { preview?: PreviewAccess | null },
     ): Promise<string | null> {
       if (link.type === "url") return link.url;
+      // A file has no draft, so a preview resolves it as the site does.
+      if (link.type === "file") {
+        return (await files.getFile(link.fileId))?.url ?? null;
+      }
       try {
         const table = await routes();
         // Published wins: the route table only holds published pages, so a hit
@@ -866,6 +882,7 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
 
     invalidate(): void {
       cache.invalidate();
+      files.invalidate();
     },
   };
 };

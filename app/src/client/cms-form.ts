@@ -17,9 +17,11 @@
  * `fetch`, no navigation. Keep it that way.
  */
 
+import { FILE_LINK_PREFIX } from "@shared/protocol";
+
 interface RichTextMark {
   type: "bold" | "italic" | "link";
-  attrs?: { href?: string; target?: string };
+  attrs?: { href?: string; fileId?: string; target?: string };
 }
 
 interface RichTextInline {
@@ -81,9 +83,16 @@ const inlineFromNodes = (
     } else if (tag === "A") {
       const href = child.getAttribute("href") ?? "";
       const target = child.getAttribute("target");
+      // A file link is drawn with a stand-in address and stored as the id.
+      const destination = href.startsWith(FILE_LINK_PREFIX)
+        ? { fileId: href.slice(FILE_LINK_PREFIX.length) }
+        : { href };
       nextMarks = [
         ...marks,
-        { type: "link", attrs: { href, ...(target ? { target } : {}) } },
+        {
+          type: "link",
+          attrs: { ...destination, ...(target ? { target } : {}) },
+        },
       ];
     }
 
@@ -272,23 +281,18 @@ const linkValue = (control: Element): unknown => {
     !control.closest("[data-list-item-placeholder]") &&
     !(optionalGroup && !groupHasContent(optionalGroup, control));
 
-  if (type === "page") {
-    const pageId = inputValue("[data-link-page]");
-    // Keep the page mode, label and hover text even with no page chosen yet, so
-    // a failed save re-renders what the editor typed instead of resetting the
-    // field to a URL link.
-    if (
-      pageId === "" &&
-      label === "" &&
-      title === "" &&
-      !newTab &&
-      !keepEmpty
-    ) {
+  if (type === "page" || type === "file") {
+    const key = type === "page" ? "pageId" : "fileId";
+    const id = inputValue(`[data-link-${type}]`);
+    // Keep the page (or file) mode, label and hover text even with nothing
+    // chosen yet, so a failed save re-renders what the editor typed instead of
+    // resetting the field to a URL link.
+    if (id === "" && label === "" && title === "" && !newTab && !keepEmpty) {
       return undefined;
     }
     return {
-      type: "page",
-      ...(pageId ? { pageId } : {}),
+      type,
+      ...(id ? { [key]: id } : {}),
       ...(label ? { label } : {}),
       ...(title ? { title } : {}),
       ...(newTab ? { newTab } : {}),
@@ -408,11 +412,12 @@ const isEmptyLinkValue = (value: unknown): boolean => {
     link.label !== undefined ||
     link.title !== undefined ||
     link.newTab !== undefined ||
-    link.pageId !== undefined
+    link.pageId !== undefined ||
+    link.fileId !== undefined
   ) {
     return false;
   }
-  if (link.type === "page") return true;
+  if (link.type === "page" || link.type === "file") return true;
   if (link.type !== "url" || typeof link.url !== "string") return false;
   return link.url === "" || link.url === "mailto:" || link.url === "tel:";
 };
@@ -714,6 +719,26 @@ const runRichTextCommand = (command: string, editor: HTMLElement): void => {
     const href = window.prompt("Link URL");
     if (href) document.execCommand("createLink", false, href);
   }
+};
+
+/**
+ * Link the editor's selected words to the file a toolbar's File menu names.
+ * The anchor gets the stand-in address the serializer reads back as the id;
+ * the menu goes back to its prompt so the same file can be picked again.
+ */
+const linkFile = (select: HTMLSelectElement): void => {
+  const editor = select
+    .closest("[data-rich-text-field]")
+    ?.querySelector<HTMLElement>("[data-rich-text]");
+  if (editor && select.value) {
+    editor.focus();
+    document.execCommand(
+      "createLink",
+      false,
+      `${FILE_LINK_PREFIX}${select.value}`,
+    );
+  }
+  select.value = "";
 };
 
 /** The first control a keyboard user lands on when focusing a list row. */
@@ -1767,6 +1792,13 @@ const wirePickSearch = (form: HTMLFormElement): void => {
 
 const wireForm = (form: HTMLFormElement): void => {
   wireControls(form);
+  form.addEventListener("change", (event) => {
+    if (
+      event.target instanceof HTMLSelectElement &&
+      event.target.matches("[data-rich-file]")
+    )
+      linkFile(event.target);
+  });
   wireFocalPoint(form);
   wireUrlMove(form);
   wireCharCount(form);

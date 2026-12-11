@@ -1,4 +1,14 @@
-import { MAX_UPLOAD_BYTES } from "@alexpricedev/billet-cms/contract";
+import {
+  MAX_FILE_UPLOAD_BYTES,
+  MAX_UPLOAD_BYTES,
+} from "@alexpricedev/billet-cms/contract";
+
+/**
+ * The largest single upload either library takes: an image
+ * (`MAX_UPLOAD_BYTES`) or a PDF (`MAX_FILE_UPLOAD_BYTES`). The body caps below
+ * are sized from this, so neither upload is refused for its framing.
+ */
+const LARGEST_UPLOAD_BYTES = Math.max(MAX_UPLOAD_BYTES, MAX_FILE_UPLOAD_BYTES);
 
 /**
  * Multipart framing around the file: the boundary, each part's headers and the
@@ -8,8 +18,8 @@ import { MAX_UPLOAD_BYTES } from "@alexpricedev/billet-cms/contract";
 const MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
 /**
- * The JSON-RPC envelope around an MCP `upload_media` call's base64 data: the
- * method, the filename, the alt text and the focal point. Alt text is capped
+ * The JSON-RPC envelope around an MCP `upload_media` or `upload_file` call's
+ * base64 data: the method, the filename, the alt text and the focal point. Alt text is capped
  * far below this, so the constant is generous for the same reason as above.
  */
 const JSON_RPC_OVERHEAD_BYTES = 64 * 1024;
@@ -18,26 +28,27 @@ const JSON_RPC_OVERHEAD_BYTES = 64 * 1024;
 export const base64Length = (bytes: number): number => Math.ceil(bytes / 3) * 4;
 
 /**
- * The largest MCP request body: an `upload_media` call carrying a file at the
- * upload cap, base64-encoded. Passed to the MCP SDK, whose own default (4 MiB)
- * would refuse any image over about 3 MB.
+ * The largest MCP request body: an `upload_media` or `upload_file` call
+ * carrying a file at its cap, base64-encoded. Passed to the MCP SDK, whose own
+ * default (4 MiB) would refuse any file over about 3 MB.
  */
 export const MAX_MCP_REQUEST_BODY_BYTES =
-  base64Length(MAX_UPLOAD_BYTES) + JSON_RPC_OVERHEAD_BYTES;
+  base64Length(LARGEST_UPLOAD_BYTES) + JSON_RPC_OVERHEAD_BYTES;
 
 /**
  * The largest request body the server will read, set as `Bun.serve`'s
  * `maxRequestBodySize`.
  *
  * Bun's default is 128 MB, so without this one request could buffer several
- * times the upload cap before `services/media` ever sees the file. The upload
- * cap (`MAX_UPLOAD_BYTES`) stays the limit the editor is told about; this is
+ * times the upload cap before `services/media` or `services/files` ever sees
+ * the file. The upload caps (`MAX_UPLOAD_BYTES`, `MAX_FILE_UPLOAD_BYTES`) stay
+ * the limits the editor is told about; this is
  * the backstop a little above what carrying a file at that cap costs — a
  * multipart form from the web, or base64 in JSON from the MCP tool, which is a
  * third larger — so a legitimate upload is never refused here for its framing,
  * and an oversized body is rejected with a 413 rather than buffered.
  */
 export const MAX_REQUEST_BODY_BYTES = Math.max(
-  MAX_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
+  LARGEST_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
   MAX_MCP_REQUEST_BODY_BYTES,
 );

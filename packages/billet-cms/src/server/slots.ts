@@ -35,6 +35,7 @@ import {
 } from "../fields/definition";
 import { validateContent } from "../schema";
 import { ContentCache, readerCacheOptions } from "./cache";
+import { createFilesReader, resolveFileLinks } from "./files";
 import { defaultSkipLogger, type SkipLogger } from "./log";
 import { createMenuReader, type MenuEntry } from "./menus";
 
@@ -184,9 +185,14 @@ export const createContentReader = (
     if (!slot.published_revision_id) {
       return { slotId: slot.id, content: null };
     }
+    // A rich text link to a file is stored by id; it leaves the cache with
+    // the file's current URL, and a version bump re-reads it after a replace.
     return {
       slotId: slot.id,
-      content: readSlotRevision(slot, slot.content),
+      content: await resolveFileLinks(
+        readSlotRevision(slot, slot.content),
+        files.getFile,
+      ),
     };
   };
 
@@ -242,11 +248,12 @@ export const createContentReader = (
   // shared poll logs it through the default logger, not this reader's
   // `onSkip` (see `readerCacheOptions`).
   const cacheOptions = readerCacheOptions(sql, options, onSkip);
+  const files = createFilesReader({ sql, onSkip, cache: cacheOptions });
   const cache = new ContentCache<CachedSlot | null>({
     ...cacheOptions,
     load: loadSlot,
   });
-  const menus = createMenuReader({ sql, onSkip, cache: cacheOptions });
+  const menus = createMenuReader({ sql, onSkip, cache: cacheOptions, files });
 
   return {
     async getSlot<T = SlotContent>(
@@ -301,6 +308,7 @@ export const createContentReader = (
     invalidate(): void {
       cache.invalidate();
       menus.invalidate();
+      files.invalidate();
     },
   };
 };

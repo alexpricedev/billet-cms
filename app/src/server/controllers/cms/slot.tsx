@@ -16,6 +16,7 @@ import {
   saveSlotDraft,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
+import { listFileOptions } from "../../services/files";
 import { listPickerImages } from "../../services/media";
 import type { SessionContext } from "../../services/sessions";
 import { pickerOptionJson } from "../../templates/cms/media";
@@ -163,6 +164,7 @@ export const renderSlotForm = async (
     uploadCsrfToken,
     pickerMedia,
     refOptions,
+    files,
   ] = await Promise.all([
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}`),
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/publish`),
@@ -172,6 +174,7 @@ export const renderSlotForm = async (
     createCsrfToken(sessionId, "POST", "/cms/media"),
     listPickerImages(declaredContent),
     loadRecordOptions(blockType.fields),
+    listFileOptions(),
   ]);
 
   // An image field's closed picker is drawn from the upload the stored content
@@ -198,6 +201,7 @@ export const renderSlotForm = async (
       removedFieldNames={removed.names}
       pickerImages={pickerImages}
       refOptions={refOptions}
+      files={files}
       uploadCsrfToken={uploadCsrfToken}
       errors={extras.errors}
       conflict={extras.conflict ?? null}

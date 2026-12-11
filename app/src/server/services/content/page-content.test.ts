@@ -385,6 +385,20 @@ describe("formatIssues", () => {
     ).toEqual([{ path: "cta.pageId", message: "Choose a page." }]);
   });
 
+  test("names a file-mode link with no file chosen", () => {
+    expect(
+      formatIssues(
+        [
+          {
+            path: ["cta", "fileId"],
+            message: "Invalid input: expected string, received undefined",
+          },
+        ],
+        { cta: { type: "file" } },
+      ),
+    ).toEqual([{ path: "cta.fileId", message: "Choose a file." }]);
+  });
+
   // The value never reaching the schema is the other half of "no page chosen":
   // a page-mode link with no `pageId` key at all.
   test("names a page-mode link whose pageId is missing", () => {

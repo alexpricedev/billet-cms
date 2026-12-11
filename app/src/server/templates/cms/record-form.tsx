@@ -11,6 +11,7 @@ import type {
   RecordOptions,
   RevisionConflict,
 } from "../../services/content";
+import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
@@ -40,6 +41,8 @@ export interface RecordFormProps {
   removedFieldNames: string[];
   pickerImages: Map<string, PickerImage>;
   refOptions: RecordOptions;
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   errors?: FieldIssue[];
   conflict?: RevisionConflict | null;
   refusedPublish?: boolean;
@@ -70,6 +73,7 @@ export const RecordForm = ({
   removedFieldNames,
   pickerImages,
   refOptions,
+  files,
   errors,
   conflict,
   refusedPublish,
@@ -223,6 +227,7 @@ export const RecordForm = ({
           errorsByField={errorsByField}
           pickerImages={pickerImages}
           refOptions={refOptions}
+          files={files}
           uploadCsrfToken={tokens.upload}
         />
       </form>

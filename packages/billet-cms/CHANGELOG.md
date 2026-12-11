@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.19.0
+
+**Files.** Editors upload PDFs to a new **Files** screen in the CMS sidebar,
+beside Media, and link to them from a link field, from rich text and from a
+menu. A link names the file, not its address, so replacing a file puts the new
+version behind every link at once.
+
+- **The library.** PDF only, read from the bytes (`%PDF-`): a PNG renamed to
+  `.pdf` is refused, whatever the browser says it is. Up to 25 MB
+  (`MAX_FILE_UPLOAD_BYTES`). The bytes are stored unchanged in the media bucket
+  at `files/<id>/<version>/<name>.pdf`, served as `application/pdf`. Uploading
+  bytes the library already holds opens that file instead of adding a copy.
+- **The Files screen** lists every file with its name, size and date, searches
+  by name or filename, and uploads with a plain form. A file's own page renames
+  it, replaces it (same id, the next version, a new key; the old object is
+  deleted), shows what links to it, and deletes it. The delete confirm lists
+  every page, shared content, record and menu whose published content or newest
+  draft links to the file, and says *Delete anyway* when there are any. Every
+  screen works with JavaScript off.
+- **Linking.** A `link()` value gains a third kind, `{ type: "file", fileId }`,
+  picked from the link field's new **File** destination. A rich text link mark
+  may carry `attrs.fileId` in place of `href`: the editor's toolbar has a
+  **File…** menu that links the selected words to a file. A menu item can link
+  to a file; with no words of its own it reads as the file's name.
+- **Reading.** Links resolve when the site reads them, through the same cache:
+  `resolveLink` answers a file link with the file's current URL;
+  `getSlot`, `getPage`, `renderPage` and the record reads return rich text
+  whose file links already carry `attrs.href`; `getMenu` gives a file item the
+  file's URL. A link to a deleted file reads as no link: `null`, plain words, a
+  menu item left out. Every file write moves `content_version`, so a replace or
+  a rename is on the site within about a second, with nothing republished.
+- **New server exports:** `getFile(sql, id)`, `getFileByName(sql, filename)`
+  (the name it was uploaded as, case ignored; the most recently changed wins a
+  tie) and `listFiles(sql)`, each returning `CmsFile`
+  (`{ id, name, filename, url, contentType, size, updatedAt }`), plus
+  `createCmsFiles`, `getCmsFilesReader` and `resolveFileLinks`.
+- **MCP:** `upload_file` (base64, like `upload_media`), `list_files`,
+  `get_file` (with `usedBy`), `replace_file`, `rename_file` and `delete_file`,
+  which refuses while the file is linked unless called with `force: true`.
+  `save_menu` and the content tools take file links; the audit log keeps a
+  call's `fileId`, `filename` and `force`, never its bytes.
+- **Export and pull carry files.** The export document moves to version 5, with
+  a `files` array (ids, versions and bucket URLs kept); `PullSummary` gains
+  `files`. A pull refuses a version 4 document.
+
+### Breaking changes
+
+- **Upgrade the site and run `cms:publish`.** Link fields and rich text are
+  validated against the schemas the site publishes, and a 0.18 site's schemas
+  refuse a file link: until the site is on 0.19.0 and has published, the File
+  destination and the toolbar's File menu are refused on save with the schema's
+  message. Menus are validated by the CMS itself and take file links at once.
+- **Code that switches on `link.type`** now sees `"file"` as well as `"page"`
+  and `"url"`. `resolveLink` handles it; a site reading a link value by hand
+  should call `resolveLink` (or `getFile`) rather than read `link.url`.
+- **A rich text link mark may have no `href`** in stored content. The readers
+  add it; content read from the database some other way needs
+  `resolveFileLinks` before `renderRichText`.
+- **Allow `files/*` the same immutable cache rule as `media/*`** on the bucket.
+  A site that serves PDFs itself can move them into the library and answer its
+  old addresses by redirecting to `(await getFileByName(sql, name))?.url`.
+
+**Contract `0.20.0`.** Migration `031` adds `cms_files`. Deploy the CMS first:
+a site on this version refuses to publish to a CMS that hasn't run migration
+`031`. A `cms:pull` between this release and an older CMS is refused on the
+contract version.
+
 ## 0.18.0
 
 **A tidier CMS.** No change to the plugin's API, the contract or the stored

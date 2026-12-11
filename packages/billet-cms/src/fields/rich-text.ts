@@ -18,9 +18,15 @@ import { URL_PATTERN, URL_PATTERN_MESSAGE } from "./url";
 
 export type RichTextMarkType = "bold" | "italic" | "link";
 
+/**
+ * A mark's attributes. A link carries `href`, or `fileId` for a file in the
+ * CMS's files library: a file link stores no address, because a replace gives
+ * the file a new one, and the site's readers fill `href` in when they read the
+ * content (`resolveFileLinks` in `../server/files`).
+ */
 export interface RichTextMark {
   type: RichTextMarkType;
-  attrs?: { href?: string; target?: string };
+  attrs?: { href?: string; fileId?: string; target?: string };
 }
 
 export interface RichTextText {
@@ -55,12 +61,22 @@ export interface RichTextDocument {
   content?: RichTextContent[];
 }
 
+// One shape rather than a union of an `href` link and a `fileId` link: the
+// site's readers write the resolved `href` beside a stored `fileId`, and the
+// content they return is parsed again with a block's own schema. The rule that
+// a link names one or the other is the refinement's; a published JSON Schema
+// drops it, and a link with neither renders as plain text.
 const linkMark = z.strictObject({
   type: z.literal("link"),
-  attrs: z.strictObject({
-    href: z.string().regex(URL_PATTERN, URL_PATTERN_MESSAGE),
-    target: z.enum(["_self", "_blank"]).optional(),
-  }),
+  attrs: z
+    .strictObject({
+      href: z.string().regex(URL_PATTERN, URL_PATTERN_MESSAGE).optional(),
+      fileId: z.uuid().optional(),
+      target: z.enum(["_self", "_blank"]).optional(),
+    })
+    .refine((attrs) => attrs.href !== undefined || attrs.fileId !== undefined, {
+      message: "A link needs an address or a file",
+    }),
 });
 
 const mark: z.ZodType<RichTextMark> = z.discriminatedUnion("type", [

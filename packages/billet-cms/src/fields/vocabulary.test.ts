@@ -343,6 +343,33 @@ describe("richText", () => {
       ).toBe(false);
     }
   });
+
+  // A file link stores the file's id; the site's reader adds the href beside
+  // it, and a site re-checking the content against its block must still pass.
+  test("a link mark may name a file instead of an address", () => {
+    const withAttrs = (attrs: Record<string, unknown>) => ({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "report", marks: [{ type: "link", attrs }] },
+          ],
+        },
+      ],
+    });
+    const schema = richText().schema;
+    expect(schema.safeParse(withAttrs({ fileId: UUID })).success).toBe(true);
+    expect(
+      schema.safeParse(
+        withAttrs({ fileId: UUID, href: "https://media.example/a.pdf" }),
+      ).success,
+    ).toBe(true);
+    expect(schema.safeParse(withAttrs({})).success).toBe(false);
+    expect(schema.safeParse(withAttrs({ fileId: "a.pdf" })).success).toBe(
+      false,
+    );
+  });
 });
 
 describe("field value types", () => {
@@ -623,6 +650,20 @@ describe("video", () => {
 });
 
 describe("link", () => {
+  test("accepts a CMS file by id, and refuses one that isn't an id", () => {
+    const field = link();
+    expect(
+      field.schema.safeParse({ type: "file", fileId: UUID, label: "Download" })
+        .success,
+    ).toBe(true);
+    expect(
+      field.schema.safeParse({ type: "file", fileId: "report.pdf" }).success,
+    ).toBe(false);
+    expect(
+      field.schema.safeParse({ type: "file", fileId: UUID, url: "/x" }).success,
+    ).toBe(false);
+  });
+
   test("accepts a CMS page by id or a free URL", () => {
     const field = link();
     expect(field.schema.safeParse({ type: "page", pageId: UUID }).success).toBe(

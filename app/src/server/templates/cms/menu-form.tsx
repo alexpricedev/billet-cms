@@ -17,6 +17,7 @@ import {
   rowAbilities,
 } from "../../services/content/menu-rows";
 import type { PageOption } from "../../services/content/pages";
+import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
@@ -35,6 +36,8 @@ export interface MenuFormProps {
   rows: MenuRow[];
   /** The CMS pages a page link offers. */
   pages: PageOption[];
+  /** The files a file link offers. */
+  files: FileOption[];
   /** The revision the editor loaded; a conflict's revision once one was shown. */
   baseRevisionId: string | null;
   latestRevisionId: string | null;
@@ -53,11 +56,15 @@ export interface MenuFormProps {
 
 const KIND_LABELS: Record<MenuRowKind, string> = {
   page: "Page",
+  file: "File",
   url: "URL",
   label: "Label only",
 };
 
 const pageText = (page: PageOption): string => `${page.title} (${page.url})`;
+
+const fileText = (file: FileOption): string =>
+  `${file.name} (${file.filename})`;
 
 /** How deep and how big the menu may be, for the line under its title. */
 const limitsLine = (menu: MenuRecord): string => {
@@ -128,6 +135,7 @@ const MenuRowFields = ({
   rows,
   menu,
   pages,
+  files,
   issues,
 }: {
   row: MenuRow;
@@ -135,6 +143,7 @@ const MenuRowFields = ({
   rows: MenuRow[];
   menu: MenuRecord;
   pages: PageOption[];
+  files: FileOption[];
   issues?: Map<string, string[]>;
 }) => {
   const n = index + 1;
@@ -145,6 +154,7 @@ const MenuRowFields = ({
     actionTarget(menu, rows, action, index);
 
   const chosen = pages.find((page) => page.id === row.pageId);
+  const chosenFile = files.find((file) => file.id === row.fileId);
   const invalid = issues !== undefined && issues.size > 0;
   const aria = (part: string) =>
     issues?.has(part)
@@ -228,7 +238,7 @@ const MenuRowFields = ({
               role="radiogroup"
               aria-labelledby={id("kind-label")}
             >
-              {(["page", "url", "label"] as const).map((kind) => (
+              {(["page", "file", "url", "label"] as const).map((kind) => (
                 <label key={kind} className="cms-link-type">
                   <input
                     type="radio"
@@ -281,6 +291,39 @@ const MenuRowFields = ({
             <Messages id={id("page-error")} messages={issues?.get("page")} />
           </div>
 
+          <div className="cms-menu-destination" data-menu-destination="file">
+            <label className="cms-field-sublabel" htmlFor={id("file")}>
+              File
+            </label>
+            <select
+              id={id("file")}
+              name={name("file")}
+              className="cms-menu-control"
+              {...aria("file")}
+            >
+              <option value="" selected={row.fileId === ""}>
+                Choose a file…
+              </option>
+              {/* As for a page: the id round-trips after the file is gone,
+                  and the site drops the link. */}
+              {row.fileId !== "" && !chosenFile && (
+                <option value={row.fileId} selected>
+                  A file that no longer exists
+                </option>
+              )}
+              {files.map((file) => (
+                <option
+                  key={file.id}
+                  value={file.id}
+                  selected={file.id === row.fileId}
+                >
+                  {fileText(file)}
+                </option>
+              ))}
+            </select>
+            <Messages id={id("file-error")} messages={issues?.get("file")} />
+          </div>
+
           <div className="cms-menu-destination" data-menu-destination="url">
             <label className="cms-field-sublabel" htmlFor={id("url")}>
               URL
@@ -322,9 +365,12 @@ const MenuRowFields = ({
               name={name("label")}
               className="cms-menu-control"
               value={row.label}
-              // A page link with no words reads as its page's title on the
-              // site, so the title is what the empty box shows.
-              placeholder={chosen?.title ?? ""}
+              // A page or file link with no words reads as the page's title
+              // or the file's name on the site, so that is what the empty box
+              // shows.
+              placeholder={
+                (row.kind === "file" ? chosenFile?.name : chosen?.title) ?? ""
+              }
               aria-describedby={
                 issues?.has("label") ? id("label-error") : id("label-help")
               }
@@ -333,6 +379,9 @@ const MenuRowFields = ({
             <span className="cms-field-help" id={id("label-help")}>
               <span className="cms-menu-help-page">
                 Optional for a page: leave it empty to show the page's title.
+              </span>
+              <span className="cms-menu-help-file">
+                Optional for a file: leave it empty to show the file's name.
               </span>
               <span className="cms-menu-help-words">
                 Required: the words the site shows.
@@ -375,6 +424,7 @@ export const MenuForm = ({
   menu,
   rows,
   pages,
+  files,
   baseRevisionId,
   latestRevisionId,
   latestRevisionAt,
@@ -509,6 +559,7 @@ export const MenuForm = ({
                 rows={rows}
                 menu={menu}
                 pages={pages}
+                files={files}
                 issues={issues?.byRow.get(index)}
               />
             ))}

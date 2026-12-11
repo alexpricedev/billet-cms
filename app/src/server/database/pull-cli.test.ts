@@ -180,6 +180,22 @@ const document: CmsExport = {
       updatedAt: "2026-10-01T00:00:00.000Z",
     },
   ],
+  files: [
+    {
+      id: "77777777-7777-4777-8777-777777777777",
+      name: "Annual report",
+      filename: "annual-report.pdf",
+      contentType: "application/pdf",
+      byteSize: 2048,
+      contentSha256: "a".repeat(64),
+      objectKey:
+        "files/77777777-7777-4777-8777-777777777777/2/annual-report.pdf",
+      url: "https://bucket.example/files/77777777-7777-4777-8777-777777777777/2/annual-report.pdf",
+      version: 2,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-03T00:00:00.000Z",
+    },
+  ],
 };
 
 const servers: ReturnType<typeof Bun.serve>[] = [];
@@ -261,6 +277,12 @@ describe("cms:pull", () => {
       await sql`
         INSERT INTO cms_tags (slug, label) VALUES ('local-only', 'Local only')
       `;
+      await sql`
+        INSERT INTO cms_files (name, filename, content_type, byte_size,
+          content_sha256, object_key, url)
+        VALUES ('Local', 'local.pdf', 'application/pdf', 10, ${"b".repeat(64)},
+          'files/local/1/local.pdf', 'http://local/local.pdf')
+      `;
       const before = (await sql`
         SELECT content_version FROM cms_meta WHERE id = 1
       `) as { content_version: number }[];
@@ -282,6 +304,7 @@ describe("cms:pull", () => {
         revisions: 5,
         redirects: 1,
         media: 1,
+        files: 1,
         contentVersion: Number(before[0].content_version) + 1,
       });
 
@@ -375,6 +398,21 @@ describe("cms:pull", () => {
       expect(media[0].variants[0].fallbackUrl).toBe(
         "https://bucket.example/media/x/960.jpg",
       );
+
+      // Files keep their ids, which links hold, their version and their
+      // production URL; the local-only one is gone.
+      const files = (await sql`SELECT id, url, version FROM cms_files`) as {
+        id: string;
+        url: string;
+        version: number;
+      }[];
+      expect(files).toEqual([
+        {
+          id: "77777777-7777-4777-8777-777777777777",
+          url: "https://bucket.example/files/77777777-7777-4777-8777-777777777777/2/annual-report.pdf",
+          version: 2,
+        },
+      ]);
 
       // The redirect came across.
       const redirects = (await sql`SELECT from_path FROM cms_redirects`) as {

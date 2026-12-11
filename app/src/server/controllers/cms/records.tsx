@@ -22,6 +22,7 @@ import {
   unpublishRecord,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
+import { listFileOptions } from "../../services/files";
 import { listPickerImages } from "../../services/media";
 import type { SessionContext } from "../../services/sessions";
 import { CollectionsList, RecordsList } from "../../templates/cms/collections";
@@ -133,9 +134,10 @@ const renderRecordForm = async (
       createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
       navToken(ctx),
     ]);
-  const [pickerMedia, refOptions] = await Promise.all([
+  const [pickerMedia, refOptions, files] = await Promise.all([
     listPickerImages(declaredContent),
     loadRecordOptions(collection.fields),
+    listFileOptions(),
   ]);
 
   return render(
@@ -156,6 +158,7 @@ const renderRecordForm = async (
         new Map(pickerMedia.map((media) => [media.id, pickerOptionJson(media)]))
       }
       refOptions={refOptions}
+      files={files}
       errors={extras.errors}
       conflict={extras.conflict ?? null}
       refusedPublish={extras.refusedPublish ?? false}

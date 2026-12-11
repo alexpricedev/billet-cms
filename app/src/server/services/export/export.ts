@@ -4,7 +4,7 @@
  * `GET /export` answers with everything a local or preview environment needs to
  * serve the same published site, and nothing it shouldn't have: published pages,
  * slots and menus, published collection records, the revisions those point at,
- * redirects and media rows. Drafts,
+ * redirects, and media and file rows. Drafts,
  * users, sessions, tokens and definitions are never selected, so the query set
  * here is also the scope guarantee — there is no flag to widen it.
  *
@@ -15,14 +15,15 @@
  * guardrail — export never writes — and `REPEATABLE READ` is the least isolation
  * that gives one stable snapshot, without `SERIALIZABLE`'s serialization
  * failures. The reads are ordered (pages by URL, slots and menus by position
- * then name, revisions by id, redirects by path, media by creation) so two exports of the
- * same content are identical apart from `exportedAt`.
+ * then name, revisions by id, redirects by path, media and files by creation)
+ * so two exports of the same content are identical apart from `exportedAt`.
  */
 
 import {
   type CmsExport,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
+  type ExportedFile,
   type ExportedMedia,
   type ExportedMenu,
   type ExportedPage,
@@ -129,6 +130,20 @@ interface MediaRow {
   updated_at: Date;
 }
 
+interface FileRow {
+  id: string;
+  name: string;
+  filename: string;
+  content_type: string;
+  byte_size: number | string;
+  content_sha256: string;
+  object_key: string;
+  url: string;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
 const toPage = (row: PageRow): ExportedPage => ({
   id: row.id,
   pageType: row.page_type,
@@ -217,6 +232,20 @@ const toMedia = (row: MediaRow): ExportedMedia => ({
   updatedAt: iso(row.updated_at),
 });
 
+const toFile = (row: FileRow): ExportedFile => ({
+  id: row.id,
+  name: row.name,
+  filename: row.filename,
+  contentType: row.content_type,
+  byteSize: Number(row.byte_size),
+  contentSha256: row.content_sha256,
+  objectKey: row.object_key,
+  url: row.url,
+  version: row.version,
+  createdAt: iso(row.created_at),
+  updatedAt: iso(row.updated_at),
+});
+
 /**
  * Read `cms_meta`, tolerating a database the CMS hasn't migrated yet.
  *
@@ -265,9 +294,9 @@ const readMeta = async (
  *
  * Only pages, slots and menus with a published revision are carried, and only the
  * revisions they point at: a slot declared but never published has nothing to
- * send, and a draft revision is deliberately absent. Media is the whole
- * library, because an image referenced by published content must be readable
- * and the library is small.
+ * send, and a draft revision is deliberately absent. Media and files are the
+ * whole libraries, because an image or file referenced by published content
+ * must be readable and the libraries are small.
  */
 export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
   // One read-only, REPEATABLE READ transaction spanning every read, so the
@@ -356,9 +385,18 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY created_at, id
     `) as MediaRow[];
 
+    // Every file, used or not, as the media library is: a link names one by
+    // id, and the bytes stay in this CMS's bucket.
+    const fileRows = (await tx`
+      SELECT id, name, filename, content_type, byte_size, content_sha256,
+             object_key, url, version, created_at, updated_at
+      FROM cms_files
+      ORDER BY created_at, id
+    `) as FileRow[];
+
     log.info(
       "export",
-      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${menuRows.length} menus, ${recordRows.length} records, ${mediaRows.length} media`,
+      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${menuRows.length} menus, ${recordRows.length} records, ${mediaRows.length} media, ${fileRows.length} files`,
     );
 
     return {
@@ -375,5 +413,6 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       revisions: revisionRows.map(toRevision),
       redirects: redirectRows.map(toRedirect),
       media: mediaRows.map(toMedia),
+      files: fileRows.map(toFile),
     };
   });

@@ -52,6 +52,7 @@ import {
   Query,
   whereConditions,
 } from "./field-query";
+import { createFilesReader, resolveFileLinks } from "./files";
 import { defaultSkipLogger, type SkipLogger } from "./log";
 
 /** A value a filter compares a field with. */
@@ -276,15 +277,19 @@ export const createRecordReader = (
       }
       records.push({
         id: row.id,
-        content: row.content,
+        // A rich text link to a file leaves the cache with the file's current
+        // URL (`resolveFileLinks`).
+        content: await resolveFileLinks(row.content, files.getFile),
         updatedAt: row.updated_at,
       });
     }
     return { records, total: rows.length > 0 ? Number(rows[0].total) : 0 };
   };
 
+  const cacheOptions = readerCacheOptions(sql, options, onSkip);
+  const files = createFilesReader({ sql, onSkip, cache: cacheOptions });
   const cache = new ContentCache<CachedList>({
-    ...readerCacheOptions(sql, options, onSkip),
+    ...cacheOptions,
     load: (key) => run(JSON.parse(key) as QuerySpec),
   });
 
@@ -389,6 +394,7 @@ export const createRecordReader = (
 
     invalidate(): void {
       cache.invalidate();
+      files.invalidate();
     },
   };
   return reader as RecordReader;

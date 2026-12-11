@@ -157,7 +157,13 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // draft measured 23,027, and sharing one lookup across the six listeners
 // brought it down. 22,500 keeps a few lines' headroom; raise it again only
 // with the same arithmetic written down.
-const CMS_FORM_BUNDLE_BUDGET_BYTES = 22_500;
+//
+// This rise, 22,500 → 23,000, is a link to a file: the link field's File
+// destination is read like a page's, and the rich text toolbar's File menu
+// wraps the selection in an anchor to `#cms-file-<id>` that the serializer
+// reads back as `attrs.fileId`, since a file link stores the id and never a
+// URL a replace would break. It measured 22,378 before and 22,828 after.
+const CMS_FORM_BUNDLE_BUDGET_BYTES = 23_000;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
 // `upload-shared.ts` it imports. It is 9,988 bytes at the time of writing,
