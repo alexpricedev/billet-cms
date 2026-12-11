@@ -254,6 +254,7 @@ describe("cms.css action bar", () => {
       ([selector, body]) =>
         /\.cms-slot-form\b/.test(selector) &&
         /\.cms-page-form\b/.test(selector) &&
+        /\.cms-menu-form\b/.test(selector) &&
         /flex:\s*1/.test(body),
     );
     expect(grow).toHaveLength(1);
@@ -263,6 +264,9 @@ describe("cms.css action bar", () => {
     expect(grow[0]?.[0]).toContain(".app-main:has(.cms-actions)");
     expect(grow[0]?.[0]).toMatch(/\.app-content\s*>\s*\.cms-slot-form/);
     expect(grow[0]?.[0]).toMatch(/\.app-content\s*>\s*\.cms-page-form/);
+    // Every editor form, the menu's included: leaving one out floated its bar
+    // mid-window on an empty menu.
+    expect(grow[0]?.[0]).toMatch(/\.app-content\s*>\s*\.cms-menu-form/);
   });
 
   // The bar sticks over the form while it scrolls, but it is also the flow's

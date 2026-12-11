@@ -91,7 +91,11 @@ body[data-shell="app"] > .app-main:has(.cms-actions) {
   body[data-shell="app"]
     > .app-main:has(.cms-actions)
     > .app-content
-    > .cms-page-form {
+    > .cms-page-form,
+  body[data-shell="app"]
+    > .app-main:has(.cms-actions)
+    > .app-content
+    > .cms-menu-form {
     flex: 1;
   }
 }
