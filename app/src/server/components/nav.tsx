@@ -151,7 +151,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
                 </span>
               </a>
               {/* Sign out and the product's own site share one row, half
-                  each: Sign out on the left, Billet CMS right-aligned. */}
+                  each: each centred in its half. */}
               <div className="nav-auth-row">
                 <form method="post" action="/auth/logout">
                   <CsrfField token={csrfToken ?? null} />
