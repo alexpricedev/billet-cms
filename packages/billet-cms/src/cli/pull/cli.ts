@@ -55,6 +55,7 @@ try {
   console.log(
     `Pulled ${summary.pages} page${summary.pages === 1 ? "" : "s"}, ` +
       `${summary.slots} slot${summary.slots === 1 ? "" : "s"}, ` +
+      `${summary.menus} menu${summary.menus === 1 ? "" : "s"}, ` +
       `${summary.records} record${summary.records === 1 ? "" : "s"}, ` +
       `${summary.tags} tag${summary.tags === 1 ? "" : "s"}, ` +
       `${summary.revisions} revision${summary.revisions === 1 ? "" : "s"}, ` +

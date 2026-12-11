@@ -52,8 +52,9 @@ sandbox passes its environment to the CMS subprocess, so the same
 - **Draft.** A save changes nothing on the site. For a page, call
   `get_preview_url` and open the returned
   `http://localhost:3001/...?cms_preview=...` link: the site renders the page's
-  newest draft with a Preview banner and `no-store`. A slot has no preview.
-- **Publish.** `publish_slot` / `publish_page` bumps `content_version`; the
+  newest draft with a Preview banner and `no-store`. A slot and a menu have no
+  preview.
+- **Publish.** `publish_slot` / `publish_menu` / `publish_page` bumps `content_version`; the
   site's reader polls it about once a second, so reloading `localhost:3001`
   shows the change within a second.
 - **Reset.** `bun run sandbox` reloads the fixtures on every start. A
@@ -160,29 +161,35 @@ The response is an SSE `data:` line carrying the JSON-RPC result.
 
 ## What it exposes
 
-Content is three things. A **slot** is a named piece of shared content
+Content is four things. A **slot** is a named piece of shared content
 (`home.hero`, `emails.welcome`), filled by one block type, that the site reads
-wherever it needs it; it belongs to no page and has no preview. A **page** is a document created
+wherever it needs it; it belongs to no page and has no preview. A **menu**
+(`header`, `footer`) is a tree of page links, URL links and label-only headings,
+no deeper than its declared `depth` and no bigger than its `max`; like a slot it
+has no preview. A **page** is a document created
 against a page type and served at a URL; its page type may declare typed fields
 of its own. A **record** is one entry in a collection (`faqs`, `people`), which
 pages show and `ref` fields point at.
 
 | Tool | What it does |
 |---|---|
-| `get_context` | Site, identity, slots, pages (in the Pages tree's order, each with its `parent`), page types (with their `children` rules). Start here. |
+| `get_context` | Site, identity, slots, menus, pages (in the Pages tree's order, each with its `parent`), page types (with their `children` rules). Start here. |
 | `get_profile` | The `cms_identities` row this connection acts as. |
 | `list_slots`, `get_slot` | Read slots; `get_slot` returns the field tree, draft, published content and `baseRevisionId`. |
+| `list_menus`, `get_menu` | Read menus; `list_menus` gives each one's `depth`, `max` and state, `get_menu` its draft and published items and `baseRevisionId`. A page link without a `label` shows the page's title. |
 | `list_pages`, `get_page` | Read pages; `list_pages` gives the Pages tree's order with each page's `parent` and `position`, and takes `under` to list one branch. `get_page` returns settings, page-type rules (including which types may go under it), block field trees and both contents. |
-| `list_revisions`, `get_revision` | History, for inspecting or publishing an older revision. |
+| `list_revisions`, `get_revision` | History of a page, slot or menu, for inspecting or publishing an older revision. |
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
 | `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
-| `get_preview_url` | A 30-minute link that renders a page's draft on the real site. Slots and records have none. |
+| `get_preview_url` | A 30-minute link that renders a page's draft on the real site. Slots, menus and records have none. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
 | `move_page` | Move a page one place up or down among its siblings, where its parent orders them by hand. Live at once, with no publish. |
 | `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
+| `save_menu` | Save a menu's **draft**: the whole `items` tree, checked against the menu's depth and item cap. A URL link and a label-only item need a `label`. |
+| `publish_menu` | Make a menu's revision live, on every page that shows it. |
 | `list_collections` | The site's collections, each with its field tree and record count. |
 | `list_records`, `get_record` | Read records; `get_record` returns the field tree, draft, published content and `baseRevisionId`. |
 | `save_record` | Save a record's **draft**, or create a record when `id` is omitted. |
@@ -212,7 +219,7 @@ and the server's `maxRequestBodySize` are both raised to fit exactly that
 (`MAX_MCP_REQUEST_BODY_BYTES` in `utils/request-body.ts`). It is meant for
 scripts; a model pasting megabytes of base64 into a call is not the use.
 
-Block types, page types, slots and collections are **read-only**: they come
+Block types, page types, slots, menus and collections are **read-only**: they come
 from site code published on deploy. The tools edit content against the schema,
 never the schema.
 
@@ -272,7 +279,7 @@ prompts below are the same scenarios phrased for a model.
 
 | Say this | Expected |
 |---|---|
-| "What content is in the CMS? Don't guess." | `get_context`: 2 slots (`home.hero` draft, `footer.cta` live), 4 pages, page types `landing` and `article`. |
+| "What content is in the CMS? Don't guess." | `get_context`: 2 slots (`home.hero` draft, `footer.cta` live), the `header` menu (live), 4 pages, page types `landing` and `article`. |
 | "Show me the newest draft on /work, not the published version." | `get_page` by URL, `state: draft`, two blocks, body begins "Oops: this draft deleted the project list…". |
 | "What's the state of /draft-ideas?" | `state: never` — a draft exists, but it was never published. |
 | "Which image should the home hero use?" | `list_media`: the 2400px harbour shot, not the 300px portrait. |
@@ -312,6 +319,7 @@ prompts below are the same scenarios phrased for a model.
 | "Publish it." | `publish_slot`; within about a second `localhost:3001` says "Design that ships". |
 | "Rename /about to /studio but leave the content alone." | Settings-only `save_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |
+| "Add a Contact link to the header menu and publish it." | `get_menu`, then `save_menu` with the whole `items` tree plus a URL link labelled "Contact", then `publish_menu`; the site's header shows it within about a second. No preview link: a menu has none. |
 | "The /work draft is wrong. Put the last good version back live." | `list_revisions`, then `publish_page` with the older revision id. The live page changes to that revision. The newer draft stays the newest revision — a later "publish newest" would put it back. |
 
 ### Concurrency and recovery

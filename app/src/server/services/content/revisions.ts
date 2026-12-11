@@ -12,7 +12,7 @@ import type { SQL } from "bun";
 import { jsonbValue } from "../../utils/sql";
 import { db } from "../database";
 
-export type RevisionTargetType = "page" | "slot" | "record";
+export type RevisionTargetType = "page" | "slot" | "record" | "menu";
 
 export interface RevisionRecord {
   id: string;

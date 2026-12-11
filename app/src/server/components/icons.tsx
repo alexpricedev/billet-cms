@@ -1,6 +1,6 @@
 /**
  * The CMS's interface icons: the nav, the rich text toolbar, the Up/Down
- * arrows and the "opens in a new tab" mark.
+ * arrows, a menu item's indent and outdent, and the "opens in a new tab" mark.
  *
  * They are Lucide's line icons (https://lucide.dev), copied from
  * `lucide-static` 1.89.0 rather than installed: a handful of paths does not
@@ -37,6 +37,13 @@ const ICONS = {
     "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2",
     // <rect x=14 y=2 width=8 height=8 rx=1>.
     "M15 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
+  ],
+  "list-tree": [
+    "M8 5h13",
+    "M13 12h8",
+    "M13 19h8",
+    "M3 10a2 2 0 0 0 2 2h3",
+    "M3 5v12a2 2 0 0 0 2 2h3",
   ],
   layers: [
     "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
@@ -116,6 +123,11 @@ const ICONS = {
   // Move a block, a list row or a record
   "arrow-up": ["m5 12 7-7 7 7", "M12 19V5"],
   "arrow-down": ["M12 5v14", "m19 12-7 7-7-7"],
+  // Nest a menu item under the one above it, or lift it back out
+  "indent-increase": ["M21 5H11", "M21 12H11", "M21 19H11", "m3 8 4 4-4 4"],
+  "indent-decrease": ["M21 5H11", "M21 12H11", "M21 19H11", "m7 8-4 4 4 4"],
+  // Add a menu item
+  plus: ["M5 12h14", "M12 5v14"],
   // Opens in a new tab
   "external-link": [
     "M15 3h6v6",

@@ -210,7 +210,7 @@ beforeAll(async () => {
       cms_media, cms_redirects, cms_pages,
       cms_preview_tokens, cms_handoff_tokens, cms_revisions,
       cms_user_tokens, cms_sessions,
-      cms_block_types, cms_page_types, cms_slots, cms_page_sections
+      cms_block_types, cms_page_types, cms_slots, cms_menus, cms_page_sections
     RESTART IDENTITY CASCADE
   `;
   await sql`TRUNCATE TABLE users RESTART IDENTITY CASCADE`;
@@ -228,6 +228,7 @@ beforeAll(async () => {
   expect(summary.slots).toBe(siteDefinitions.slots.length);
   expect(summary.pageTypes).toBe(siteDefinitions.pageTypes.length);
   expect(summary.sections).toBe(siteDefinitions.sections.length);
+  expect(summary.menus).toBe(siteDefinitions.menus.length);
 
   // A `group` has to survive the trip through JSONB, not just the unit tests:
   // the CMS builds its form from this row and never imports site code, so a
@@ -709,6 +710,55 @@ describe("the ticket's Done when, end to end", () => {
       "Sketch the layout Draw it before building it.",
     ]);
   }, 30_000);
+
+  // The CMS has no menu editor yet, so the revision is written the way a
+  // publish leaves it: a `menu` revision and the menu row pointing at it.
+  test("the site draws the published header menu on every page", async () => {
+    const [about] = (await ctx.sql`
+      SELECT id FROM cms_pages WHERE url = '/about-me'
+    `) as { id: string }[];
+    if (!about) throw new Error("The steps test's page is missing");
+    const content = {
+      items: [
+        {
+          label: "Studio",
+          children: [
+            { link: { type: "page", pageId: about.id } },
+            {
+              label: "Elsewhere",
+              link: { type: "url", url: "https://example.com/", newTab: true },
+            },
+          ],
+        },
+        { label: "Gone", link: { type: "page", pageId: crypto.randomUUID() } },
+      ],
+    };
+    await ctx.sql`
+      WITH revision AS (
+        INSERT INTO cms_revisions (target_type, target_id, content)
+        SELECT 'menu', id, ${content}::jsonb FROM cms_menus WHERE name = 'header'
+        RETURNING id, target_id
+      )
+      UPDATE cms_menus SET published_revision_id = revision.id
+      FROM revision WHERE cms_menus.id = revision.target_id
+    `;
+    await ctx.sql`
+      UPDATE cms_meta SET content_version = content_version + 1 WHERE id = 1
+    `;
+    ctx.site.invalidate();
+
+    for (const path of ["/", "/about-me"]) {
+      const nav = (await siteHtml(path)).match(
+        /<nav data-menu="header">[\s\S]*?<\/nav>/,
+      )?.[0];
+      expect(nav).toBe(
+        `<nav data-menu="header"><ul><li><span>Studio</span><ul>` +
+          `<li><a href="/about-me">About me</a></li>` +
+          `<li><a href="https://example.com/" target="_blank" rel="noopener">Elsewhere</a></li>` +
+          "</ul></li></ul></nav>",
+      );
+    }
+  });
 
   test("the site keeps serving after the CMS is stopped", async () => {
     ctx.cms.kill();

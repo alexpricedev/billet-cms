@@ -1,9 +1,10 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { block, text } from "@alexpricedev/billet-cms/fields";
 import { createBunRequest } from "../test-utils/bun-request";
-import { seedBlockType, seedSlot } from "../test-utils/content";
+import { seedBlockType, seedMenu, seedSlot } from "../test-utils/content";
 import { testDatabase } from "../test-utils/database";
 import { cleanupTestData, seedIdentity } from "../test-utils/helpers";
+import { jsonbValue } from "../utils/sql";
 
 const connection = testDatabase();
 
@@ -110,6 +111,44 @@ describe("GET /export", () => {
     expect(audit).toHaveLength(1);
     expect(audit[0].actor_id).toBe(created.token.id);
     expect(audit[0].subject_type).toBe("export_token");
+  });
+
+  test("carries a published menu and its revision", async () => {
+    const created = await createToken("laptop");
+    const menuId = await seedMenu(db, { name: "header", label: "Header" });
+    const items = [
+      { label: "Contact", link: { type: "url", url: "/contact" } },
+    ];
+    const revisions = (await db`
+      INSERT INTO cms_revisions (target_type, target_id, content)
+      VALUES ('menu', ${menuId}, ${jsonbValue({ items })})
+      RETURNING id
+    `) as { id: string }[];
+    await db`
+      UPDATE cms_menus SET published_revision_id = ${revisions[0].id}
+      WHERE id = ${menuId}
+    `;
+
+    const response = await exportApi.index(get(`Bearer ${created.rawToken}`));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+
+    expect(body.menus).toHaveLength(1);
+    expect(body.menus[0]).toMatchObject({
+      id: menuId,
+      name: "header",
+      label: "Header",
+      publishedRevisionId: revisions[0].id,
+      removedAt: null,
+    });
+    expect(body.revisions).toEqual([
+      expect.objectContaining({
+        id: revisions[0].id,
+        targetType: "menu",
+        targetId: menuId,
+        content: { items },
+      }),
+    ]);
   });
 
   test("returns 429 once the per-IP export limit is exceeded", async () => {

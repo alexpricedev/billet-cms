@@ -36,6 +36,10 @@ export const SLOT_IDS = {
   "footer.cta": "60000000-0000-4000-8000-000000000002",
 } as const;
 
+export const MENU_IDS = {
+  header: "61000000-0000-4000-8000-000000000001",
+} as const;
+
 export const PAGE_IDS = {
   about: "30000000-0000-4000-8000-000000000001",
   work: "30000000-0000-4000-8000-000000000002",
@@ -48,7 +52,7 @@ const revisionId = (n: number): string =>
 
 export interface FixtureRevision {
   id: string;
-  targetType: "page" | "slot" | "record";
+  targetType: "page" | "slot" | "record" | "menu";
   targetId: string;
   content: Record<string, unknown>;
   createdBy: string;
@@ -255,6 +259,33 @@ export const REVISIONS: readonly FixtureRevision[] = [
     createdBy: persona("zofia"),
     createdAt: "2026-01-12T09:00:00.000Z",
   },
+  // The header menu: published. A heading over two links, then a page link
+  // whose words are the page's own title.
+  {
+    id: revisionId(10),
+    targetType: "menu",
+    targetId: MENU_IDS.header,
+    content: {
+      items: [
+        {
+          label: "Studio",
+          children: [
+            {
+              label: "About us",
+              link: { type: "page", pageId: PAGE_IDS.about },
+            },
+            {
+              label: "Field notes",
+              link: { type: "page", pageId: PAGE_IDS.longTitle },
+            },
+          ],
+        },
+        { link: { type: "page", pageId: PAGE_IDS.work } },
+      ],
+    },
+    createdBy: persona("priya"),
+    createdAt: "2026-01-13T11:00:00.000Z",
+  },
 ];
 
 export interface FixturePage {
@@ -324,6 +355,10 @@ export const REDIRECTS = [
 export const SLOT_PUBLISHED = {
   "home.hero": revisionId(1),
   "footer.cta": revisionId(3),
+} as const;
+
+export const MENU_PUBLISHED = {
+  header: revisionId(10),
 } as const;
 
 export const EXPORT_TOKENS = [

@@ -2,8 +2,8 @@
  * Publish a site's definitions into the CMS's tables on deploy.
  *
  * The site is the source of truth; the database is the runtime contract. This
- * runs once per deploy, writes the block types, page types, slots and sections
- * the site declares, and marks anything a previous deploy declared but this one
+ * runs once per deploy, writes the block types, page types, slots, sections,
+ * collections and menus the site declares, and marks anything a previous deploy declared but this one
  * no longer does as `removed_at` — never deleting it (Q4), so saved content
  * keeps pointing at a row and the CMS can flag what no longer validates.
  *
@@ -25,6 +25,7 @@ import {
   blockStoredSchema,
   type CollectionDefinition,
   collectionStoredSchema,
+  type MenuDefinition,
   type PageTypeDefinition,
   pageTypeStoredSchema,
   type SectionDefinition,
@@ -41,6 +42,8 @@ export interface SiteDefinitions {
   sections?: readonly SectionDefinition[];
   /** Optional: a site that declares no collections still publishes. */
   collections?: readonly CollectionDefinition[];
+  /** Optional: a site that declares no menus still publishes. */
+  menus?: readonly MenuDefinition[];
 }
 
 /** What one publish did, for the CLI's summary and the tests' assertions. */
@@ -50,11 +53,13 @@ export interface PublishSummary {
   slots: number;
   sections: number;
   collections: number;
+  menus: number;
   removedBlocks: number;
   removedPageTypes: number;
   removedSlots: number;
   removedSections: number;
   removedCollections: number;
+  removedMenus: number;
   /** `cms_meta.content_version` after the publish. */
   contentVersion: number;
   /** False when every definition was already stored as-is. */
@@ -96,6 +101,14 @@ interface CollectionRow extends DefinitionRow {
   schema_hash: string;
 }
 
+interface MenuRow extends DefinitionRow {
+  label: string | null;
+  help: string | null;
+  depth: number;
+  max_items: number | null;
+  position: number;
+}
+
 interface SyncResult {
   changed: boolean;
   removed: number;
@@ -127,6 +140,7 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
   checkKind(definitions.slots, "slot", "slots");
   checkKind(definitions.sections, "section", "sections");
   checkKind(definitions.collections, "collection", "collections");
+  checkKind(definitions.menus, "menu", "menus");
   assertUniqueNames(
     (definitions.blocks ?? []).map(({ name }) => name),
     "block type",
@@ -146,6 +160,10 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
   assertUniqueNames(
     (definitions.collections ?? []).map(({ name }) => name),
     "collection",
+  );
+  assertUniqueNames(
+    (definitions.menus ?? []).map(({ name }) => name),
+    "menu",
   );
   assertBlocksResolve(definitions);
   assertRefsResolve(definitions);
@@ -175,8 +193,8 @@ const assertChildTypesResolve = (definitions: SiteDefinitions): void => {
  * A site with no blocks must still export `blocks = []`: an absent key reads
  * the same as a config wired to the wrong module, and only the explicit empty
  * array says the site means it. `sections` is the exception — it is optional,
- * so an absent key means "no sections" and every page groups by type, and so is
- * `collections`. A value
+ * so an absent key means "no sections" and every page groups by type, and so are
+ * `collections` and `menus`. A value
  * that isn't an array is checked here too, so a `blocks: {}` typo names itself
  * instead of failing later as a confusing "not iterable" from the validator
  * below.
@@ -188,6 +206,7 @@ const assertArrays = (definitions: SiteDefinitions): void => {
     slots: definitions.slots,
     sections: definitions.sections,
     collections: definitions.collections,
+    menus: definitions.menus,
   };
 
   for (const [name, value] of Object.entries(arrays)) {
@@ -342,6 +361,7 @@ export const publish = async (
   const slots = definitions.slots ?? [];
   const sections = definitions.sections ?? [];
   const collections = definitions.collections ?? [];
+  const menus = definitions.menus ?? [];
 
   return await sql.begin(async (tx) => {
     const meta = await readMeta(tx);
@@ -355,13 +375,15 @@ export const publish = async (
     const slotResult = await syncSlots(tx, slots, removedAt);
     const sectionResult = await syncSections(tx, sections, removedAt);
     const collectionResult = await syncCollections(tx, collections, removedAt);
+    const menuResult = await syncMenus(tx, menus, removedAt);
 
     const changed =
       blockResult.changed ||
       pageTypeResult.changed ||
       slotResult.changed ||
       sectionResult.changed ||
-      collectionResult.changed;
+      collectionResult.changed ||
+      menuResult.changed;
     const contentVersion = changed
       ? await bumpContentVersion(tx)
       : Number(meta?.content_version ?? 0);
@@ -372,11 +394,13 @@ export const publish = async (
       slots: slots.length,
       sections: sections.length,
       collections: collections.length,
+      menus: menus.length,
       removedBlocks: blockResult.removed,
       removedPageTypes: pageTypeResult.removed,
       removedSlots: slotResult.removed,
       removedSections: sectionResult.removed,
       removedCollections: collectionResult.removed,
+      removedMenus: menuResult.removed,
       contentVersion,
       changed,
     };
@@ -773,6 +797,77 @@ const syncCollections = async (
     TABLES.collections,
     existing,
     new Set(desired.keys()),
+    removedAt,
+  );
+  return { changed: changed || removed > 0, removed };
+};
+
+/**
+ * A menu has no schema hash: like a slot, its row is its settings and its place
+ * in the config, so a re-publish compares the stored values directly. Raising
+ * `depth` or `max` never touches the menu's content; lowering one leaves a
+ * published menu as it is until an editor next saves it.
+ */
+const menuMatches = (
+  row: MenuRow,
+  definition: MenuDefinition,
+  position: number,
+): boolean =>
+  row.position === position &&
+  row.depth === definition.depth &&
+  (row.max_items ?? null) === (definition.max ?? null) &&
+  (row.label ?? null) === (definition.label ?? null) &&
+  (row.help ?? null) === (definition.help ?? null);
+
+const syncMenus = async (
+  tx: SQL,
+  menus: readonly MenuDefinition[],
+  removedAt: Date,
+): Promise<SyncResult> => {
+  const existing = (await tx.unsafe(
+    `SELECT name, label, help, depth, max_items, position, removed_at
+     FROM ${TABLES.menus}`,
+  )) as MenuRow[];
+
+  let changed = false;
+  for (const [position, definition] of menus.entries()) {
+    const current = existing.find((row) => row.name === definition.name);
+    const values = [
+      definition.label ?? null,
+      definition.help ?? null,
+      definition.depth,
+      definition.max ?? null,
+      position,
+      definition.name,
+    ];
+    if (current === undefined) {
+      await tx.unsafe(
+        `INSERT INTO ${TABLES.menus}
+           (label, help, depth, max_items, position, name)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        values,
+      );
+      changed = true;
+    } else if (
+      !menuMatches(current, definition, position) ||
+      current.removed_at !== null
+    ) {
+      await tx.unsafe(
+        `UPDATE ${TABLES.menus}
+         SET label = $1, help = $2, depth = $3, max_items = $4, position = $5,
+             removed_at = NULL, updated_at = CURRENT_TIMESTAMP
+         WHERE name = $6`,
+        values,
+      );
+      changed = true;
+    }
+  }
+
+  const removed = await markMissingRemoved(
+    tx,
+    TABLES.menus,
+    existing,
+    new Set(menus.map(({ name }) => name)),
     removedAt,
   );
   return { changed: changed || removed > 0, removed };

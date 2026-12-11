@@ -20,6 +20,8 @@ editor has something to show:
   `feature` (heading; a required video clip and an optional trailer; a list of
   clips; a group with a heading and a clip).
 - Slots: `home.hero`, `footer.cta`.
+- Menu: `header`, published (a "Studio" heading over two page links, then
+  `/work`).
 - Page types: `landing` (hero first, max 1; then text, gallery, quote, cta)
   and `article` (text required; quote, gallery).
 - Content: a published home hero with a draft newer than it; three pages

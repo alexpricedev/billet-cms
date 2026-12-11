@@ -81,11 +81,42 @@ export const SlotHistory = ({
 
     {notice && <Flash tone="warning" title={notice} dismissible />}
 
+    <HistoryList
+      revisions={revisions}
+      olderHref={olderHref}
+      restoreAction={`/cms/slots/${slot.id}/restore`}
+      restoreCsrfToken={restoreCsrfToken}
+      emptyText="This slot has no saved revisions yet."
+    />
+  </Layout>
+);
+
+export interface HistoryListProps {
+  revisions: SlotRevisionSummary[];
+  olderHref?: string | null;
+  /** Where a Restore button posts. */
+  restoreAction: string;
+  restoreCsrfToken: string;
+  /** What the first page says when there is nothing saved. */
+  emptyText: string;
+}
+
+/**
+ * The revision list itself, shared by a slot's history and a menu's: the
+ * rows, their badges and excerpts, a Restore on every row but the newest, and
+ * the link to older revisions.
+ */
+export const HistoryList = ({
+  revisions,
+  olderHref,
+  restoreAction,
+  restoreCsrfToken,
+  emptyText,
+}: HistoryListProps) => (
+  <>
     {revisions.length === 0 ? (
       <p className="cms-history-empty">
-        {olderHref
-          ? "No revisions on this page."
-          : "This slot has no saved revisions yet."}
+        {olderHref ? "No revisions on this page." : emptyText}
       </p>
     ) : (
       <ol className="cms-history">
@@ -122,7 +153,7 @@ export const SlotHistory = ({
             {!revision.isLatest && (
               <form
                 method="POST"
-                action={`/cms/slots/${slot.id}/restore`}
+                action={restoreAction}
                 className="cms-history-restore"
               >
                 <input type="hidden" name="_csrf" value={restoreCsrfToken} />
@@ -147,5 +178,5 @@ export const SlotHistory = ({
         <a href={olderHref}>Show older</a>
       </p>
     )}
-  </Layout>
+  </>
 );

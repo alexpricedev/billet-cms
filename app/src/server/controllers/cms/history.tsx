@@ -12,7 +12,7 @@ import { redirect, render } from "../../utils/response";
 import { UUID_PATTERN } from "./params";
 
 /** The outcome of a restore that didn't land, shown on the history page. */
-const historyNotice = (params: URLSearchParams): string | null => {
+export const historyNotice = (params: URLSearchParams): string | null => {
   if (params.get("error") === "missing") {
     return "Pick a revision to restore.";
   }

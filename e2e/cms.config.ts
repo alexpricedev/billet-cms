@@ -1,8 +1,8 @@
 /**
  * The definitions the e2e site declares and publishes on deploy.
  *
- * This is the "site code" half of the contract: blocks, slots, page types and
- * sections, written with the plugin's field vocabulary. Deploying is
+ * This is the "site code" half of the contract: blocks, slots, menus, page
+ * types and sections, written with the plugin's field vocabulary. Deploying is
  * `publish(sql, siteDefinitions)` — the same call `bunx billet-cms-publish`
  * makes (see `e2e/e2e.test.ts`) — after which the CMS builds its form from the
  * published metadata and never imports this file.
@@ -16,6 +16,7 @@ import {
   image,
   link,
   list,
+  menu,
   number,
   pageType,
   ref,
@@ -272,6 +273,13 @@ export const sections = [
   }),
 ];
 
+/** The site's header navigation: a heading over links, two levels at most. */
+export const headerMenu = menu("header", {
+  label: "Top menu",
+  depth: 2,
+  max: 8,
+});
+
 export const siteDefinitions = {
   blocks: [
     hero,
@@ -285,6 +293,7 @@ export const siteDefinitions = {
     faqBlock,
   ],
   slots: [homeHero, footerCta],
+  menus: [headerMenu],
   pageTypes: [landing, article],
   sections,
   collections: [people, faqCategories, faqs, events],

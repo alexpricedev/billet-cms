@@ -1,7 +1,7 @@
 # @alexpricedev/billet-cms
 
 The block plugin a [Billet](https://github.com/alexpricedev/Billet) site installs, and the contract the site and the
-`billet-cms` service share. A site declares its blocks, slots, page types,
+`billet-cms` service share. A site declares its blocks, slots, menus, page types,
 sections and collections with the field vocabulary and publishes them on deploy; the CMS service
 reads those rows and never imports site code.
 
@@ -296,30 +296,101 @@ A reader's `getSlot` takes and returns exactly what the top-level one does,
 including inferring the content type from `{ block }`, so reaching for your own
 logger costs nothing else.
 
+## Menus
+
+A menu is a named tree of links editors build: the header, the footer, a
+sidebar of related pages. Declare it with `menu()` and export it from
+`cms.config.ts` as `menus`:
+
+```ts
+import { menu } from "@alexpricedev/billet-cms/fields";
+
+export const header = menu("header", { label: "Top menu", depth: 2, max: 8 });
+export const footer = menu("footer", { depth: 1 });
+
+export const menus = [header, footer];
+```
+
+`depth` is how many levels the tree may have, from 1 to 3 (2 by default), and
+`max` caps the items across every level (no cap by default); a value outside
+those throws where the menu is declared. `label` and `help` are what the editor
+sees. The CMS checks a save against `depth` and `max`, so lowering either on a
+deploy leaves the published menu on the site as it is until an editor next
+saves it. A menu the config stops declaring keeps its content, reads as empty
+and can't be edited until it is declared again.
+
+An item is one of three kinds:
+
+- **A page link**, stored as the page's id. Its words default to the page's
+  current title, so renaming a page renames the link; an editor can give it
+  words of its own.
+- **A URL link**, which needs its words.
+- **A label-only item**: a heading with no link, holding children — a
+  dropdown's trigger, a footer column's title.
+
+Either link may open in a new tab. Editors build the tree on the CMS's
+**Menus** screen and draft, publish and restore it like a slot.
+
+Read it with `getMenu(sql, name)`, or `reader.getMenu(name)` on a reader built
+with `createContentReader`. It returns `MenuEntry[]`, ready to draw:
+
+```ts
+import { getMenu, type MenuEntry } from "@alexpricedev/billet-cms/server";
+
+// A heading has no href, so it is a <span> over its children. `escapeHtml` is
+// the site's own.
+const renderItems = (entries: MenuEntry[]): string =>
+  entries.length === 0
+    ? ""
+    : `<ul>${entries
+        .map((entry) => {
+          const label = escapeHtml(entry.label);
+          const item = entry.href === null
+            ? `<span>${label}</span>`
+            : `<a href="${escapeHtml(entry.href)}"${entry.newTab ? ' target="_blank" rel="noopener"' : ""}>${label}</a>`;
+          return `<li>${item}${renderItems(entry.children)}</li>`;
+        })
+        .join("")}</ul>`;
+
+const nav = `<nav>${renderItems(await getMenu(sql, "header"))}</nav>`;
+```
+
+Each entry is `{ href, label, newTab, children }`, with `href` `null` for a
+heading. What no longer resolves drops rather than failing the page: a link to
+a page that is unpublished or deleted goes, with its children; a heading left
+with nothing under it is skipped; and an unknown, removed or never-published
+menu is `[]`, so a template maps over the result without a guard. A row that no
+longer validates is logged like a slot's and reads as `[]`.
+
+Reads are cached against `cms_meta.content_version` like `getSlot`, and a
+page's URL or title change bumps that version, so a cached menu never outlives
+the address it resolved. A menu has no preview: it shows on every page, so no
+one page is the place for its draft, and `getMenu` always reads the published
+revision.
+
 ## Preview
 
 Preview is a token row, not an API. The CMS mints a short-lived token for one
-subject — a page or a slot — and opens the real page with `?cms_preview=…`; the
-plugin checks the row and renders that subject's newest draft. Three calls make
-up the site half, in order:
+page and opens it with `?cms_preview=…`; the plugin checks the row and renders
+that page's newest draft. Three calls make up the site half, in order:
 
 ```ts
 import {
   applyPreview,
+  getPage,
   getPreviewAccess,
-  getSlot,
 } from "@alexpricedev/billet-cms/server";
 
 const preview = await getPreviewAccess(sql, req); // null without a valid token
-const content = await getSlot(sql, "home.hero", { block: hero, preview });
-const response = await applyPreview(render(content), preview);
+const page = await getPage(sql, "/about", { preview });
+const response = await applyPreview(render(page), preview);
 ```
 
 `getPreviewAccess` reads `?cms_preview=` and returns
 `{ subjectType, subjectId, draftSavedAt }` for a live token, or `null` for a
 missing, unknown, expired or unreadable one — so a caller never branches on an
-error. Pass that access to `getSlot` (or `getPage`) as `{ preview }`: when the
-token's subject is that slot or page the newest draft is read, uncached; `null`
+error. Pass that access to `getPage` as `{ preview }`: when the token's subject
+is that page the newest draft is read, uncached; `null`
 is the published read, so it can be forwarded without a check. `applyPreview`
 sets `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and injects the
 Preview banner into an HTML response — the headers alone for anything else, and
@@ -347,7 +418,7 @@ gets the undated banner.
 Only pages preview. A slot belongs to no page (the site may show it anywhere,
 or outside a page altogether, in an email or an error message), so there is no
 one place to show its draft, and `getSlot` always reads the published
-revision. Records are the same.
+revision. Menus and records are the same.
 
 The catch-all (`createCmsPageRoute`) hands its `render` function
 `{ preview, req }`. Forward the access to `resolveLink`, or the previewed
@@ -411,13 +482,14 @@ bun add @alexpricedev/billet-cms zod
 the site runs in `package.json` — and a package manager that does not
 auto-install peers leaves it out, and the server will not boot without it.
 
-1. **Declare the site's blocks, slots, page types and sections** in a
+1. **Declare the site's blocks, slots, menus, page types and sections** in a
    `cms.config.ts`. Export the arrays by name (or from a default export):
 
    ```ts
    import {
      block,
      image,
+     menu,
      pageType,
      section,
      slot,
@@ -431,6 +503,7 @@ auto-install peers leaves it out, and the server will not boot without it.
      (content) => `<h1>${content.heading}</h1>`,
    );
    export const homeHero = slot("home.hero", hero, { label: "Home hero" });
+   export const header = menu("header", { label: "Top menu" });
    export const landing = pageType("landing", {
      allowedBlocks: [hero],
      limits: { hero: { max: 1 } },
@@ -442,6 +515,7 @@ auto-install peers leaves it out, and the server will not boot without it.
 
    export const blocks = [hero];
    export const slots = [homeHero];
+   export const menus = [header];
    export const pageTypes = [landing];
    export const sections = [caseStudies];
    ```
@@ -456,7 +530,7 @@ auto-install peers leaves it out, and the server will not boot without it.
    CMS shares that database. A missing or mismatched contract version stops with
    a message telling you which side to upgrade.
 
-3. **Read content in templates** with `getSlot` (above), and mount the catch-all
+3. **Read content in templates** with `getSlot` and `getMenu` (above), and mount the catch-all
    in the site's fallback — after every one of the site's own routes, just before
    its 404 — so CMS pages are served and 301s are honoured:
 
@@ -474,8 +548,8 @@ auto-install peers leaves it out, and the server will not boot without it.
    if (cmsPageResponse) return cmsPageResponse;
    ```
 
-   Forward `preview` from the render context to any `getSlot` the page mounts, so
-   a previewed slot shows its draft inside a CMS-served page.
+   Forward `preview` from the render context to `resolveLink`, so the previewed
+   page's links to drafts resolve. Its slots and menus read as published.
 
 4. **Merge the CMS pages into the site's sitemap** with `listSitemapEntries(sql)`,
    and set canonical URLs and social tags from `pageSeo`/`renderSeoTags`. Follow
@@ -557,7 +631,7 @@ Add the convenience script to the site's `package.json`:
 
 The token comes from `CMS_EXPORT_TOKEN` (preferred) or `--token`; an admin
 creates it in the CMS under **Export**. The command fetches `GET /export` and **replaces** local
-`cms_` content (pages, slots, collection records, tags, published revisions,
+`cms_` content (pages, slots, menus, collection records, tags, published revisions,
 redirects, media rows) with what came back. It is one-way and the export never contains drafts, definitions,
 users, sessions or tokens — but because it replaces local content wholesale, it
 **discards local drafts** too: anything unpublished in the local CMS is gone

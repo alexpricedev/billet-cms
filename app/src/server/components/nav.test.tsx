@@ -65,4 +65,19 @@ describe("Nav", () => {
     expect(link("Shared content")).toContain('aria-current="page"');
     expect(link("Pages")).not.toContain("aria-current");
   });
+
+  // Menus come after Shared content, and a menu's editor lights Menus alone.
+  test("marks Menus current on a menu's editor, and nothing else", () => {
+    const html = renderToString(
+      <Nav page="cms" user={user} canonicalPath="/cms/menus/abc" />,
+    );
+    const link = (label: string) =>
+      html.match(new RegExp(`<a[^>]*>(?:(?!</a>).)*${label}</a>`))?.[0] ?? "";
+
+    expect(link("Menus")).toContain('aria-current="page"');
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html.indexOf(">Shared content</a>")).toBeLessThan(
+      html.indexOf(">Menus</a>"),
+    );
+  });
 });

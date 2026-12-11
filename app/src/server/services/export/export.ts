@@ -2,20 +2,20 @@
  * Building the export document.
  *
  * `GET /export` answers with everything a local or preview environment needs to
- * serve the same published site, and nothing it shouldn't have: published pages
- * and slots, published collection records, the revisions those point at,
+ * serve the same published site, and nothing it shouldn't have: published pages,
+ * slots and menus, published collection records, the revisions those point at,
  * redirects and media rows. Drafts,
  * users, sessions, tokens and definitions are never selected, so the query set
  * here is also the scope guarantee — there is no flag to widen it.
  *
- * The five reads run in one read-only, `REPEATABLE READ` transaction, so the
+ * The reads run in one read-only, `REPEATABLE READ` transaction, so the
  * document is a single snapshot: a publish landing mid-read cannot put a page
  * from before it beside a revision from after, and a `cms:pull` applies a
  * consistent set rather than one the next pull has to repair. `READ ONLY` is a
  * guardrail — export never writes — and `REPEATABLE READ` is the least isolation
  * that gives one stable snapshot, without `SERIALIZABLE`'s serialization
- * failures. The reads are ordered (pages by URL, slots by page then name,
- * revisions by id, redirects by path, media by creation) so two exports of the
+ * failures. The reads are ordered (pages by URL, slots and menus by position
+ * then name, revisions by id, redirects by path, media by creation) so two exports of the
  * same content are identical apart from `exportedAt`.
  */
 
@@ -24,6 +24,7 @@ import {
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
   type ExportedMedia,
+  type ExportedMenu,
   type ExportedPage,
   type ExportedRecord,
   type ExportedRedirect,
@@ -64,6 +65,20 @@ interface SlotRow {
   updated_at: Date;
 }
 
+interface MenuRow {
+  id: string;
+  name: string;
+  label: string | null;
+  help: string | null;
+  depth: number;
+  max_items: number | null;
+  position: number;
+  removed_at: Date | null;
+  published_revision_id: string | null;
+  created_at: Date;
+  updated_at: Date;
+}
+
 interface RecordRow {
   id: string;
   collection: string;
@@ -85,7 +100,7 @@ interface TagRow {
 
 interface RevisionRow {
   id: string;
-  target_type: "page" | "slot" | "record";
+  target_type: "page" | "slot" | "record" | "menu";
   target_id: string;
   content: Record<string, unknown>;
   created_by: string | null;
@@ -133,6 +148,20 @@ const toSlot = (row: SlotRow): ExportedSlot => ({
   blockName: row.block_name,
   label: row.label,
   help: row.help,
+  publishedRevisionId: row.published_revision_id,
+  createdAt: iso(row.created_at),
+  updatedAt: iso(row.updated_at),
+});
+
+const toMenu = (row: MenuRow): ExportedMenu => ({
+  id: row.id,
+  name: row.name,
+  label: row.label,
+  help: row.help,
+  depth: row.depth,
+  maxItems: row.max_items,
+  position: row.position,
+  removedAt: row.removed_at ? iso(row.removed_at) : null,
   publishedRevisionId: row.published_revision_id,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
@@ -234,7 +263,7 @@ const readMeta = async (
 /**
  * Build the export document.
  *
- * Only pages and slots with a published revision are carried, and only the
+ * Only pages, slots and menus with a published revision are carried, and only the
  * revisions they point at: a slot declared but never published has nothing to
  * send, and a draft revision is deliberately absent. Media is the whole
  * library, because an image referenced by published content must be readable
@@ -263,6 +292,16 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY position, name
     `) as SlotRow[];
 
+    // Published menus only, in the order the site declares them. A menu a
+    // deploy stopped declaring still travels, with its `removed_at`.
+    const menuRows = (await tx`
+      SELECT id, name, label, help, depth, max_items, position, removed_at,
+             published_revision_id, created_at, updated_at
+      FROM cms_menus
+      WHERE published_revision_id IS NOT NULL
+      ORDER BY position, name
+    `) as MenuRow[];
+
     // Published records only, in the order the site reads them.
     const recordRows = (await tx`
       SELECT id, collection, title, position, published_revision_id,
@@ -272,9 +311,9 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY collection, position, created_at, id
     `) as RecordRow[];
 
-    // The published revisions of pages, slots and records, in one read. Drafts
-    // belong to neither set, so they are structurally absent. An `IN` over the
-    // two pointers selects each revision row once without the full-row UNION the
+    // The published revisions of pages, slots, menus and records, in one read.
+    // Drafts belong to no set, so they are structurally absent. An `IN` over the
+    // pointers selects each revision row once without the full-row UNION the
     // join version paid for. The `id` order makes the array deterministic:
     // without it Postgres is free to return the rows in any order, and two
     // exports of the same content would diff.
@@ -287,6 +326,9 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
         WHERE published_revision_id IS NOT NULL
         UNION
         SELECT published_revision_id FROM cms_slots
+        WHERE published_revision_id IS NOT NULL
+        UNION
+        SELECT published_revision_id FROM cms_menus
         WHERE published_revision_id IS NOT NULL
         UNION
         SELECT published_revision_id FROM cms_records
@@ -316,7 +358,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
 
     log.info(
       "export",
-      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${recordRows.length} records, ${mediaRows.length} media`,
+      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${menuRows.length} menus, ${recordRows.length} records, ${mediaRows.length} media`,
     );
 
     return {
@@ -327,6 +369,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       exportedAt: new Date().toISOString(),
       pages: pageRows.map(toPage),
       slots: slotRows.map(toSlot),
+      menus: menuRows.map(toMenu),
       records: recordRows.map(toRecord),
       tags: tagRows.map(toTag),
       revisions: revisionRows.map(toRevision),

@@ -5,7 +5,8 @@
  *
  * It is deliberately tiny and imports the plugin by path (the same source a
  * site installs from npm, before this repo publishes it). It serves the slots
- * (`home.hero` and `footer.cta` on `/`), every published CMS page and redirect
+ * (`home.hero` and `footer.cta` on `/`), the `header` menu on every page,
+ * every published CMS page and redirect
  * through the plugin's catch-all, `/media/*` from a local directory when one is
  * configured, plus the two routes a real site mounts for CMS sign-in: its own
  * login (`/login`) and the plugin's `/cms/sign-in` handler. There is no CMS API
@@ -15,7 +16,7 @@
  *
  * Preview rides on the same handlers: a valid `?cms_preview=` token makes
  * `getPage` read that page's newest draft, and `applyPreview` adds the banner
- * and the no-cache headers. Slots always read as published.
+ * and the no-cache headers. Slots and menus always read as published.
  */
 import {
   createDiskStorage,
@@ -32,6 +33,7 @@ import type {
   CmsPageBlock,
   CmsPagesReader,
   ContentReader,
+  MenuEntry,
 } from "../packages/billet-cms/src/server/index.ts";
 import {
   createCmsMedia,
@@ -106,15 +108,41 @@ const STYLE =
   "nav a{margin-right:1rem}img{max-width:100%;height:auto}" +
   "section{margin:2rem 0}h1{overflow-wrap:anywhere}";
 
+/**
+ * A menu's entries as nested lists: a heading has no href, so it is a `<span>`
+ * over its children rather than a link that goes nowhere.
+ */
+const renderMenuEntries = (entries: readonly MenuEntry[]): string =>
+  entries.length === 0
+    ? ""
+    : `<ul>${entries
+        .map((entry) => {
+          const label = escapeHtml(entry.label);
+          const item =
+            entry.href === null
+              ? `<span>${label}</span>`
+              : `<a href="${escapeHtml(entry.href)}"` +
+                `${entry.newTab ? ' target="_blank" rel="noopener"' : ""}>` +
+                `${label}</a>`;
+          return `<li>${item}${renderMenuEntries(entry.children)}</li>`;
+        })
+        .join("")}</ul>`;
+
 /** A site page's chrome. Plain on purpose: it exists to be edited. */
-const layout = (title: string, body: string, footer = ""): string =>
+const layout = (
+  title: string,
+  body: string,
+  footer = "",
+  menu: readonly MenuEntry[] = [],
+): string =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
   `<meta name="viewport" content="width=device-width,initial-scale=1">` +
   `<title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body>` +
   `<header><nav><a href="/">Northwind Studio</a>` +
   `<a href="/about">About</a><a href="/work">Work</a>` +
-  `<a href="${CMS_SIGN_IN_PATH}">Edit content</a></nav></header>` +
-  `<main>${body}</main><footer>${footer}</footer></body></html>`;
+  `<a href="${CMS_SIGN_IN_PATH}">Edit content</a></nav>` +
+  `${menu.length > 0 ? `<nav data-menu="header">${renderMenuEntries(menu)}</nav>` : ""}` +
+  `</header><main>${body}</main><footer>${footer}</footer></body></html>`;
 
 export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
   const reader: ContentReader = createContentReader({ sql });
@@ -315,6 +343,7 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
           page.title,
           `<h1 data-page-title>${escapeHtml(page.title)}</h1>${blocks.join("")}`,
           await renderFooter(),
+          await reader.getMenu("header"),
         ),
       );
     },
@@ -359,7 +388,14 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
     if (url.pathname === "/") {
       const body = await renderHome();
       const footer = await renderFooter();
-      return html(layout("Northwind Studio", body, footer));
+      return html(
+        layout(
+          "Northwind Studio",
+          body,
+          footer,
+          await reader.getMenu("header"),
+        ),
+      );
     }
 
     // Redirects, then published pages (and previewed drafts).

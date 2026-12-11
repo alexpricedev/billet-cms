@@ -13,6 +13,10 @@ import {
   dashboard,
   exportTokens,
   media,
+  menuForm,
+  menuHistory,
+  menuPublish,
+  menus,
   pagePublish,
   pages,
   records,
@@ -64,6 +68,21 @@ export const appRoutes = {
     POST: slotPublish.restore,
   }),
   "/cms/slots/:id/history": slotHistory.index,
+  // Menus: the link trees a site declares, edited like a slot (draft,
+  // publish, history, restore) but with no preview. The editor's row actions
+  // post to the editor's own path, so they need no route of their own.
+  "/cms/menus": menus.index,
+  "/cms/menus/:id": createRouteHandler({
+    GET: menuForm.index,
+    POST: menuForm.create,
+  }),
+  "/cms/menus/:id/publish": createRouteHandler({
+    POST: menuPublish.publish,
+  }),
+  "/cms/menus/:id/restore": createRouteHandler({
+    POST: menuPublish.restore,
+  }),
+  "/cms/menus/:id/history": menuHistory.index,
   // Collections: records many pages share. A record's editor lives at its own
   // id, beside the list it belongs to; every write is its own path, so its
   // CSRF token is bound to that action alone.

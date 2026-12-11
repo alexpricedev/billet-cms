@@ -28,6 +28,12 @@ const BASE_ITEMS: readonly NavItem[] = [
     icon: "blocks",
   },
   {
+    href: "/cms/menus",
+    label: "Menus",
+    match: "/cms/menus",
+    icon: "list-tree",
+  },
+  {
     href: "/cms/collections",
     label: "Collections",
     match: "/cms/collections",
