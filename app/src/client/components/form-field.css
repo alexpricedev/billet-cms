@@ -28,3 +28,120 @@
     margin: 0;
   }
 }
+
+/* Single-line boxes match the editors' field height, so a field on the Tags,
+   Export or Account screen is the same box as one in a page editor. The
+   allow-list mirrors `.cms-field`'s: radios, checkboxes and hidden inputs keep
+   their own size. */
+.form-field
+  input:where(:not([type]), [type="text"], [type="url"], [type="email"]),
+.form-field select {
+  height: var(--field-height);
+}
+
+/* A field's refusal reads like the editors' (flash.css): no bullet, the red
+   words under the box. */
+.form-field .cms-field-errors {
+  list-style: none;
+  padding-left: 0;
+}
+
+/* ---- Form card ----------------------------------------------------------
+   A small standalone form (new tag, new export token, theme): the fields in
+   the card's body, the submit at the right of a footer strip on the subtle
+   surface. The strip is what tells the eye where the form ends and which
+   button belongs to it, so the button never floats beside a help line. */
+.form-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 40rem;
+  overflow: hidden;
+}
+
+.form-card-body {
+  display: grid;
+  gap: var(--field-gap);
+  padding: var(--space-4);
+
+  h2 {
+    font-size: 14px;
+    margin: 0;
+  }
+}
+
+/* Two fields side by side once there is room for both; one column on a
+   phone. `align-items: start` keeps the boxes level when only one has help. */
+.form-card-row {
+  align-items: start;
+  display: grid;
+  gap: var(--field-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+
+.form-card-footer {
+  align-items: center;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-4);
+}
+
+/* ---- Segmented choice ---------------------------------------------------
+   A short radio group drawn as one switch. The radios stay real (the form
+   posts without JavaScript) and only their look is hidden; the checked
+   option's label takes the raised surface, and the keyboard ring is drawn on
+   the label because the radio itself is invisible. */
+.segmented {
+  background: var(--surface-selected);
+  border: 0;
+  border-radius: var(--radius);
+  display: inline-grid;
+  gap: 2px;
+  grid-auto-columns: minmax(6rem, 1fr);
+  grid-auto-flow: column;
+  margin: 0;
+  padding: 3px;
+}
+
+.segmented label {
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  height: 34px;
+  justify-content: center;
+  padding: 0 var(--space-3);
+  position: relative;
+  white-space: nowrap;
+}
+
+.segmented label:hover {
+  color: var(--text);
+}
+
+.segmented label:has(input:checked) {
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.segmented input {
+  appearance: none;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+  width: 100%;
+}

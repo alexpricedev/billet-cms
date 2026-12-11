@@ -49,19 +49,25 @@ const TagInputs = ({
   slug,
   state,
   slugHelp,
+  slugHelpId,
 }: {
   idBase: string;
   label: string;
   slug: string;
   state: TagFormState | null;
-  slugHelp: string;
+  /** Help printed under the slug box. */
+  slugHelp?: string;
+  /** Or the id of one help line shared by every row, printed once. */
+  slugHelpId?: string;
 }) => {
   const labelError = issueFor(state, "label");
   const slugError = issueFor(state, "slug");
   return (
     <>
       <div className="form-field">
-        <label htmlFor={`${idBase}-label`}>Name (required)</label>
+        <label htmlFor={`${idBase}-label`}>
+          Name <span className="cms-tag-required">(required)</span>
+        </label>
         <input
           id={`${idBase}-label`}
           name="label"
@@ -87,16 +93,23 @@ const TagInputs = ({
           value={slug}
           maxLength={MAX_TAG_SLUG_LENGTH}
           aria-invalid={slugError ? "true" : undefined}
-          aria-describedby={`${idBase}-slug-help${slugError ? ` ${idBase}-slug-error` : ""}`}
+          aria-describedby={[
+            slugHelpId ?? (slugHelp ? `${idBase}-slug-help` : null),
+            slugError ? `${idBase}-slug-error` : null,
+          ]
+            .filter(Boolean)
+            .join(" ")}
         />
         {slugError && (
           <ul className="cms-field-errors" id={`${idBase}-slug-error`}>
             <li>{slugError}</li>
           </ul>
         )}
-        <p className="cms-field-help" id={`${idBase}-slug-help`}>
-          {slugHelp}
-        </p>
+        {slugHelp && (
+          <p className="cms-field-help" id={`${idBase}-slug-help`}>
+            {slugHelp}
+          </p>
+        )}
       </div>
     </>
   );
@@ -146,64 +159,83 @@ export const TagsPage = ({
             <span>Add one below, then tick it on a record.</span>
           </div>
         ) : (
-          <ul className="cms-slot-list">
-            {tags.map((tag) => {
-              const state = refused?.tagId === tag.id ? refused : null;
-              return (
-                <li key={tag.id} className="cms-tag-row">
-                  <form
-                    method="POST"
-                    action={`/cms/tags/${tag.id}`}
-                    className="cms-tag-form"
-                    aria-label={`Edit ${tag.label}`}
-                  >
-                    <input
-                      type="hidden"
-                      name="_csrf"
-                      value={saveCsrfTokens[tag.id] ?? ""}
-                    />
-                    <TagInputs
-                      idBase={`tag-${tag.id}`}
-                      label={state?.label ?? tag.label}
-                      slug={state?.slug ?? tag.slug}
-                      state={state}
-                      slugHelp="Sites name the tag by this. Changing it stops any page filtering by the old one."
-                    />
-                    <button
-                      type="submit"
-                      className="btn btn-ghost btn-sm cms-tag-save"
-                    >
-                      Save
-                    </button>
-                  </form>
-                  <span className="cms-slot-meta">
-                    {usesText(uses.get(tag.id) ?? 0)}
+          <div className="cms-tag-table">
+            {/* The column names, once: every row's own labels are visually
+                hidden above a phone's width, where each row is a line. */}
+            <div className="cms-tag-head" aria-hidden="true">
+              <span>Name</span>
+              <span>Slug</span>
+              <span>Used by</span>
+            </div>
+            <ul className="cms-tag-list">
+              {tags.map((tag) => {
+                const state = refused?.tagId === tag.id ? refused : null;
+                const formId = `tag-form-${tag.id}`;
+                return (
+                  <li key={tag.id} className="cms-tag-row">
                     <form
+                      id={formId}
                       method="POST"
-                      action={`/cms/tags/${tag.id}/delete`}
-                      className="cms-inline-form"
-                      data-confirm="Records keep their other tags. Pages showing this tag show nothing for it."
-                      data-confirm-title={`Delete '${tag.label}'?`}
-                      data-confirm-label="Delete"
+                      action={`/cms/tags/${tag.id}`}
+                      className="cms-tag-form"
+                      aria-label={`Edit ${tag.label}`}
                     >
                       <input
                         type="hidden"
                         name="_csrf"
-                        value={deleteCsrfTokens[tag.id] ?? ""}
+                        value={saveCsrfTokens[tag.id] ?? ""}
                       />
+                      <TagInputs
+                        idBase={`tag-${tag.id}`}
+                        label={state?.label ?? tag.label}
+                        slug={state?.slug ?? tag.slug}
+                        state={state}
+                        slugHelpId="tags-slug-help"
+                      />
+                    </form>
+                    <span className="cms-tag-uses">
+                      {usesText(uses.get(tag.id) ?? 0)}
+                    </span>
+                    <span className="cms-tag-actions">
                       <button
                         type="submit"
-                        className="btn btn-ghost btn-sm"
-                        aria-label={`Delete ${tag.label}`}
+                        form={formId}
+                        className="btn btn-secondary btn-sm cms-tag-save"
+                        aria-label={`Save ${tag.label}`}
                       >
-                        Delete
+                        Save
                       </button>
-                    </form>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+                      <form
+                        method="POST"
+                        action={`/cms/tags/${tag.id}/delete`}
+                        className="cms-inline-form"
+                        data-confirm="Records keep their other tags. Pages showing this tag show nothing for it."
+                        data-confirm-title={`Delete '${tag.label}'?`}
+                        data-confirm-label="Delete"
+                      >
+                        <input
+                          type="hidden"
+                          name="_csrf"
+                          value={deleteCsrfTokens[tag.id] ?? ""}
+                        />
+                        <button
+                          type="submit"
+                          className="btn btn-ghost btn-sm cms-tag-delete"
+                          aria-label={`Delete ${tag.label}`}
+                        >
+                          Delete
+                        </button>
+                      </form>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="cms-field-help cms-tag-note" id="tags-slug-help">
+              Sites name a tag by its slug. Changing one stops any page
+              filtering by the old slug.
+            </p>
+          </div>
         )}
       </section>
 
@@ -212,22 +244,25 @@ export const TagsPage = ({
         <form
           method="POST"
           action="/cms/tags"
-          className="panel cms-tag-form cms-tag-create"
+          className="form-card cms-tag-create"
         >
           <input type="hidden" name="_csrf" value={createCsrfToken} />
-          <TagInputs
-            idBase="tag-new"
-            label={newState?.label ?? ""}
-            slug={newState?.slug ?? ""}
-            state={newState}
-            slugHelp="Leave it blank to make one from the name."
-          />
-          <button
-            type="submit"
-            className="cms-save btn btn-primary cms-tag-save"
-          >
-            Add tag
-          </button>
+          <div className="form-card-body">
+            <div className="form-card-row">
+              <TagInputs
+                idBase="tag-new"
+                label={newState?.label ?? ""}
+                slug={newState?.slug ?? ""}
+                state={newState}
+                slugHelp="Leave it blank to make one from the name."
+              />
+            </div>
+          </div>
+          <div className="form-card-footer">
+            <button type="submit" className="cms-save btn btn-primary">
+              Add tag
+            </button>
+          </div>
         </form>
       </section>
     </Layout>

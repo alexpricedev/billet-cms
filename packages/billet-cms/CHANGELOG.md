@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.18.0
+
+**A tidier CMS.** No change to the plugin's API, the contract or the stored
+rows: this release is the CMS's own screens.
+
+- **The menu editor's action bar stays on the window's bottom edge.** On a
+  short menu, Save draft and Publish floated mid-window; the menu form now
+  fills the pane the way the page and Shared content editors do.
+- **Tags is one table.** A header names Name, Slug and Used by once, instead
+  of every row repeating its labels and help, and each row's Save and Delete
+  line up with its boxes. On a phone each row stacks into labelled fields.
+- **Small forms are cards.** New tag, New token and the Account Theme form put
+  their fields in the card's body and the button at the right of a footer
+  strip, and their boxes are the editors' field height. Theme is a
+  Light / Dark / System switch, and Account's card headings are sentence case.
+- **A list item's Up, Down and Remove sit above its fields**, in a strip that
+  numbers the item, so the fields keep the item's full width.
+- **The sidebar's footer** puts Sign out and a Billet CMS link (opening
+  cms.billet.alexprice.dev in a new tab) side by side.
+
 ## 0.17.0
 
 **Menus.** A menu is a named tree of links editors build and the site draws
