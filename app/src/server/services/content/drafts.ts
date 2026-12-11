@@ -340,7 +340,8 @@ export const normaliseBlockContent = (
   };
 };
 
-const describeConflict = async (
+/** Who saved the revision that got there first; shared with the menu save. */
+export const describeConflict = async (
   revision: RevisionRecord,
 ): Promise<RevisionConflict> => {
   const author = revision.createdBy

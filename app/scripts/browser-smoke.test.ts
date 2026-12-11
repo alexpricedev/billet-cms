@@ -21,9 +21,14 @@ import {
 import { handleCmsSignIn } from "@alexpricedev/billet-cms/sign-in";
 import type { Subprocess } from "bun";
 import { SQL } from "bun";
-import { createPage } from "../src/server/services/content";
+import {
+  createPage,
+  publishMenu,
+  saveMenuDraft,
+} from "../src/server/services/content";
 import {
   seedBlockType,
+  seedMenu,
   seedPageType,
   seedSection,
   seedSlot,
@@ -73,6 +78,8 @@ let adminId = "";
 let slotId = "";
 // The page whose editor carries the settings fields (URL, page type).
 let pageId = "";
+// The published header menu, whose editor is a plain form of row actions.
+let menuId = "";
 // An upload row for the media detail's phone layout. No bucket is configured,
 // so the row is inserted rather than uploaded.
 let mediaId = "";
@@ -511,6 +518,28 @@ beforeAll(async () => {
     if (!result.ok) throw new Error(`page seed failed for ${page.url}`);
   }
 
+  // A published header menu: a heading over a page link, then a URL link.
+  // The menu editor is the one CMS form with no script, so the smoke run
+  // walks a row action through a real browser.
+  menuId = await seedMenu(sql, { name: "header", label: "Header", depth: 2 });
+  const menuDraft = await saveMenuDraft({
+    menuId,
+    content: {
+      items: [
+        {
+          label: "Studio",
+          children: [{ link: { type: "page", pageId } }],
+        },
+        { label: "Blog", link: { type: "url", url: "/blog" } },
+      ],
+    },
+    baseRevisionId: null,
+    actorId: adminId,
+  });
+  if (!menuDraft.ok) throw new Error("menu seed failed");
+  const menuPublished = await publishMenu({ menuId });
+  if (!menuPublished.ok) throw new Error("menu publish failed");
+
   // The site's reader, over the same shared pool. The stand-in site renders
   // through it, so the smoke run exercises the real read path end to end.
   contentReader = createContentReader({ sql });
@@ -595,6 +624,46 @@ describe("browser smoke", () => {
     await goto(`${CMS_BASE}/cms/slots`);
     const shared = await until(bodyText, (text) => text.includes("Hero"));
     expect(shared).toContain("Hero");
+
+    // Menus are their own nav item, after Shared content, and a menu opens
+    // its editor.
+    expect(signedIn).toContain("Menus");
+    await goto(`${CMS_BASE}/cms/menus`);
+    const list = await until(bodyText, (text) => text.includes("Header"));
+    expect(list).toContain("Live");
+    await goto(`${CMS_BASE}/cms/menus/${menuId}`);
+    const editor = await until(bodyText, (text) => text.includes("Item 3"));
+    expect(editor).toContain("Level 2");
+  });
+
+  // The menu editor has no script: a row button posts the whole form and the
+  // server answers with the rows rearranged. A real browser proves the button
+  // submits its own value and that the nested row is drawn indented.
+  test("a menu row action posts back and re-renders the outline", async () => {
+    await goto(`${CMS_BASE}/cms/menus/${menuId}`);
+    await until(bodyText, (text) => text.includes("Item 3"));
+
+    const indent = await view.evaluate<number>(
+      `(() => {
+        const top = document.querySelector("#menu-item-1").getBoundingClientRect().left;
+        const nested = document.querySelector("#menu-item-2").getBoundingClientRect().left;
+        return Math.round(nested - top);
+      })()`,
+    );
+    expect(indent).toBeGreaterThan(0);
+
+    // Move Blog above Studio. Nothing is saved: the rows come back reordered.
+    await view.scrollTo("button[value='up:2']", { block: "center" });
+    await clickThrough("button[value='up:2']");
+    const moved = await until(
+      () =>
+        view.evaluate<string>(
+          `document.querySelector("input[name='rows.0.label']")?.value ?? ""`,
+        ),
+      (value) => value === "Blog",
+    );
+    expect(moved).toBe("Blog");
+    expect(await bodyText()).toContain("No unpublished changes");
   });
 
   // The tap target is a `@media (pointer: coarse)` rule, so it can only be

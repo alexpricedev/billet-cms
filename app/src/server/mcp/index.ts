@@ -16,8 +16,10 @@ import { registerRecordTools } from "./tools/records";
 import { registerTagTools } from "./tools/tags";
 import { registerWriteTools } from "./tools/write";
 
-const INSTRUCTIONS = `${SITE_NAME} holds three kinds of content, and the tags records carry:
+const INSTRUCTIONS = `${SITE_NAME} holds four kinds of content, and the tags records carry:
 - slots: fixed places in the site's templates (for example home.hero), each filled by one block type.
+- menus: the site's navigation (for example header), each a tree of page links,
+  URL links and label-only headings. list_menus, get_menu, save_menu, publish_menu.
 - pages: documents an editor creates against a page type, served at a URL. A page
   type may declare typed fields of its own; they are saved under fields with save_page.
 - records: entries in a collection (for example faqs or people) that pages show
@@ -29,8 +31,8 @@ Start with get_context, then read the exact target with get_slot or get_page.
 Every save needs the baseRevisionId that read returned; a stale one is refused
 instead of overwriting someone else's work.
 
-save_slot, save_page and save_record create DRAFTS. They do not change the
-public site. publish_slot, publish_page and publish_record make a revision live
+save_slot, save_menu, save_page and save_record create DRAFTS. They do not change the
+public site. publish_slot, publish_menu, publish_page and publish_record make a revision live
 within about a second — only do that when the person asked for it. get_preview_url gives a link to the draft
 on the real site, which is usually the better way to show a change.
 

@@ -1584,6 +1584,143 @@ h1 {
   background: var(--surface-subtle);
 }
 
+/* ---- Menu editor ------------------------------------------------------- */
+
+/* A menu is an outline: one card per item, each indented by its level, so the
+   tree reads without a tree widget. The cards are block cards, with the
+   item's number and level in the band and its row buttons at the band's
+   right. Everything is a plain form; the buttons post it back. */
+.cms-menu-form {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 720px;
+}
+
+.cms-menu-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cms-menu-row[data-level="2"] {
+  margin-inline-start: var(--space-8);
+}
+
+.cms-menu-row[data-level="3"] {
+  margin-inline-start: var(--space-16);
+}
+
+/* The number is in the markup here, so the band's generated "Block N" goes. */
+.cms-menu-item > .cms-block-legend::before {
+  content: none;
+}
+
+/* Four glyph buttons and Remove ride in the band. */
+.cms-menu-item > .cms-block-legend {
+  padding-right: 220px;
+}
+
+.cms-menu-item .cms-block-move:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.cms-menu-level {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.cms-menu-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cms-menu-kind,
+.cms-menu-destination,
+.cms-menu-text {
+  display: grid;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.cms-menu-item .cms-link-types {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cms-menu-item .cms-menu-control {
+  height: var(--field-height);
+  width: 100%;
+}
+
+.cms-menu-newtab {
+  align-items: center;
+  display: flex;
+  font-size: 13px;
+  gap: var(--space-2);
+}
+
+.cms-menu-item .cms-menu-newtab-box {
+  margin: 0;
+}
+
+.cms-menu-add-below {
+  justify-self: start;
+  margin-top: var(--space-3);
+}
+
+.cms-menu-add-below svg,
+.cms-menu-append svg {
+  flex: none;
+}
+
+/* Every box is in the markup, so a change of type needs no script: only the
+   checked type's destination shows, and a label-only item has no link at
+   all. Without `:has()` every box shows, and the server still reads only the
+   checked type's. */
+.cms-menu-item:has(input[value="page"]:checked) [data-menu-destination="url"],
+.cms-menu-item:has(input[value="url"]:checked) [data-menu-destination="page"],
+.cms-menu-item:has(input[value="label"]:checked) .cms-menu-destination,
+.cms-menu-item:has(input[value="label"]:checked) .cms-menu-newtab,
+.cms-menu-item:has(input[value="page"]:checked) .cms-menu-help-words,
+.cms-menu-item:not(:has(input[value="page"]:checked)) .cms-menu-help-page {
+  display: none;
+}
+
+/* Add item is the page editor's Add block: the one dashed action under the
+   last card. */
+.cms-menu-append {
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  gap: var(--space-2);
+  height: var(--field-height);
+  padding: 0 var(--space-3);
+  width: 100%;
+}
+
+/* On a phone the row buttons take a line of their own under the band rather
+   than squeezing the item's name out of it. */
+@media (max-width: 640px) {
+  .cms-menu-row[data-level="2"] {
+    margin-inline-start: var(--space-4);
+  }
+
+  .cms-menu-row[data-level="3"] {
+    margin-inline-start: var(--space-8);
+  }
+
+  .cms-menu-item > .cms-block-legend {
+    padding-right: var(--space-4);
+  }
+
+  .cms-menu-item > .cms-block-actions {
+    justify-content: flex-start;
+    margin-bottom: var(--space-3);
+    position: static;
+  }
+}
+
 /* In Page settings the link is a grid item, where the default stretch would
    make it the width of the column. */
 .cms-page-settings .cms-delete-button {

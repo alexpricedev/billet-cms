@@ -3,6 +3,7 @@ export { exportTokens } from "./export";
 export { slotHistory } from "./history";
 export { connectedApps } from "./mcp";
 export { media } from "./media";
+export { menuForm, menuHistory, menuPublish, menus } from "./menus";
 export { pagePublish } from "./page-publish";
 export { pages } from "./pages";
 export { slotPublish } from "./publish";

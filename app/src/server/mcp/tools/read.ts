@@ -15,6 +15,7 @@ import {
   createPreviewToken,
   getBlockTypeByName,
   getLatestRevision,
+  getMenuByName,
   getPageById,
   getPageByUrl,
   getPageTypeByName,
@@ -22,6 +23,8 @@ import {
   getSlotById,
   getSlotByName,
   listBlockTypes,
+  listMenuStates,
+  listMenus,
   listPageHistory,
   listPageStates,
   listPages,
@@ -103,7 +106,7 @@ export const registerReadTools = (
     {
       title: "Get CMS context",
       description:
-        "Start here. Returns the site, the user this connection acts as, and a bounded map of slots, pages, page types and block types. Call this before any other tool.",
+        "Start here. Returns the site, the user this connection acts as, and a bounded map of slots, menus, pages, page types and block types. Call this before any other tool.",
       inputSchema: z.object({}),
       annotations: {
         readOnlyHint: true,
@@ -112,15 +115,25 @@ export const registerReadTools = (
       },
     },
     async () => {
-      const [slots, slotStates, pages, pageStates, pageTypes, blockTypes] =
-        await Promise.all([
-          listSlots(),
-          listSlotStates(),
-          listPages(),
-          listPageStates(),
-          listPageTypes(),
-          listBlockTypes(),
-        ]);
+      const [
+        slots,
+        slotStates,
+        menus,
+        menuStates,
+        pages,
+        pageStates,
+        pageTypes,
+        blockTypes,
+      ] = await Promise.all([
+        listSlots(),
+        listSlotStates(),
+        listMenus(),
+        listMenuStates(),
+        listPages(),
+        listPageStates(),
+        listPageTypes(),
+        listBlockTypes(),
+      ]);
 
       const slotPage = paginate(slots, 50, 0);
       const pagePage = paginate(pagesInTreeOrder(pages, pageTypes), 25, 0);
@@ -139,6 +152,15 @@ export const registerReadTools = (
           removed: slot.removedAt !== null,
         })),
         slotCount: slotPage.total,
+        // Every menu the site declares, in its order. A menu has no preview.
+        menus: menus.map((menu) => ({
+          name: menu.name,
+          label: menu.label,
+          depth: menu.depth,
+          max: menu.maxItems,
+          state: menuStates.get(menu.id)?.kind ?? "never",
+          removed: menu.removedAt !== null,
+        })),
         // In the Pages screen's order; `parent` is the URL a page sits under.
         pages: pagePage.items.map(({ page, parent }) => ({
           id: page.id,
@@ -299,6 +321,90 @@ export const registerReadTools = (
         draft: latest?.content ?? null,
         published: published?.content ?? null,
         ...(includeSchema ? { jsonSchema: blockType.jsonSchema } : {}),
+      });
+    },
+  );
+
+  server.registerTool(
+    "list_menus",
+    {
+      title: "List menus",
+      description:
+        "List the menus the site declared (its header, its footer, and so on), in its order: each one's name, label, how many levels deep it may go (depth), the most items it may hold across every level (max, null for no cap), and whether it is live, has a draft, or was never published. Menus have no preview.",
+      inputSchema: z.object({}),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    },
+    async () => {
+      const [menus, states] = await Promise.all([
+        listMenus(),
+        listMenuStates(),
+      ]);
+      return okResult({
+        menus: menus.map((menu) => ({
+          id: menu.id,
+          name: menu.name,
+          label: menu.label,
+          depth: menu.depth,
+          max: menu.maxItems,
+          state: states.get(menu.id)?.kind ?? "never",
+          removed: menu.removedAt !== null,
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    "get_menu",
+    {
+      title: "Get menu",
+      description:
+        'Read one menu by name: its definition (depth and max), the draft items, the published items, and the baseRevisionId to save with. Items are a tree: {label?, link?, children?}. A link is {type: "page", pageId, newTab?} or {type: "url", url, newTab?}; a page link without a label shows the page\'s title on the site, a URL link needs a label, and an item without a link is a label-only heading over its children. Menus have no preview.',
+      inputSchema: z.object({
+        menu: z.string().min(1).describe("Menu name, e.g. header."),
+      }),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ menu: name }) => {
+      const menu = await getMenuByName(name);
+      if (!menu) {
+        return errorResult(`No menu named "${name}".`, {
+          reason: "not-found",
+        });
+      }
+
+      const latest = await getLatestRevision("menu", menu.id);
+      const published =
+        menu.publishedRevisionId && menu.publishedRevisionId !== latest?.id
+          ? await getRevisionById(menu.publishedRevisionId)
+          : latest;
+
+      return okResult({
+        menu: {
+          id: menu.id,
+          name: menu.name,
+          label: menu.label,
+          help: menu.help,
+          depth: menu.depth,
+          max: menu.maxItems,
+          state: stateOf(menu.publishedRevisionId, latest),
+          baseRevisionId: latest?.id ?? null,
+          publishedRevisionId: menu.publishedRevisionId,
+          lastSavedAt: iso(latest?.createdAt),
+          removed: menu.removedAt !== null,
+        },
+        draft: latest ? (latest.content.items ?? []) : null,
+        published:
+          menu.publishedRevisionId && published
+            ? (published.content.items ?? [])
+            : null,
       });
     },
   );
@@ -579,7 +685,7 @@ export const registerReadTools = (
     {
       title: "Get preview URL",
       description:
-        "Mint a 30-minute preview link that renders the current draft of a page on the real site. Show it to the person instead of publishing. Slots (shared content) and records have no preview: neither belongs to one page, so the site may show them anywhere.",
+        "Mint a 30-minute preview link that renders the current draft of a page on the real site. Show it to the person instead of publishing. Slots (shared content), menus and records have no preview: none of them belongs to one page, so the site may show them anywhere.",
       inputSchema: z.object({
         target: z.enum(["slot", "page"]),
         handle: z

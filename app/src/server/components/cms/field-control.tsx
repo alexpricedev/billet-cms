@@ -311,7 +311,7 @@ const LINK_TYPE_PATHS: Record<LinkType, JSX.Element> = {
  * Decorative: the switch option's own text names it, and the input has a
  * visually hidden label, so every icon is `aria-hidden`.
  */
-const LinkTypeIcon = ({ kind }: { kind: LinkType }): JSX.Element => (
+export const LinkTypeIcon = ({ kind }: { kind: LinkType }): JSX.Element => (
   <svg
     width="14"
     height="14"

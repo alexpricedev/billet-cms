@@ -64,6 +64,38 @@ export const seedSlot = async (
   return rows[0].id;
 };
 
+export interface SeedMenuInput {
+  name: string;
+  label?: string;
+  help?: string;
+  depth?: number;
+  max?: number;
+  /** The menu's place in the site's config. */
+  position?: number;
+  removed?: boolean;
+}
+
+/** Publish a menu into `cms_menus` the way a site's deploy would. */
+export const seedMenu = async (
+  db: SQL,
+  input: SeedMenuInput,
+): Promise<string> => {
+  const rows = (await db`
+    INSERT INTO cms_menus (name, label, help, depth, max_items, position, removed_at)
+    VALUES (
+      ${input.name},
+      ${input.label ?? null},
+      ${input.help ?? null},
+      ${input.depth ?? 2},
+      ${input.max ?? null},
+      ${input.position ?? 0},
+      ${input.removed ? new Date() : null}
+    )
+    RETURNING id
+  `) as { id: string }[];
+  return rows[0].id;
+};
+
 export interface SeedSectionInput {
   name: string;
   label?: string | null;

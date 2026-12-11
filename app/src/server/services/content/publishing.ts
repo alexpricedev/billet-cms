@@ -275,32 +275,44 @@ export interface SlotHistoryPage {
   hasOlder: boolean;
 }
 
+/** One row of a target's history, before the target adds its excerpt. */
+export interface HistoryRow {
+  id: string;
+  createdAt: Date;
+  content: Record<string, unknown>;
+  authorEmail: string | null;
+  restoredFromAt: Date | null;
+}
+
 /**
- * The revisions of one slot, newest first, in pages.
+ * One page of a target's revisions, newest first, and whether older ones
+ * remain.
  *
+ * A slot and a menu share it: their history is the same query over
+ * `cms_revisions`, and only the excerpt each row shows is their own.
  * `cms_identities` is the site's own view, so an author whose account the site
  * has since removed reads back as `null` rather than dropping the row: the
  * revision is still history.
  */
-export const listSlotHistory = async (
-  slot: SlotRecord,
-  options: { before?: string | null } = {},
-): Promise<SlotHistoryPage> => {
-  const before = options.before ?? null;
+export const readRevisionHistory = async (
+  targetType: "slot" | "menu",
+  targetId: string,
+  before: string | null,
+): Promise<{ rows: HistoryRow[]; hasOlder: boolean }> => {
   const rows = (await db`
     SELECT r.id, r.created_at, r.content, i.email AS author_email,
       src.created_at AS restored_from_at
     FROM cms_revisions r
     LEFT JOIN cms_identities i ON i.id = r.created_by
     LEFT JOIN cms_revisions src ON src.id = r.restored_from
-    WHERE r.target_type = 'slot' AND r.target_id = ${slot.id}
+    WHERE r.target_type = ${targetType} AND r.target_id = ${targetId}
       AND (
         ${before}::uuid IS NULL
         OR (r.created_at, r.id) < (
           SELECT b.created_at, b.id
           FROM cms_revisions b
           WHERE b.id = ${before}::uuid
-            AND b.target_type = 'slot' AND b.target_id = ${slot.id}
+            AND b.target_type = ${targetType} AND b.target_id = ${targetId}
         )
       )
     ORDER BY r.created_at DESC, r.id DESC
@@ -313,35 +325,70 @@ export const listSlotHistory = async (
     restored_from_at: Date | null;
   }[];
 
+  // One extra row is fetched only to answer "is there an older page?"; it is not
+  // shown. The page itself is the newest `HISTORY_PAGE_SIZE`.
+  return {
+    rows: rows.slice(0, HISTORY_PAGE_SIZE).map((row) => ({
+      id: row.id,
+      createdAt: row.created_at,
+      content: row.content,
+      authorEmail: row.author_email,
+      restoredFromAt: row.restored_from_at,
+    })),
+    hasOlder: rows.length > HISTORY_PAGE_SIZE,
+  };
+};
+
+/**
+ * Turn a page of history rows into the summaries the History screen and the
+ * MCP's `list_revisions` show, marking the live revision and the draft.
+ */
+export const summariseHistory = (
+  rows: readonly HistoryRow[],
+  publishedRevisionId: string | null,
+  before: string | null,
+  excerpt: (content: Record<string, unknown>) => string,
+): SlotRevisionSummary[] =>
+  rows.map((row, index) => {
+    const isPublished = row.id === publishedRevisionId;
+    // Only the first page holds the newest revision.
+    const isLatest = before === null && index === 0;
+    return {
+      id: row.id,
+      createdAt: row.createdAt,
+      authorEmail: row.authorEmail,
+      isPublished,
+      isLatest,
+      isDraft: isLatest && !isPublished,
+      restoredFromAt: row.restoredFromAt,
+      excerpt: excerpt(row.content),
+    };
+  });
+
+/** The revisions of one slot, newest first, in pages. */
+export const listSlotHistory = async (
+  slot: SlotRecord,
+  options: { before?: string | null } = {},
+): Promise<SlotHistoryPage> => {
+  const before = options.before ?? null;
+  const { rows, hasOlder } = await readRevisionHistory("slot", slot.id, before);
+
   // The block's field metadata names its text fields, so the excerpt reads the
   // first *text* field rather than whichever value happens to be first. One
   // read for the whole page of revisions, not one per row. A block type the
   // site no longer publishes has no fields to read, so its rows show no excerpt.
   const blockType = await getBlockTypeByName(slot.blockName);
 
-  // One extra row is fetched only to answer "is there an older page?"; it is not
-  // shown. The page itself is the newest `HISTORY_PAGE_SIZE`.
-  const hasOlder = rows.length > HISTORY_PAGE_SIZE;
-  const page = rows.slice(0, HISTORY_PAGE_SIZE);
-
   return {
-    revisions: page.map((row, index) => {
-      const isPublished = row.id === slot.publishedRevisionId;
-      // Only the first page holds the newest revision.
-      const isLatest = before === null && index === 0;
-      return {
-        id: row.id,
-        createdAt: row.created_at,
-        authorEmail: row.author_email,
-        isPublished,
-        isLatest,
-        isDraft: isLatest && !isPublished,
-        restoredFromAt: row.restored_from_at,
-        excerpt: blockType
-          ? buildExcerpt([firstTextField(blockType.fields, row.content)])
+    revisions: summariseHistory(
+      rows,
+      slot.publishedRevisionId,
+      before,
+      (content) =>
+        blockType
+          ? buildExcerpt([firstTextField(blockType.fields, content)])
           : "",
-      };
-    }),
+    ),
     hasOlder,
   };
 };

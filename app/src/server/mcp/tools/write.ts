@@ -2,7 +2,8 @@
  * The write half of the MCP tool suite.
  *
  * Every tool delegates to the same write layer the CMS forms use
- * (`saveSlotDraft`, `savePage`, `publishSlot`, `publishPage`). That is what
+ * (`saveSlotDraft`, `savePage`, `saveMenuDraft`, `publishSlot`,
+ * `publishPage`, `publishMenu`). That is what
  * makes an agent's save subject to the same schema, image guidance, row lock,
  * stale-revision check and `content_version` bump as an editor's — and why a
  * refusal reads the same to both.
@@ -16,10 +17,12 @@ import {
   asPageContent,
   type BlockTypeRecord,
   blockContentIssues,
+  checkMenuContent,
   createPage,
   type FieldIssue,
   getBlockTypeByName,
   getLatestRevision,
+  getMenuByName,
   getPageById,
   getPageByUrl,
   getPageTypeByName,
@@ -30,9 +33,11 @@ import {
   normaliseBlockContent,
   type PageBlock,
   type PageRecord,
+  publishMenu,
   publishPage,
   publishSlot,
   type SlotRecord,
+  saveMenuDraft,
   savePage,
   saveSlotDraft,
   validatePageContent,
@@ -753,6 +758,164 @@ export const registerWriteTools = (
         }
         return issuesResult(
           "A newer draft arrived while this one was being published, so nothing went live. Call get_slot, review the newer draft, and publish it.",
+          "stale",
+          { latestRevisionId: result.latestRevisionId },
+        );
+      }),
+  );
+
+  server.registerTool(
+    "save_menu",
+    {
+      title: "Save menu draft",
+      description:
+        "Save a draft of one menu's items. This does NOT publish: the site keeps showing the published menu until publish_menu. Menus have no preview. Pass the baseRevisionId get_menu returned; a stale one is refused rather than overwriting someone else's work. items replaces the whole tree: each item is {label?, link?, children?}, a link is {type: \"page\", pageId, newTab?} or {type: \"url\", url, newTab?}. A page link without a label shows the page's title; a URL link and an item without a link (a heading over its children) need a label. The tree may go no deeper than the menu's depth and hold no more than its max items, counting every level.",
+      inputSchema: z.object({
+        menu: z.string().min(1).describe("Menu name, e.g. header."),
+        baseRevisionId: z
+          .string()
+          .uuid()
+          .nullable()
+          .describe(
+            "The revision get_menu returned, or null when the menu has none.",
+          ),
+        items: z
+          .array(z.record(z.string(), z.unknown()))
+          .describe("The menu's top-level items, each with its children."),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    async ({ menu: name, baseRevisionId, items }) =>
+      guard("save_menu", async () => {
+        if (tooLarge({ items })) return tooLargeResult();
+        const menu = await getMenuByName(name);
+        if (!menu) {
+          return errorResult(`No menu named "${name}".`, {
+            reason: "not-found",
+          });
+        }
+        if (menu.removedAt) {
+          return errorResult(
+            `Menu "${menu.name}" is no longer declared by the site, so it can't be edited.`,
+            { reason: "invalid" },
+          );
+        }
+
+        // A retried request after a dropped response should not append a
+        // second identical revision or report a conflict with itself. The
+        // comparison is with what a save stores: labels trimmed, blank ones
+        // dropped.
+        const checked = checkMenuContent(menu, { items });
+        const latest = await getLatestRevision("menu", menu.id);
+        if (
+          checked.ok &&
+          latest &&
+          baseRevisionId === latest.id &&
+          Bun.deepEquals(latest.content, checked.content)
+        ) {
+          return okResult({
+            ok: true,
+            revisionId: latest.id,
+            unchanged: true,
+            message:
+              "The items are identical to the newest revision; nothing was written.",
+          });
+        }
+
+        const result = await saveMenuDraft({
+          menuId: menu.id,
+          menu,
+          content: { items },
+          baseRevisionId,
+          actorId,
+        });
+
+        if (result.ok) {
+          return okResult({
+            ok: true,
+            revisionId: result.revision.id,
+            unchanged: false,
+            createdAt: result.revision.createdAt.toISOString(),
+          });
+        }
+        if (result.reason === "invalid") {
+          return issuesResult(
+            `The draft was not saved: ${result.issues.length} issue(s).`,
+            "invalid",
+            { issues: result.issues },
+          );
+        }
+        return issuesResult(
+          "A newer draft exists. Call get_menu again, reapply your change, and save with the new baseRevisionId.",
+          "conflict",
+          { newer: result.newer },
+        );
+      }),
+  );
+
+  server.registerTool(
+    "publish_menu",
+    {
+      title: "Publish menu",
+      description:
+        "Make a menu revision live. The site picks it up within about a second, on every page that shows the menu. This is the step that changes the public site; publish only when the person asked for it. Menus have no preview. With no revisionId it publishes the newest draft; an explicit revisionId publishes exactly that revision (newer drafts are kept).",
+      inputSchema: z.object({
+        menu: z.string().min(1).describe("Menu name, e.g. header."),
+        revisionId: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("Publish this revision. Omit to publish the newest draft."),
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ menu: name, revisionId }) =>
+      guard("publish_menu", async () => {
+        const menu = await getMenuByName(name);
+        if (!menu) {
+          return errorResult(`No menu named "${name}".`, {
+            reason: "not-found",
+          });
+        }
+        if (menu.removedAt) {
+          return errorResult(
+            `Menu "${menu.name}" is no longer declared by the site, so it can't be published.`,
+            { reason: "invalid" },
+          );
+        }
+
+        const result = await publishMenu({ menuId: menu.id, menu, revisionId });
+
+        if (result.ok) {
+          return okResult({
+            ok: true,
+            revisionId: result.revisionId,
+            contentVersion: result.contentVersion,
+            changed: result.changed,
+          });
+        }
+        if (result.reason === "no-draft") {
+          return issuesResult("There is no draft to publish.", "no-draft");
+        }
+        if (result.reason === "invalid") {
+          return issuesResult(
+            `The draft was not published: ${result.issues.length} issue(s).`,
+            "invalid",
+            { issues: result.issues },
+          );
+        }
+        return issuesResult(
+          "A newer draft arrived while this one was being published, so nothing went live. Call get_menu, review the newer draft, and publish it.",
           "stale",
           { latestRevisionId: result.latestRevisionId },
         );
