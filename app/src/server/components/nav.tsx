@@ -5,6 +5,9 @@ import { CsrfField } from "./csrf-field";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
 
+/** The product's own site, linked from the sidebar's footer. */
+const BILLET_CMS_URL = "https://cms.billet.alexprice.dev";
+
 // The CMS's own surface, shown only to someone signed in.
 interface NavItem {
   href: string;
@@ -147,12 +150,26 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
                   <span className="nav-account-email">{user.email}</span>
                 </span>
               </a>
-              <form method="post" action="/auth/logout">
-                <CsrfField token={csrfToken ?? null} />
-                <button type="submit" className="btn btn-ghost btn-sm">
-                  Sign out
-                </button>
-              </form>
+              {/* Sign out and the product's own site share one row, half
+                  each: Sign out on the left, Billet CMS right-aligned. */}
+              <div className="nav-auth-row">
+                <form method="post" action="/auth/logout">
+                  <CsrfField token={csrfToken ?? null} />
+                  <button type="submit" className="btn btn-ghost btn-sm">
+                    Sign out
+                  </button>
+                </form>
+                <a
+                  href={BILLET_CMS_URL}
+                  className="btn btn-ghost btn-sm nav-product-link"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Billet CMS
+                  <Icon name="external-link" size={14} />
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </div>
             </>
           ) : (
             <a href="/sign-in" className="btn btn-secondary btn-sm">

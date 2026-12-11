@@ -117,6 +117,19 @@
   margin: 0;
 }
 
+/* Sign out and the Billet CMS link, half the row each. */
+[data-component="nav"] .nav-auth-row {
+  display: grid;
+  gap: var(--space-1);
+  grid-template-columns: 1fr 1fr;
+}
+
+[data-component="nav"] .nav-product-link {
+  color: var(--text-muted);
+  gap: 6px;
+  justify-content: flex-end;
+}
+
 [data-component="nav"] .nav-auth form .btn {
   flex: 1;
   justify-content: flex-start;
@@ -320,7 +333,8 @@
     margin-top: var(--space-3);
   }
 
-  [data-variant="app"] .nav-auth form .btn {
+  [data-variant="app"] .nav-auth form .btn,
+  [data-variant="app"] .nav-auth .nav-product-link {
     height: 40px;
   }
 }
