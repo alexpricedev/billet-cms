@@ -134,6 +134,38 @@ describe("rows and the tree", () => {
   });
 });
 
+describe("file rows", () => {
+  const FILE = "33333333-3333-4333-8333-333333333333";
+
+  test("a file row posts its file and becomes a file link, and comes back", () => {
+    const form = new FormData();
+    form.append("rows.0.level", "1");
+    form.append("rows.0.kind", "file");
+    form.append("rows.0.file", FILE);
+    form.append("rows.0.page", PAGE);
+    form.append("rows.0.label", "Price list");
+    const rows = readMenuRows(form);
+    expect(rows).toEqual([
+      {
+        ...blankRow(1),
+        kind: "file",
+        fileId: FILE,
+        pageId: PAGE,
+        label: "Price list",
+      },
+    ]);
+    const built = itemsFromRows(rows, 1);
+    if (!built.ok) throw new Error("rows refused");
+    const { items } = built;
+    expect(items).toEqual([
+      { label: "Price list", link: { type: "file", fileId: FILE } },
+    ]);
+    expect(rowsFromItems(items)).toEqual([
+      { ...blankRow(1), kind: "file", fileId: FILE, label: "Price list" },
+    ]);
+  });
+});
+
 describe("placeIssues", () => {
   const paths = ["items.0", "items.0.children.0", "items.1"];
 

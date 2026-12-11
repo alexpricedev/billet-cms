@@ -2,7 +2,8 @@
  * Reading a published menu, for the site.
  *
  * A menu is stored as the tree an editor built: items that link to a CMS page
- * by id, items that link to a URL, and label-only items that hold children (a
+ * or a CMS file by id, items that link to a URL, and label-only items that
+ * hold children (a
  * dropdown's trigger, a footer column's heading). The site wants something it
  * can draw without knowing any of that, so `getMenu` hands back `MenuEntry`s:
  * an href (or `null` for a label-only heading), the words, whether to open a
@@ -11,7 +12,9 @@
  * Resolving a page link follows the page reader's rule: only a published page
  * has an address on the site, so a link to an unpublished or deleted page
  * drops, and its children go with it. A page link with no label of its own
- * reads as the page's title. A heading left with nothing under it is skipped.
+ * reads as the page's title. A file link reads as the file's current URL, and
+ * as its display name when it has no label; a deleted file drops like a
+ * deleted page. A heading left with nothing under it is skipped.
  *
  * Reads are cached and re-checked against `cms_meta.content_version` like
  * every other reader (`./cache.ts`), and a page's URL or title change bumps that
@@ -29,6 +32,7 @@ import {
   menuContentSchema,
 } from "../fields/definition";
 import { ContentCache, type ReaderCacheOptions } from "./cache";
+import type { CmsFilesReader } from "./files";
 import type { SkipLogger } from "./log";
 
 /** One item of a menu as the site draws it. */
@@ -48,7 +52,7 @@ interface MenuRow {
   content: unknown;
 }
 
-interface LinkedPage {
+interface LinkTarget {
   url: string;
   title: string;
 }
@@ -73,14 +77,27 @@ const linkedPageIds = (
   return into;
 };
 
+/** Every file id the tree links to, once each. */
+const linkedFileIds = (
+  items: readonly MenuItem[],
+  into = new Set<string>(),
+) => {
+  for (const item of items) {
+    if (item.link?.type === "file") into.add(item.link.fileId);
+    linkedFileIds(item.children ?? [], into);
+  }
+  return into;
+};
+
 /** Turn the stored tree into entries, dropping what no longer resolves. */
 const resolveItems = (
   items: readonly MenuItem[],
-  pages: ReadonlyMap<string, LinkedPage>,
+  pages: ReadonlyMap<string, LinkTarget>,
+  files: ReadonlyMap<string, LinkTarget>,
 ): MenuEntry[] => {
   const entries: MenuEntry[] = [];
   for (const item of items) {
-    const children = resolveItems(item.children ?? [], pages);
+    const children = resolveItems(item.children ?? [], pages, files);
     const link = item.link;
     if (link === undefined) {
       // A heading is only worth drawing over something.
@@ -98,11 +115,12 @@ const resolveItems = (
       });
       continue;
     }
-    const page = pages.get(link.pageId);
-    if (page === undefined) continue;
+    const target =
+      link.type === "page" ? pages.get(link.pageId) : files.get(link.fileId);
+    if (target === undefined) continue;
     entries.push({
-      href: page.url,
-      label: item.label ?? page.title,
+      href: target.url,
+      label: item.label ?? target.title,
       newTab: link.newTab === true,
       children,
     });
@@ -123,6 +141,7 @@ export const createMenuReader = (options: {
   sql: SQL;
   onSkip: SkipLogger;
   cache: ReaderCacheOptions;
+  files: CmsFilesReader;
 }): MenuReader => {
   const { sql, onSkip } = options;
 
@@ -165,7 +184,7 @@ export const createMenuReader = (options: {
     const content: MenuContent = parsed.data;
 
     const ids = [...linkedPageIds(content.items)];
-    const pages = new Map<string, LinkedPage>();
+    const pages = new Map<string, LinkTarget>();
     if (ids.length > 0) {
       // One placeholder per id: a bound array would not arrive as a list.
       const placeholders = ids.map((_, index) => `$${index + 1}`).join(", ");
@@ -178,7 +197,12 @@ export const createMenuReader = (options: {
         pages.set(page.id, { url: page.url, title: page.title });
       }
     }
-    return resolveItems(content.items, pages);
+    const files = new Map<string, LinkTarget>();
+    for (const id of linkedFileIds(content.items)) {
+      const file = await options.files.getFile(id);
+      if (file) files.set(id, { url: file.url, title: file.name });
+    }
+    return resolveItems(content.items, pages, files);
   };
 
   const cache = new ContentCache<MenuEntry[]>({

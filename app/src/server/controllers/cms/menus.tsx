@@ -25,6 +25,7 @@ import {
   saveMenuDraft,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
+import { listFileOptions } from "../../services/files";
 import type { SessionContext } from "../../services/sessions";
 import { MenuForm, MenuUnavailable } from "../../templates/cms/menu-form";
 import { MenuHistory } from "../../templates/cms/menu-history";
@@ -64,12 +65,13 @@ const renderMenuForm = async (
     ? await getRevisionById(menu.publishedRevisionId)
     : null;
 
-  const [formCsrfToken, publishCsrfToken, navCsrfToken, pages] =
+  const [formCsrfToken, publishCsrfToken, navCsrfToken, pages, files] =
     await Promise.all([
       createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}`),
       createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}/publish`),
       createCsrfToken(sessionId, "POST", "/auth/logout"),
       listPageOptions(),
+      listFileOptions(),
     ]);
 
   return render(
@@ -81,6 +83,7 @@ const renderMenuForm = async (
       menu={menu}
       rows={rows}
       pages={pages}
+      files={files}
       baseRevisionId={baseRevisionId}
       latestRevisionId={latest?.id ?? null}
       latestRevisionAt={latest?.createdAt ?? null}

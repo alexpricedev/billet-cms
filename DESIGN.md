@@ -346,8 +346,8 @@ recorded there, not a plan step.
   script is for the preview guard only. The image library is the one large dialog (see Image
   picker) and is an exception, not a pattern to copy.
 - **Confirm page:** a delete whose consequences need explaining gets a page of its own that names
-  the thing and what stops resolving (`PageDeleteConfirm`, `MediaDeleteConfirm`), with the
-  committing button as the page's destructive action.
+  the thing and what stops resolving (`PageDeleteConfirm`, `MediaDeleteConfirm`,
+  `FileDeleteConfirm`), with the committing button as the page's destructive action.
 - **Its own page:** a route under `/cms`. Whatever the pattern, the task still works with no bundle,
   except the media library and upload, which say so on the page.
 

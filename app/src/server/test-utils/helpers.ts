@@ -18,7 +18,7 @@ export const cleanupTestData = async (db: SQL): Promise<void> => {
     TRUNCATE TABLE
       cms_mcp_auth_requests, cms_mcp_tokens, cms_mcp_grants, cms_mcp_clients,
       cms_audit, cms_export_tokens,
-      cms_media,
+      cms_media, cms_files,
       cms_redirects, cms_pages, cms_records, cms_collections, cms_tags,
       cms_preview_tokens, cms_handoff_tokens, cms_revisions,
       cms_user_tokens, cms_sessions, cms_user_preferences,

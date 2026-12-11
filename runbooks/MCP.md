@@ -164,12 +164,15 @@ The response is an SSE `data:` line carrying the JSON-RPC result.
 Content is four things. A **slot** is a named piece of shared content
 (`home.hero`, `emails.welcome`), filled by one block type, that the site reads
 wherever it needs it; it belongs to no page and has no preview. A **menu**
-(`header`, `footer`) is a tree of page links, URL links and label-only headings,
+(`header`, `footer`) is a tree of page links, file links, URL links and
+label-only headings,
 no deeper than its declared `depth` and no bigger than its `max`; like a slot it
 has no preview. A **page** is a document created
 against a page type and served at a URL; its page type may declare typed fields
 of its own. A **record** is one entry in a collection (`faqs`, `people`), which
-pages show and `ref` fields point at.
+pages show and `ref` fields point at. Beside the content sit two libraries: the
+**media** library of images and the **files** library of PDFs a link can point
+at.
 
 | Tool | What it does |
 |---|---|
@@ -182,6 +185,11 @@ pages show and `ref` fields point at.
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
 | `update_media` | Change an image's alt text or focal point. Live on the site within a second, with no publish. |
+| `list_files`, `get_file` | The files library (PDFs), by name. `get_file` adds `usedBy`: every page, slot, record and menu whose published content or newest draft links to it. |
+| `upload_file` | Add a PDF from base64 bytes and a filename (and optionally a display `name`); answers with its `fileId` and URL. Only a PDF is taken, read from the bytes. The same bytes again answer with the existing `fileId` and `unchanged: true`. |
+| `replace_file` | Give a file new bytes under the same `fileId`. Every link follows within a second, with no publish; the file gets a new URL. |
+| `rename_file` | Change a file's display name. Its URL and links stay as they are. |
+| `delete_file` | Delete a file. Refused with `reason: "in-use"` and `usedBy` while anything links to it; `force: true` deletes anyway, and is meant for after the person has seen that list. |
 | `get_preview_url` | A 30-minute link that renders a page's draft on the real site. Slots, menus and records have none. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
@@ -218,6 +226,18 @@ server an SSRF probe for whoever holds a grant. The cost is size: a file at the
 and the server's `maxRequestBodySize` are both raised to fit exactly that
 (`MAX_MCP_REQUEST_BODY_BYTES` in `utils/request-body.ts`). It is meant for
 scripts; a model pasting megabytes of base64 into a call is not the use.
+
+**Files and links.** A link stores a file's id, never its URL: a link field or
+a menu item's link is `{type: "file", fileId}`, and a rich text link mark is
+`{type: "link", attrs: {fileId}}` in place of an `href`. The site resolves the
+id to the file's current URL when it reads the content, so `replace_file` moves
+every link at once, and a deleted file's links stop linking (rich text keeps
+its words; a menu item is left out). `upload_file` runs the Files screen's code
+(`createFile`): PDF only, sniffed for `%PDF-`, at most 25 MB, refused with the
+same words. Identical bytes always answer with the file that holds them,
+whichever side uploads them, so the library never holds a duplicate. A link
+field or rich text taking a file needs the site on 0.19.0 or later, whose
+published schemas accept it; a menu does not.
 
 Block types, page types, slots, menus and collections are **read-only**: they come
 from site code published on deploy. The tools edit content against the schema,
@@ -256,12 +276,13 @@ await call("publish_record", { id });
 - The `MCP_DEV_TOKEN` path is one shared credential with no expiry — a
   development seam, not a product. OAuth grants are per-person and revocable at
   `/cms/mcp`.
-- Images only. `upload_media` takes JPEG, PNG and WebP, as the web upload does;
-  PDFs and other file assets have no table or tool yet. Adding them would mean a
-  `cms_files` row and a sibling tool, not a change to this one.
-- `upload_media` carries the file inline as base64, about a third larger than
-  the file. Fine for a script; there is no upload URL to hand a large file to.
-- No delete. Deleting a page or an image stays in the web UI during the spike.
+- Images and PDFs only. `upload_media` takes JPEG, PNG and WebP, as the web
+  upload does, and `upload_file` takes PDF; no other file type has a library.
+- `upload_media` and `upload_file` carry the file inline as base64, about a
+  third larger than the file. Fine for a script; there is no upload URL to hand
+  a large file to.
+- Deleting a page or an image stays in the web UI. A file can be deleted over
+  MCP, refused while it is linked unless the call says `force`.
 - Rich text is the stored ProseMirror JSON. An agent can edit an existing
   document's text nodes reliably; authoring a fresh document from scratch is
   awkward until a Markdown path is added.
@@ -295,6 +316,16 @@ prompts below are the same scenarios phrased for a model.
 | "Upload ./logo.png with no alt text." | Refused by the schema, or "Enter alt text." for blank alt. |
 | "Make a client record with that logo and publish it." | `save_record` with `{mediaId}`, `publish_record`; the site renders the image. |
 | "Change that image's alt text to 'Acme'." | `update_media`; the site's alt changes within a second, with no publish. |
+
+### Files
+
+| Say this | Expected |
+|---|---|
+| "Upload ./price-list.pdf and give me its id." | `upload_file`: a `fileId`, its URL under `files/<id>/1/`. |
+| "Upload ./logo.png renamed to logo.pdf." | Refused: "That file isn't a PDF. Only PDFs can be uploaded." |
+| "Link the footer menu's last item to the price list." | `get_menu`, `save_menu` with `{type: "file", fileId}`, then `publish_menu` if asked. |
+| "Here's this year's price list; put it live everywhere the old one is linked." | `replace_file` with the same `fileId`; no save or publish. The site's links point at `files/<id>/2/…` within a second. |
+| "Delete the old price list." | `delete_file` refused with `usedBy` naming the footer menu; the model asks before calling again with `force: true`. |
 
 ### Validation and page rules
 

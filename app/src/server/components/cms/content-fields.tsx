@@ -6,6 +6,7 @@ import {
 import type { PickerImage } from "../../components/cms/image-picker";
 import type { PageOption } from "../../services/content/pages";
 import type { RecordOptions } from "../../services/content/record-options";
+import type { FileOption } from "../../services/files";
 
 export interface ContentFieldsProps {
   fields: FieldMetadata[];
@@ -14,6 +15,8 @@ export interface ContentFieldsProps {
   errorsByField?: Map<string, FieldError[]>;
   /** The CMS pages a `link` field's picker offers. */
   pages?: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   /** The records a `ref` field's picker offers, keyed by collection. */
   refOptions?: RecordOptions;
   /**
@@ -43,6 +46,7 @@ export const ContentFields = ({
   content,
   errorsByField,
   pages,
+  files,
   refOptions,
   pickerImages,
   uploadCsrfToken,
@@ -62,6 +66,7 @@ export const ContentFields = ({
         idBase={`${idPrefix}-${field.name}`}
         errors={errorsByField?.get(field.name)}
         pages={pages}
+        files={files}
         refOptions={refOptions}
         pickerImages={pickerImages}
         uploadCsrfToken={uploadCsrfToken}

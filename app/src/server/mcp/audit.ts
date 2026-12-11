@@ -64,7 +64,9 @@ const TARGET_KEYS = [
   "revisionId",
   "target",
   "mediaId",
+  "fileId",
   "filename",
+  "force",
 ] as const;
 
 /**
@@ -72,16 +74,21 @@ const TARGET_KEYS = [
  *
  * Deliberately an allowlist: `content` and `blocks` are the bulk of a write and
  * may contain anything an editor typed, which has no place in an audit row —
- * nor has `upload_media`'s base64 `data`. Its `filename` is kept, so the row
- * says which file a script sent.
+ * nor has `upload_media`'s or `upload_file`'s base64 `data`. Its `filename`
+ * is kept, so the row says which file a script sent, and `delete_file`'s
+ * `force`, so it says whether a delete went over the content linking to it.
  */
 export const targetOf = (
   args: Record<string, unknown>,
-): Record<string, string | number> => {
-  const target: Record<string, string | number> = {};
+): Record<string, string | number | boolean> => {
+  const target: Record<string, string | number | boolean> = {};
   for (const key of TARGET_KEYS) {
     const value = args[key];
-    if (typeof value === "string" || typeof value === "number") {
+    if (
+      typeof value === "string" ||
+      typeof value === "number" ||
+      typeof value === "boolean"
+    ) {
       target[key] = value;
     }
   }

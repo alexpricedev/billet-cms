@@ -25,10 +25,10 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.19.0 adds menus: an older CMS has no `cms_menus` to publish them into
-  // and no `menu` revision target, so both sides move together.
-  test("is the version with menus", () => {
-    expect(CONTRACT_VERSION).toBe("0.19.0");
+  // 0.20.0 adds files: an older CMS has no `cms_files` to keep them in, and an
+  // older site's schemas refuse a file link, so both sides move together.
+  test("is the version with files", () => {
+    expect(CONTRACT_VERSION).toBe("0.20.0");
   });
 });
 
@@ -80,6 +80,7 @@ describe("TABLES", () => {
       records: "cms_records",
       tags: "cms_tags",
       menus: "cms_menus",
+      files: "cms_files",
     });
   });
 });

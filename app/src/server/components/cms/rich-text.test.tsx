@@ -67,6 +67,28 @@ describe("RichTextView", () => {
     expect(html).toContain('<a href="https://example.com">link</a>');
   });
 
+  // The stored mark names the file, not an address; the editor draws it with
+  // the stand-in href `cms-form.ts` reads back as the id.
+  test("renders a file link with the editor's stand-in address", () => {
+    const fileId = "33333333-3333-4333-8333-333333333333";
+    const html = render({
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            {
+              type: "text",
+              text: "the report",
+              marks: [{ type: "link", attrs: { fileId } }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(html).toContain(`<a href="#cms-file-${fileId}">the report</a>`);
+  });
+
   test("gives an empty document a paragraph to hold the caret", () => {
     expect(render({ type: "doc", content: [] })).toContain("<p></p>");
   });

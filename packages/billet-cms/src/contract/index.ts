@@ -89,8 +89,14 @@ import { createHash } from "node:crypto";
  * whose content is the `{ items }` tree an editor builds. Like a slot, a menu
  * has no preview. An older CMS has no table to publish menus into, and an
  * older site cannot read one.
+ * 0.20.0 adds files: `cms_files` (the PDFs editors upload, each with a display
+ * name, its current object key and public URL, and a version a replace
+ * increments), and a third kind of link, `{ type: "file", fileId }`, in a
+ * `link()` value, a menu item and a rich text link mark (`attrs.fileId`, with
+ * no `href`). An older CMS has no table to keep files in; an older site's
+ * published schemas refuse a file link, and its readers cannot resolve one.
  */
-export const CONTRACT_VERSION = "0.19.0";
+export const CONTRACT_VERSION = "0.20.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -162,6 +168,24 @@ export const ALLOWED_UPLOAD_TYPES = [
 ] as const;
 
 export type AllowedUploadType = (typeof ALLOWED_UPLOAD_TYPES)[number];
+
+/**
+ * The largest file (a PDF) the CMS accepts, in bytes — 25 MB.
+ *
+ * Separate from the image cap because a file is stored as sent, with nothing
+ * decoded: the cap is about the bucket and the request, not a decoder's
+ * memory, and a long report runs larger than a photograph.
+ */
+export const MAX_FILE_UPLOAD_BYTES = 25 * 1024 * 1024;
+
+/**
+ * The one type of file the CMS stores. It is read from the bytes (`%PDF-`),
+ * never from the browser's claim or the file's extension.
+ */
+export const FILE_CONTENT_TYPE = "application/pdf";
+
+/** The longest display name a file may have, in characters. */
+export const MAX_FILE_NAME_LENGTH = 200;
 
 /**
  * The longest alt text the CMS stores or accepts, in characters.
@@ -268,6 +292,12 @@ export interface MediaVariant {
  * `menus` holds what a deploy publishes for each `menu()` (its label, help,
  * depth and item cap, in declaration order) and a pointer at its published
  * revision. A menu's content is a revision with `target_type = 'menu'`.
+ *
+ * `files` is the files library: one row per uploaded PDF, with its display
+ * name, the name it was uploaded as, and the object key and public URL of its
+ * current bytes. A link stores only the file's id, so a replace (new bytes, a
+ * new key, the same id) moves every link to the new URL without touching a
+ * revision.
  */
 export const TABLES = {
   migrations: "cms_migrations",
@@ -292,6 +322,7 @@ export const TABLES = {
   records: "cms_records",
   tags: "cms_tags",
   menus: "cms_menus",
+  files: "cms_files",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];
@@ -316,8 +347,8 @@ export type TableName = (typeof TABLES)[keyof typeof TABLES];
  *   definition (a block, page type or slot), which changes what the site
  *   renders;
  * - the CMS, on a page or slot publish, a page create / rename / settings change
- *   / delete, a media alt-text or focal-point edit, and a tag create, edit or
- *   delete.
+ *   / delete, a media alt-text or focal-point edit, a tag create, edit or
+ *   delete, and a file upload, replace, rename or delete.
  */
 export const META_KEYS = {
   contractVersion: "contract_version",
@@ -596,17 +627,17 @@ const canonicalJson = (value: unknown): unknown => {
  * database credentials: an admin-created token authenticates the request, and
  * the pull replaces local `cms_` content with what came back. It is one-way —
  * nothing is ever pushed back — and it carries **published content only**:
- * pages, slots, menus, the published revisions those point at, redirects and
- * media rows, and published collection records. Drafts, users, sessions, tokens
+ * pages, slots, menus, the published revisions those point at, redirects,
+ * media and file rows, and published collection records. Drafts, users, sessions, tokens
  * and definitions are never in it.
  *
  * The shape is fixed here rather than in either service so the CMS's writer and
  * the pull's reader cannot drift. Every field is camelCase and every timestamp
  * an ISO-8601 string, because JSON has no dates.
  *
- * Images are exported as their stored rows, whose rendition URLs point at the
- * production bucket, so a pulled site keeps serving production images without
- * copying a byte.
+ * Images and files are exported as their stored rows, whose URLs point at the
+ * production bucket, so a pulled site keeps serving production images and
+ * files without copying a byte.
  */
 export const EXPORT_FORMAT = "billet-cms/export";
 
@@ -614,10 +645,11 @@ export const EXPORT_FORMAT = "billet-cms/export";
  * Version 2 added `records`: a collection's published records travel with the
  * pages and slots that show them. Version 3 added `tags`, which records' tag
  * fields point at by id. Version 4 added `menus`, with their published
- * revisions among the others. An older document is refused by a pull, which is
- * also refused on the contract version it carries.
+ * revisions among the others. Version 5 added `files`, which file links point
+ * at by id. An older document is refused by a pull, which is also refused on
+ * the contract version it carries.
  */
-export const EXPORT_FORMAT_VERSION = 4;
+export const EXPORT_FORMAT_VERSION = 5;
 
 /** A `cms_media` row, as the export carries it. */
 export interface ExportedMedia {
@@ -632,6 +664,21 @@ export interface ExportedMedia {
   focalY: number;
   variants: MediaVariant[];
   /** ISO-8601, so the document survives JSON. */
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A `cms_files` row, as the export carries it. Every file is exported. */
+export interface ExportedFile {
+  id: string;
+  name: string;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+  contentSha256: string;
+  objectKey: string;
+  url: string;
+  version: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -741,13 +788,14 @@ export interface CmsExport {
   revisions: ExportedRevision[];
   redirects: ExportedRedirect[];
   media: ExportedMedia[];
+  files: ExportedFile[];
 }
 
 /**
  * Read a value that claims to be an export document, or `null`.
  *
  * Deliberately shallow: it proves the envelope — the format marker, the version
- * and the eight arrays — so a pull fails with a clear message on a wrong URL, an
+ * and the nine arrays — so a pull fails with a clear message on a wrong URL, an
  * HTML error page or an incompatible CMS, without re-validating every row (the
  * CMS wrote those). A caller that gets `null` should report the URL it fetched,
  * not the value.
@@ -766,6 +814,7 @@ export const asCmsExport = (value: unknown): CmsExport | null => {
     "revisions",
     "redirects",
     "media",
+    "files",
   ] as const;
   if (!arrays.every((key) => Array.isArray(record[key]))) return null;
   return value as CmsExport;

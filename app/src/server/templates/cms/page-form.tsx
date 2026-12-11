@@ -23,6 +23,7 @@ import type {
   UnavailableBlock,
 } from "../../services/content";
 import { normalisePageUrl } from "../../services/content/pages";
+import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { blockLabel } from "../../utils/block-title";
@@ -72,6 +73,8 @@ export interface PageFormProps {
   /** When the live revision was saved, for the status line. */
   publishedRevisionAt: Date | null;
   pages: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files: FileOption[];
   /**
    * The uploads the page's `image` fields currently reference, keyed by media
    * id. One map serves every block, list row and slot field on the form.
@@ -278,6 +281,7 @@ export const PageForm = ({
   publishedRevisionId,
   publishedRevisionAt,
   pages,
+  files,
   pickerImages,
   socialImage,
   uploadCsrfToken,
@@ -535,6 +539,7 @@ export const PageForm = ({
                     content={pageFields ?? {}}
                     errorsByField={pageFieldErrors}
                     pages={pages}
+                    files={files}
                     pickerImages={pickerImages}
                     refOptions={refOptions}
                     uploadCsrfToken={uploadCsrfToken}
@@ -559,6 +564,7 @@ export const PageForm = ({
                     errorsByBlock={blockErrors}
                     alertsByBlock={blockAlerts}
                     pages={pages}
+                    files={files}
                     pickerImages={pickerImages}
                     refOptions={refOptions}
                     uploadCsrfToken={uploadCsrfToken}

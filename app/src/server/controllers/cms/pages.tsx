@@ -37,6 +37,7 @@ import {
   savePage,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
+import { listFileOptions } from "../../services/files";
 import { getMediaById, listPickerImages } from "../../services/media";
 import type { SessionContext } from "../../services/sessions";
 import { pickerOptionJson } from "../../templates/cms/media";
@@ -301,15 +302,23 @@ export const renderPageForm = async (
     ? (extras.settings.socialImageId ?? null)
     : page.socialImageId;
 
-  const [blockTypes, pageTypes, pages, pickerMedia, latest, socialImage] =
-    await Promise.all([
-      listBlockTypes(),
-      listPageTypes(),
-      listPageOptions(),
-      listPickerImages(pageContent),
-      getLatestRevision("page", page.id),
-      pickerImageFor(socialImageId),
-    ]);
+  const [
+    blockTypes,
+    pageTypes,
+    pages,
+    files,
+    pickerMedia,
+    latest,
+    socialImage,
+  ] = await Promise.all([
+    listBlockTypes(),
+    listPageTypes(),
+    listPageOptions(),
+    listFileOptions(),
+    listPickerImages(pageContent),
+    getLatestRevision("page", page.id),
+    pickerImageFor(socialImageId),
+  ]);
 
   // Each image field draws its closed picker from the upload the stored content
   // names. A map rather than a per-field read: a gallery's rows share one read,
@@ -412,6 +421,7 @@ export const renderPageForm = async (
       publishedRevisionId={page.publishedRevisionId}
       publishedRevisionAt={published?.createdAt ?? null}
       pages={pages}
+      files={files}
       pickerImages={pickerImages}
       socialImage={socialImage}
       uploadCsrfToken={uploadCsrfToken}

@@ -769,7 +769,7 @@ export const registerWriteTools = (
     {
       title: "Save menu draft",
       description:
-        "Save a draft of one menu's items. This does NOT publish: the site keeps showing the published menu until publish_menu. Menus have no preview. Pass the baseRevisionId get_menu returned; a stale one is refused rather than overwriting someone else's work. items replaces the whole tree: each item is {label?, link?, children?}, a link is {type: \"page\", pageId, newTab?} or {type: \"url\", url, newTab?}. A page link without a label shows the page's title; a URL link and an item without a link (a heading over its children) need a label. The tree may go no deeper than the menu's depth and hold no more than its max items, counting every level.",
+        'Save a draft of one menu\'s items. This does NOT publish: the site keeps showing the published menu until publish_menu. Menus have no preview. Pass the baseRevisionId get_menu returned; a stale one is refused rather than overwriting someone else\'s work. items replaces the whole tree: each item is {label?, link?, children?}, a link is {type: "page", pageId, newTab?}, {type: "file", fileId, newTab?} (a PDF from list_files) or {type: "url", url, newTab?}. A page link without a label shows the page\'s title and a file link the file\'s name; a URL link and an item without a link (a heading over its children) need a label. The tree may go no deeper than the menu\'s depth and hold no more than its max items, counting every level.',
       inputSchema: z.object({
         menu: z.string().min(1).describe("Menu name, e.g. header."),
         baseRevisionId: z

@@ -184,15 +184,18 @@ const valueAtPath = (content: unknown, path: (string | number)[]): unknown => {
   return current;
 };
 
-/** True when a value is a page-mode link that hasn't chosen a page yet. */
-const isUnchosenPageLink = (value: unknown): boolean => {
+/**
+ * True when a value is a page-mode (or file-mode) link that hasn't chosen its
+ * page (or file) yet.
+ */
+const isUnchosenLink = (value: unknown, type: "page" | "file"): boolean => {
   if (typeof value !== "object" || value === null) return false;
   const record = value as Record<string, unknown>;
-  if (record.type !== "page") return false;
-  const pageId = record.pageId;
-  // A missing `pageId`, or one left as an empty string, is "no page chosen yet".
-  // A *malformed* non-empty id is a different problem and keeps its own message.
-  return pageId === undefined || pageId === null || pageId === "";
+  if (record.type !== type) return false;
+  const id = record[type === "page" ? "pageId" : "fileId"];
+  // A missing id, or one left as an empty string, is "nothing chosen yet". A
+  // *malformed* non-empty id is a different problem and keeps its own message.
+  return id === undefined || id === null || id === "";
 };
 
 /**
@@ -264,9 +267,11 @@ export const formatIssues = (
     const message =
       url !== null
         ? linkDestinationMessage(url)
-        : last === "pageId" && isUnchosenPageLink(parent)
+        : last === "pageId" && isUnchosenLink(parent, "page")
           ? "Choose a page."
-          : plainMessage(issue.message);
+          : last === "fileId" && isUnchosenLink(parent, "file")
+            ? "Choose a file."
+            : plainMessage(issue.message);
     return { path, message };
   });
 

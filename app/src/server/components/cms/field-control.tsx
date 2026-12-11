@@ -14,6 +14,7 @@ import {
   type RecordOptions,
   TAG_OPTIONS_KEY,
 } from "../../services/content/record-options";
+import type { FileOption } from "../../services/files";
 import { Icon } from "../icons";
 import { ImagePicker, type PickerImage } from "./image-picker";
 import { RichTextView } from "./rich-text";
@@ -101,6 +102,8 @@ export interface FieldControlProps {
   inGroup?: boolean;
   /** The CMS pages a `link` field may point at, for the internal-link picker. */
   pages?: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   /** The records a `ref` field may point at, keyed by collection name. */
   refOptions?: RecordOptions;
   /**
@@ -263,13 +266,14 @@ const partErrors = (
       error.path.endsWith(`.${fieldName}.${part}`),
   );
 
-/** The four destinations a link field offers, in the switch's order. */
-const LINK_TYPES = ["url", "page", "email", "phone"] as const;
+/** The five destinations a link field offers, in the switch's order. */
+const LINK_TYPES = ["url", "page", "file", "email", "phone"] as const;
 type LinkType = (typeof LINK_TYPES)[number];
 
 const LINK_TYPE_LABELS: Record<LinkType, string> = {
   url: "URL",
   page: "Page",
+  file: "File",
   email: "Email",
   phone: "Phone",
 };
@@ -277,8 +281,9 @@ const LINK_TYPE_LABELS: Record<LinkType, string> = {
 /**
  * The paths each kind draws inside the shared 14px line icon.
  *
- * The four share every svg attribute, so only the shapes differ; `url` is the
- * globe, `page` a document, `email` an envelope and `phone` a handset.
+ * The five share every svg attribute, so only the shapes differ; `url` is the
+ * globe, `page` a document, `file` a document with a download arrow, `email`
+ * an envelope and `phone` a handset.
  */
 const LINK_TYPE_PATHS: Record<LinkType, JSX.Element> = {
   url: (
@@ -292,6 +297,13 @@ const LINK_TYPE_PATHS: Record<LinkType, JSX.Element> = {
     <>
       <path d="M4 2.5h5l3 3v8H4z" />
       <path d="M9 2.5v3h3" />
+    </>
+  ),
+  file: (
+    <>
+      <path d="M4 2.5h5l3 3v8H4z" />
+      <path d="M8 7v4.5" />
+      <path d="m6.2 9.8 1.8 1.8 1.8-1.8" />
     </>
   ),
   email: (
@@ -331,11 +343,14 @@ export const LinkTypeIcon = ({ kind }: { kind: LinkType }): JSX.Element => (
  * One destination wrapper: the visually hidden label, its type icon, the
  * control, and the error list when this is the selected type and it has one.
  *
- * Four destinations share this markup, so the wiring lives here rather than
+ * Five destinations share this markup, so the wiring lives here rather than
  * being repeated per control; `active` is what decides whether the error list
  * is rendered under a destination the editor can currently see.
  */
 const pageText = (page: PageOption): string => `${page.title} (${page.url})`;
+
+const fileText = (file: FileOption): string =>
+  `${file.name} (${file.filename})`;
 
 /**
  * A select's options again, as a search box over a list: a ref to 150 FAQs or
@@ -444,7 +459,13 @@ const LinkDestination = ({
   </div>
 );
 
-const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
+const RichTextToolbar = ({
+  editorId,
+  files,
+}: {
+  editorId?: string;
+  files?: FileOption[];
+}): JSX.Element => (
   <div
     className="cms-rte-toolbar"
     role="toolbar"
@@ -515,6 +536,25 @@ const RichTextToolbar = ({ editorId }: { editorId?: string }): JSX.Element => (
     >
       <Icon name="link" />
     </button>
+    {/* Links the selected words to a file. A rich text file link stores the
+        file's id and the site reads it with the file's current URL, so a
+        pasted URL would break on the next replace; this is the way to make
+        one. Like the rest of the toolbar it needs the editor script. */}
+    {files && files.length > 0 && (
+      <select
+        className="cms-rte-file"
+        data-rich-file
+        aria-label="Link to a file"
+        title="Link the selected words to a file"
+      >
+        <option value="">File…</option>
+        {files.map((file) => (
+          <option key={file.id} value={file.id}>
+            {file.name}
+          </option>
+        ))}
+      </select>
+    )}
   </div>
 );
 
@@ -548,6 +588,7 @@ const ListItemControl = ({
   nameScope,
   placeholder = false,
   pages,
+  files,
   refOptions,
   pickerImages,
   uploadCsrfToken,
@@ -565,6 +606,8 @@ const ListItemControl = ({
    */
   placeholder?: boolean;
   pages?: PageOption[];
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   refOptions?: RecordOptions;
   pickerImages?: Map<string, PickerImage>;
   uploadCsrfToken: string;
@@ -583,6 +626,7 @@ const ListItemControl = ({
       labelOverride={listLabel}
       nameScope={nameScope}
       pages={pages}
+      files={files}
       refOptions={refOptions}
       pickerImages={pickerImages}
       uploadCsrfToken={uploadCsrfToken}
@@ -650,6 +694,7 @@ export const FieldControl = ({
   nameScope,
   inGroup = false,
   pages,
+  files,
   refOptions,
   pickerImages,
   uploadCsrfToken,
@@ -773,7 +818,7 @@ export const FieldControl = ({
               <FieldLabelText field={field} inGroup={inGroup} />
             </legend>
           )}
-          <RichTextToolbar editorId={controlId} />
+          <RichTextToolbar editorId={controlId} files={files} />
           {/* biome-ignore lint/a11y/useSemanticElements: a rich text editor is a contenteditable document, not a single-line input or a textarea */}
           <div
             className="cms-rich-text"
@@ -1041,11 +1086,13 @@ export const FieldControl = ({
       const type: LinkType =
         link.type === "page"
           ? "page"
-          : lowerUrl.startsWith("mailto:")
-            ? "email"
-            : lowerUrl.startsWith("tel:")
-              ? "phone"
-              : "url";
+          : link.type === "file"
+            ? "file"
+            : lowerUrl.startsWith("mailto:")
+              ? "email"
+              : lowerUrl.startsWith("tel:")
+                ? "phone"
+                : "url";
 
       // Errors arrive with the whole dotted path (`cta.url`), so each control
       // takes the message that names it. Anything else — a whole-link issue, or
@@ -1056,7 +1103,8 @@ export const FieldControl = ({
       // only its key counts as "known". An error on the other one — a `pageId`
       // failure on a url-rendered link, say — has no visible control of its own
       // and falls through to the container rather than disappearing.
-      const activeDestination = type === "page" ? "pageId" : "url";
+      const activeDestination =
+        type === "page" ? "pageId" : type === "file" ? "fileId" : "url";
       const destinationErrors = partErrors(
         errors,
         field.name,
@@ -1073,7 +1121,7 @@ export const FieldControl = ({
       const titleErrorId = idFor("title-error");
       const destinationErrorId = idFor("destination-error");
       const titleHelpId = idFor("title-help");
-      // Radio `name` groups the four options into one control. A row has no
+      // Radio `name` groups the five options into one control. A row has no
       // stable id, so the list hands it a `nameScope` that differs per row —
       // share the name and picking a type in one row unchecks it in the next.
       // If neither is there (a control rendered outside `ContentFields`, as a
@@ -1094,6 +1142,12 @@ export const FieldControl = ({
         (option) => option.id === link.pageId,
       );
       const pageInvalid = type === "page" && destinationErrors.length > 0;
+      const chosenFile = (files ?? []).find(
+        (option) => option.id === link.fileId,
+      );
+      const fileMissing =
+        type === "file" && asString(link.fileId) !== "" && !chosenFile;
+      const fileInvalid = type === "file" && destinationErrors.length > 0;
 
       return (
         <fieldset
@@ -1234,6 +1288,63 @@ export const FieldControl = ({
                   }))}
                   invalid={pageInvalid}
                   describedBy={pageInvalid ? destinationErrorId : undefined}
+                />
+              </div>
+            </LinkDestination>
+
+            <LinkDestination
+              kind="file"
+              label="File"
+              htmlFor={idFor("file")}
+              active={type === "file"}
+              errors={destinationErrors}
+              errorId={destinationErrorId}
+            >
+              <div className="cms-pick" data-pick>
+                <select
+                  id={idFor("file")}
+                  data-link-file
+                  aria-label={controlId ? undefined : "File"}
+                  {...destinationAria("file")}
+                >
+                  <option value="" selected={!link.fileId}>
+                    Choose a file…
+                  </option>
+                  {/* The link stores the file's id, so a replace changes the
+                    URL it resolves to without touching the saved content. A
+                    deleted file stays chosen and named, and the site drops
+                    the link. */}
+                  {fileMissing && (
+                    <option value={asString(link.fileId)} selected>
+                      A deleted file
+                    </option>
+                  )}
+                  {(files ?? []).map((option) => (
+                    <option
+                      key={option.id}
+                      value={option.id}
+                      selected={option.id === link.fileId}
+                    >
+                      {fileText(option)}
+                    </option>
+                  ))}
+                </select>
+                <SearchPick
+                  label="File"
+                  query={
+                    fileMissing
+                      ? "A deleted file"
+                      : chosenFile
+                        ? fileText(chosenFile)
+                        : ""
+                  }
+                  options={(files ?? []).map((option) => ({
+                    value: option.id,
+                    text: fileText(option),
+                    selected: option.id === link.fileId,
+                  }))}
+                  invalid={fileInvalid}
+                  describedBy={fileInvalid ? destinationErrorId : undefined}
                 />
               </div>
             </LinkDestination>
@@ -1645,6 +1756,7 @@ export const FieldControl = ({
             nameScope={nameScope}
             inGroup={inGroup}
             pages={pages}
+            files={files}
             refOptions={refOptions}
             pickerImages={pickerImages}
             uploadCsrfToken={uploadCsrfToken}
@@ -1788,6 +1900,7 @@ export const FieldControl = ({
                       : undefined
                 }
                 pages={pages}
+                files={files}
                 refOptions={refOptions}
                 pickerImages={pickerImages}
                 uploadCsrfToken={uploadCsrfToken}
@@ -1863,6 +1976,7 @@ export const FieldControl = ({
                 nameScope={`${scopeBase}-${itemField.name}-${index}`}
                 placeholder={items.length === 0}
                 pages={pages}
+                files={files}
                 refOptions={refOptions}
                 pickerImages={pickerImages}
                 uploadCsrfToken={uploadCsrfToken}
@@ -1878,6 +1992,7 @@ export const FieldControl = ({
               listLabel={listLabel}
               nameScope={`${scopeBase}-${itemField.name}-template`}
               pages={pages}
+              files={files}
               refOptions={refOptions}
               pickerImages={pickerImages}
               uploadCsrfToken={uploadCsrfToken}

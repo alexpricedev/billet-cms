@@ -3,13 +3,15 @@
  *
  * One server instance per HTTP request; the factory receives the verified
  * `AuthInfo` and hands the resolved CMS identity to every tool. Nothing here
- * touches the database directly — the tools call `services/content` and
- * `services/media`, the same functions the CMS's forms call.
+ * touches the database directly — the tools call `services/content`,
+ * `services/media` and `services/files`, the same functions the CMS's forms
+ * call.
  */
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { SITE_NAME } from "../services/seo";
 import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
 import { actorFromAuthInfo } from "./auth";
+import { registerFileTools } from "./tools/files";
 import { registerMediaTools } from "./tools/media";
 import { registerReadTools } from "./tools/read";
 import { registerRecordTools } from "./tools/records";
@@ -19,7 +21,7 @@ import { registerWriteTools } from "./tools/write";
 const INSTRUCTIONS = `${SITE_NAME} holds four kinds of content, and the tags records carry:
 - slots: fixed places in the site's templates (for example home.hero), each filled by one block type.
 - menus: the site's navigation (for example header), each a tree of page links,
-  URL links and label-only headings. list_menus, get_menu, save_menu, publish_menu.
+  file links, URL links and label-only headings. list_menus, get_menu, save_menu, publish_menu.
 - pages: documents an editor creates against a page type, served at a URL. A page
   type may declare typed fields of its own; they are saved under fields with save_page.
 - records: entries in a collection (for example faqs or people) that pages show
@@ -43,7 +45,13 @@ are read-only: they come from the site's code, not from the CMS.
 Image fields take {mediaId, alt?}; get ids from list_media, or add an image with
 upload_media (base64 bytes and alt text), which answers with its mediaId. A rich text field
 takes a stored document; read the field tree first, and prefer keeping the
-existing document's shape when editing a part of it.`;
+existing document's shape when editing a part of it.
+
+Files are PDFs a link can point at: list_files for ids, upload_file (base64 bytes) to add
+one. A link field or menu link takes {type: "file", fileId}; a rich text link mark takes
+{type: "link", attrs: {fileId}} instead of an href. Links store the id, so replace_file
+puts a new version behind every link at once, live within about a second with no publish.
+delete_file refuses while content links to the file; show the person what does first.`;
 
 export const mcpHandler = createMcpHandler(
   ({ authInfo }) => {
@@ -58,10 +66,12 @@ export const mcpHandler = createMcpHandler(
     registerRecordTools(server, actor);
     registerTagTools(server, actor);
     registerMediaTools(server, actor);
+    registerFileTools(server, actor);
 
     return server;
   },
-  // The SDK's own 4 MiB default would refuse an upload_media call carrying any
-  // image over about 3 MB; the server-wide cap still applies first.
+  // The SDK's own 4 MiB default would refuse an upload_media or upload_file
+  // call carrying anything over about 3 MB; the server-wide cap still applies
+  // first.
   { legacy: "stateless", maxRequestBodySize: MAX_MCP_REQUEST_BODY_BYTES },
 );

@@ -165,6 +165,16 @@ const seed = async (actorId: string): Promise<Inserted> => {
     VALUES ('/old-about', ${pageId})
   `;
 
+  // A file the library holds, linked or not: the library travels whole, since
+  // a link names a file by id and a pulled draft may name any of them.
+  await db`
+    INSERT INTO cms_files (name, filename, content_type, byte_size,
+      content_sha256, object_key, url, version)
+    VALUES ('Price list', 'price-list.pdf', 'application/pdf', 2048,
+      ${"c".repeat(64)}, 'files/x/3/price-list.pdf',
+      'https://bucket.example/files/x/3/price-list.pdf', 3)
+  `;
+
   return {
     slotId,
     pageId,
@@ -190,7 +200,7 @@ describe("export document", () => {
 
     // Envelope.
     expect(document.format).toBe("billet-cms/export");
-    expect(document.version).toBe(4);
+    expect(document.version).toBe(5);
     // The constant, not a literal: the assertion is that the export stamps the
     // contract it was written against, and pinning the number here only means
     // a bump fails a test about something else.
@@ -201,6 +211,7 @@ describe("export document", () => {
       "contentVersion",
       "contractVersion",
       "exportedAt",
+      "files",
       "format",
       "media",
       "menus",
@@ -245,6 +256,17 @@ describe("export document", () => {
     expect(document.media[0].variants[0].fallbackUrl).toBe(
       "https://bucket.example/media/x/960.jpg",
     );
+
+    // Files ride along with their version and their bucket URL.
+    expect(document.files).toEqual([
+      expect.objectContaining({
+        name: "Price list",
+        filename: "price-list.pdf",
+        byteSize: 2048,
+        version: 3,
+        url: "https://bucket.example/files/x/3/price-list.pdf",
+      }),
+    ]);
   });
 
   test("carries published records and their revisions, never a draft record", async () => {

@@ -12,6 +12,7 @@ import type {
   RevisionConflict,
   SlotRecord,
 } from "../../services/content";
+import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
@@ -48,6 +49,8 @@ export interface SlotFormProps {
   pickerImages: Map<string, PickerImage>;
   /** The records a `ref` field offers, keyed by collection name. */
   refOptions?: RecordOptions;
+  /** The files a `link` field and a rich text link may point at. */
+  files?: FileOption[];
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
   uploadCsrfToken: string;
   errors?: FieldIssue[];
@@ -80,6 +83,7 @@ export const SlotForm = ({
   removedFieldNames,
   pickerImages,
   refOptions,
+  files,
   uploadCsrfToken,
   errors,
   conflict,
@@ -261,6 +265,7 @@ export const SlotForm = ({
           errorsByField={errorsByField}
           pickerImages={pickerImages}
           refOptions={refOptions}
+          files={files}
           uploadCsrfToken={uploadCsrfToken}
         />
       </form>

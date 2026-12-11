@@ -78,10 +78,10 @@ src/
 │   │   ├── app/            # Origin landing page, robots/sitemap/llms/security.txt
 │   │   ├── api/            # Stats endpoint, request guard
 │   │   ├── auth/           # Sign-in handoff, /handoff, account, logout
-│   │   └── cms/            # The CMS surface: pages, slots, menus, media, export tokens
+│   │   └── cms/            # The CMS surface: pages, slots, menus, media, files, export tokens
 │   ├── templates/          # Full-page JSX templates (incl. templates/cms/)
 │   ├── components/         # Reusable server JSX
-│   ├── services/           # Content, media, export, handoff, sessions, auth
+│   ├── services/           # Content, media, files, export, handoff, sessions, auth
 │   ├── middleware/         # Auth, CSRF, rate limiting
 │   └── database/           # Migrations and CLI
 │

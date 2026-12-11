@@ -401,8 +401,9 @@ export const publishMenu = async (
 };
 
 /**
- * A menu revision in one line: its top-level items' words, a page link with no
- * words of its own reading as the page's title, as it does on the site.
+ * A menu revision in one line: its top-level items' words, a page or file link
+ * with no words of its own reading as the page's title or the file's name, as
+ * it does on the site.
  */
 const menuExcerpt = (
   content: Record<string, unknown>,
@@ -412,7 +413,11 @@ const menuExcerpt = (
     menuItemsOf(content).map(
       (item) =>
         item.label ??
-        (item.link?.type === "page" ? titles.get(item.link.pageId) : null),
+        (item.link?.type === "page"
+          ? titles.get(item.link.pageId)
+          : item.link?.type === "file"
+            ? titles.get(item.link.fileId)
+            : null),
     ),
   );
 
@@ -424,17 +429,21 @@ export const listMenuHistory = async (
   const before = options.before ?? null;
   const { rows, hasOlder } = await readRevisionHistory("menu", menu.id, before);
 
-  // The titles of every page a top-level link names, in one read for the page
-  // of revisions rather than one per row.
+  // The titles of every page and file a top-level link names, in one read for
+  // the page of revisions rather than one per row. Ids are UUIDs on both
+  // tables, so one map holds both.
   const pageIds = new Set<string>();
+  const fileIds = new Set<string>();
   for (const row of rows) {
     for (const item of menuItemsOf(row.content)) {
-      if (
-        item.label === undefined &&
-        item.link?.type === "page" &&
-        UUID_PATTERN.test(item.link.pageId)
-      ) {
+      if (item.label !== undefined) continue;
+      if (item.link?.type === "page" && UUID_PATTERN.test(item.link.pageId)) {
         pageIds.add(item.link.pageId);
+      } else if (
+        item.link?.type === "file" &&
+        UUID_PATTERN.test(item.link.fileId)
+      ) {
+        fileIds.add(item.link.fileId);
       }
     }
   }
@@ -444,7 +453,16 @@ export const listMenuHistory = async (
           SELECT id, title FROM cms_pages WHERE id IN ${inList([...pageIds])}
         `) as { id: string; title: string }[])
       : [];
-  const titles = new Map(pages.map((page) => [page.id, page.title]));
+  const files =
+    fileIds.size > 0
+      ? ((await db`
+          SELECT id, name AS title FROM cms_files
+          WHERE id IN ${inList([...fileIds])}
+        `) as { id: string; title: string }[])
+      : [];
+  const titles = new Map(
+    [...pages, ...files].map((target) => [target.id, target.title]),
+  );
 
   return {
     revisions: summariseHistory(

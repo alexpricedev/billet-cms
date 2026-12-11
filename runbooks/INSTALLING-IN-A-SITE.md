@@ -390,9 +390,48 @@ Add a `feature` case to the dispatcher from step 4, awaiting this function;
 `hero` keeps its own synchronous render.
 
 Links work the same way: `resolveLink(link)` on the pages reader returns the
-current href, or `null` when the target page is gone. The catch-all's render
-function is async (step 4), so these reads can be awaited per block; a slot's
-template awaits them before it composes the markup.
+current href, or `null` when the target page or file is gone. The catch-all's
+render function is async (step 4), so these reads can be awaited per block; a
+slot's template awaits them before it composes the markup.
+
+### Files
+
+Editors upload PDFs on the CMS's **Files** screen (or with the MCP
+`upload_file` tool) and link to them like pages: a `link()` field takes
+`{ type: "file", fileId }`, a rich text link can pick a file, and a menu item
+can point at one. Content stores the file's id, never its URL, because a
+replace gives the file new bytes under a new key; the readers resolve the id
+when they read:
+
+- `resolveLink(link)` answers a file link with the file's current URL.
+- `getSlot`, `getPage`/`renderPage`, `getRecords` and the record reads return
+  rich text whose file links already carry `attrs.href`, so `renderRichText`
+  needs nothing extra. A link to a deleted file loses its link and keeps its
+  words.
+- `getMenu` resolves a file item to `{ href: <url>, label: <its label or the
+  file's name> }`, and leaves out an item whose file is gone.
+
+A template that wants a file directly reads it with the same cache:
+
+```ts
+import { getFile, getFileByName, listFiles } from "@alexpricedev/billet-cms/server";
+
+const file = await getFileByName(db, "price-list.pdf"); // case ignored
+// { id, name, filename, url, contentType, size, updatedAt } or null
+const sameFile = await getFile(db, file.id);
+const all = await listFiles(db); // by display name
+```
+
+`getFileByName` matches the name the file was uploaded (or last replaced) as,
+which is how a site that used to serve PDFs itself can answer its old
+addresses: look the requested filename up and redirect to `file.url`, so the
+document is served from the bucket and a replace in the CMS is picked up
+without a deploy. When two files share a filename, the one changed most
+recently answers.
+
+PDFs are served from the media bucket under `files/<id>/<version>/<name>.pdf`
+with the type `application/pdf`, so the browser opens them inline. A link
+navigates rather than embeds, so the site's CSP needs no change for them.
 
 **Preview on a page you render yourself.** Read the access once per request and
 pass it to each slot:
@@ -668,10 +707,12 @@ produce a malformed header, and an unset or unparseable value contributes
 nothing rather than breaking the policy. The CMS does the same thing for its own
 policy, in `app/src/server/utils/security-headers.ts`.
 
-Set `Cache-Control: public, max-age=31536000, immutable` on `media/*` as a
-bucket rule. Object keys carry a UUID per upload and are never rewritten, so a
-cached image can never go stale. Deleting an image removes the object but does
-not purge a CDN edge; purge `media/<id>/…` by hand when a deletion has to take
+Set `Cache-Control: public, max-age=31536000, immutable` on `media/*` and
+`files/*` as a bucket rule. Object keys carry a UUID per upload, and a file's
+also its version, and are never rewritten, so a cached image or PDF can never
+go stale: a replaced file moves to a new key and every link follows it.
+Deleting an image or a file removes the object but does not purge a CDN edge;
+purge `media/<id>/…` or `files/<id>/…` by hand when a deletion has to take
 effect immediately.
 
 ## 9. Environment
@@ -729,9 +770,9 @@ CMS_EXPORT_TOKEN=… bun run cms:pull --from https://cms.example.com
 ```
 
 It replaces local `cms_` content with the CMS's published content — pages, slots,
-menus, collection records, tags, published revisions, redirects and media rows. It is one-way, carries published
-content only (no drafts, users, sessions or tokens), keeps production image
-URLs, and refuses to run under `NODE_ENV=production`. Because it replaces local
+menus, collection records, tags, published revisions, redirects, media rows and
+files. It is one-way, carries published content only (no drafts, users,
+sessions or tokens), keeps production image and file URLs, and refuses to run under `NODE_ENV=production`. Because it replaces local
 content wholesale, local drafts are discarded.
 
 Add the script to the site's `package.json`:

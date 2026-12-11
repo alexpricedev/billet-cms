@@ -9,6 +9,7 @@
 
 export * from "../preview";
 export * from "./cache";
+export * from "./files";
 export * from "./log";
 export * from "./media";
 export * from "./menus";

@@ -8,8 +8,9 @@
  *
  * Every link owes its own Button text, wherever it sits — at the top level of a
  * block, inside a list item, or inside a group. A link with no destination is
- * not "filled in" — a page-mode link with no page chosen yet is what the editor
- * keeps so a failed save does not lose the mode — so it is never asked for text.
+ * not "filled in" — a page-mode (or file-mode) link with nothing chosen yet is
+ * what the editor keeps so a failed save does not lose the mode — so it is
+ * never asked for text.
  */
 import type { FieldMetadata } from "../contract";
 
@@ -25,7 +26,8 @@ export interface LinkTextIssue {
 
 /**
  * True when a value is a link that names a destination, so its Button text is
- * needed. A page link with no page chosen yet, or a malformed value, is not.
+ * needed. A page or file link with nothing chosen yet, or a malformed value, is
+ * not.
  */
 const hasLinkDestination = (
   value: unknown,
@@ -39,6 +41,9 @@ const hasLinkDestination = (
   }
   if (record.type === "page") {
     return typeof record.pageId === "string" && record.pageId !== "";
+  }
+  if (record.type === "file") {
+    return typeof record.fileId === "string" && record.fileId !== "";
   }
   return false;
 };

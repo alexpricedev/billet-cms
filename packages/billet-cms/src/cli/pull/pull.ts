@@ -52,6 +52,7 @@ export interface PullSummary {
   revisions: number;
   redirects: number;
   media: number;
+  files: number;
   /** The local `cms_meta.content_version` after the pull. */
   contentVersion: number;
 }
@@ -114,8 +115,8 @@ const bumpContentVersion = async (sql: SQL): Promise<number> => {
  * Children before parents on the way in and the reverse on the way out: the
  * deletes go redirects → pages/slots/menus/records → revisions → media so no
  * foreign key is violated, and the inserts go media/revisions →
- * pages/slots/menus/records → redirects. Tags are replaced too, since records
- * point at them by id. Local collections are left alone: like block and page
+ * pages/slots/menus/records → redirects. Tags and files are replaced too,
+ * since records and links point at them by id. Local collections are left alone: like block and page
  * types, they come from the local deploy.
  */
 export const applyExport = async (
@@ -135,6 +136,7 @@ export const applyExport = async (
     await tx`DELETE FROM cms_tags`;
     await tx`DELETE FROM cms_revisions`;
     await tx`DELETE FROM cms_media`;
+    await tx`DELETE FROM cms_files`;
 
     for (const media of document.media) {
       await tx`
@@ -146,6 +148,22 @@ export const applyExport = async (
           ${media.byteSize}, ${media.width}, ${media.height}, ${media.alt},
           ${media.focalX}, ${media.focalY}, ${media.variants},
           ${new Date(media.createdAt)}, ${new Date(media.updatedAt)}
+        )
+      `;
+    }
+
+    // A file's row is its whole record: the bytes stay in the source's bucket
+    // and the URL keeps pointing there, as an image's renditions do.
+    for (const file of document.files) {
+      await tx`
+        INSERT INTO cms_files
+          (id, name, filename, content_type, byte_size, content_sha256,
+           object_key, url, version, created_at, updated_at)
+        VALUES (
+          ${file.id}, ${file.name}, ${file.filename}, ${file.contentType},
+          ${file.byteSize}, ${file.contentSha256}, ${file.objectKey},
+          ${file.url}, ${file.version}, ${new Date(file.createdAt)},
+          ${new Date(file.updatedAt)}
         )
       `;
     }
@@ -248,6 +266,7 @@ export const applyExport = async (
       revisions: document.revisions.length,
       redirects: document.redirects.length,
       media: document.media.length,
+      files: document.files.length,
       contentVersion: await bumpContentVersion(tx),
     };
   });

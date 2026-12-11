@@ -606,7 +606,7 @@ h1 {
   border-radius: var(--radius);
   display: grid;
   gap: 2px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 3px;
 }
 
@@ -656,7 +656,7 @@ h1 {
   }
 }
 
-/* All four destinations are in the DOM; only the checked type's is shown. */
+/* All five destinations are in the DOM; only the checked type's is shown. */
 .cms-link-destination {
   display: none;
   gap: 6px;
@@ -669,6 +669,9 @@ h1 {
 .cms-field-link
   .cms-link-types:has(input[value="page"]:checked)
   ~ .cms-link-destination[data-link-destination="page"],
+.cms-field-link
+  .cms-link-types:has(input[value="file"]:checked)
+  ~ .cms-link-destination[data-link-destination="file"],
 .cms-field-link
   .cms-link-types:has(input[value="email"]:checked)
   ~ .cms-link-destination[data-link-destination="email"],
@@ -878,6 +881,36 @@ h1 {
   background: var(--surface);
   border-color: var(--border);
   color: var(--text);
+}
+
+/* The toolbar's File menu: a small select the toolbar's own height, which
+   links the selected words to a file from the files library. */
+/* `select` in the selector so it outranks the field's own select rule, which
+   gives every other select the field height and the column's full width. */
+.cms-rte-toolbar select.cms-rte-file {
+  background-color: transparent;
+  background-position: right 6px center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  height: 26px;
+  max-width: 12rem;
+  min-height: 0;
+  padding: 0 24px 0 var(--space-2);
+  width: auto;
+}
+
+.cms-rte-toolbar select.cms-rte-file:is(:hover, :focus) {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+/* A file link in the editor points at a stand-in address, not a URL; a
+   dotted underline tells it apart from a link someone typed. */
+.cms-rich-text a[href^="#cms-file-"] {
+  text-decoration-style: dotted;
 }
 
 /* A ref list carries Add all beside Add: two columns, with every other part
@@ -1664,7 +1697,7 @@ h1 {
 }
 
 .cms-menu-item .cms-link-types {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .cms-menu-item .cms-menu-control {
@@ -1697,12 +1730,17 @@ h1 {
    checked type's destination shows, and a label-only item has no link at
    all. Without `:has()` every box shows, and the server still reads only the
    checked type's. */
-.cms-menu-item:has(input[value="page"]:checked) [data-menu-destination="url"],
-.cms-menu-item:has(input[value="url"]:checked) [data-menu-destination="page"],
-.cms-menu-item:has(input[value="label"]:checked) .cms-menu-destination,
+.cms-menu-item:not(:has(input[value="page"]:checked))
+  [data-menu-destination="page"],
+.cms-menu-item:not(:has(input[value="file"]:checked))
+  [data-menu-destination="file"],
+.cms-menu-item:not(:has(input[value="url"]:checked))
+  [data-menu-destination="url"],
 .cms-menu-item:has(input[value="label"]:checked) .cms-menu-newtab,
 .cms-menu-item:has(input[value="page"]:checked) .cms-menu-help-words,
-.cms-menu-item:not(:has(input[value="page"]:checked)) .cms-menu-help-page {
+.cms-menu-item:has(input[value="file"]:checked) .cms-menu-help-words,
+.cms-menu-item:not(:has(input[value="page"]:checked)) .cms-menu-help-page,
+.cms-menu-item:not(:has(input[value="file"]:checked)) .cms-menu-help-file {
   display: none;
 }
 
@@ -2988,4 +3026,78 @@ h1 {
     white-space: normal;
     width: auto;
   }
+}
+
+/* ---- Files ------------------------------------------------------------- */
+
+/* The files library is one bordered list, like the tags table: a file's name
+   (the link to its detail), its filename, and its size and date at the end. */
+.cms-file-list {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+  margin: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.cms-file-row {
+  align-items: baseline;
+  column-gap: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  padding: var(--space-3) var(--space-4);
+}
+
+.cms-file-row + .cms-file-row {
+  border-top: 1px solid var(--border);
+}
+
+.cms-file-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.cms-file-filename {
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cms-file-meta,
+.cms-file-use-state {
+  color: var(--text-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* At a phone's width the filename and the size drop under the name. */
+@media (max-width: 640px) {
+  .cms-file-row {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-1);
+  }
+}
+
+.cms-file-facts {
+  display: grid;
+  font-size: 14px;
+  gap: var(--space-2) var(--space-4);
+  grid-template-columns: max-content minmax(0, 1fr);
+  margin: 0;
+
+  dt {
+    color: var(--text-muted);
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.cms-file-uses {
+  display: grid;
+  gap: var(--space-3);
 }

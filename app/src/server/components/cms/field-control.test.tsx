@@ -50,6 +50,39 @@ describe("FieldControl rich text", () => {
   });
 });
 
+describe("FieldControl rich text file menu", () => {
+  const render = (files?: { id: string; name: string; filename: string }[]) =>
+    renderToString(
+      <FieldControl
+        field={richText}
+        value={emptyDocument}
+        idBase="cms-field-body"
+        files={files}
+        uploadCsrfToken="upload-token"
+      />,
+    );
+
+  test("offers the library's files by name", () => {
+    const html = render([
+      {
+        id: "33333333-3333-4333-8333-333333333333",
+        name: "Annual report",
+        filename: "annual-report.pdf",
+      },
+    ]);
+    expect(html).toContain("data-rich-file");
+    expect(html).toContain('aria-label="Link to a file"');
+    expect(html).toContain(
+      '<option value="33333333-3333-4333-8333-333333333333">Annual report</option>',
+    );
+  });
+
+  test("is left out when the library is empty", () => {
+    expect(render([])).not.toContain("data-rich-file");
+    expect(render()).not.toContain("data-rich-file");
+  });
+});
+
 describe("FieldControl text", () => {
   const renderText = (
     max: number | undefined,
@@ -782,6 +815,7 @@ describe("FieldControl video", () => {
 });
 describe("FieldControl link", () => {
   const PAGE_ID = "22222222-2222-4222-8222-222222222222";
+  const FILE_ID = "33333333-3333-4333-8333-333333333333";
   const link: FieldMetadata = {
     name: "cta",
     kind: "link",
@@ -795,6 +829,9 @@ describe("FieldControl link", () => {
         value={value}
         idBase="cms-field-cta"
         pages={[{ id: PAGE_ID, title: "About", url: "/about" }]}
+        files={[
+          { id: FILE_ID, name: "Annual report", filename: "annual-report.pdf" },
+        ]}
         errors={errors}
         uploadCsrfToken="upload-token"
       />,
@@ -813,15 +850,15 @@ describe("FieldControl link", () => {
     expect(html).toContain("data-link-label");
     expect(html).toContain('value="Go"');
 
-    // A real radio group with all four destinations.
+    // A real radio group with all five destinations.
     expect(html).toContain('role="radiogroup"');
     expect(html).toContain('aria-label="Link type"');
-    expect(count(html, 'type="radio"')).toBe(4);
-    for (const kind of ["url", "page", "email", "phone"]) {
+    expect(count(html, 'type="radio"')).toBe(5);
+    for (const kind of ["url", "page", "file", "email", "phone"]) {
       expect(html).toContain(`data-link-destination="${kind}"`);
     }
 
-    // All four destination controls render, each with its own type; CSS shows
+    // All five destination controls render, each with its own type; CSS shows
     // the one whose radio is checked. The URL box is `type="text"` so a stored
     // root-relative path or fragment isn't refused by native validation.
     expect(html).toMatch(/type="text"[^>]*data-link-url/);
@@ -853,6 +890,34 @@ describe("FieldControl link", () => {
     expect(html).not.toContain(">Goes to<span");
     // A required link's asterisk does not wait to be used.
     expect(html).not.toContain("cms-field-link-optional");
+  });
+
+  test("a file link checks File and selects the stored file", () => {
+    const html = renderLink({ type: "file", fileId: FILE_ID, label: "Report" });
+    expect(html).toMatch(/value="file"[^>]*checked/);
+    expect(html).toContain("data-link-file");
+    expect(html).toMatch(
+      new RegExp(
+        `<option value="${FILE_ID}" selected[^>]*>Annual report \\(annual-report.pdf\\)`,
+      ),
+    );
+    expect(html).not.toContain("A deleted file");
+  });
+
+  test("a link to a deleted file keeps its id selected and says so", () => {
+    const gone = "44444444-4444-4444-8444-444444444444";
+    const html = renderLink({ type: "file", fileId: gone, label: "Report" });
+    expect(html).toMatch(
+      new RegExp(`<option value="${gone}" selected[^>]*>A deleted file`),
+    );
+  });
+
+  test("a missing file is named on the File box", () => {
+    const html = renderLink({ type: "file", label: "Report" }, [
+      { path: "cta.fileId", message: "Choose a file." },
+    ]);
+    expect(html).toMatch(/data-link-file[^>]*aria-invalid="true"/);
+    expect(html).toContain("Choose a file.");
   });
 
   // Every link with a destination renders its own Button text, wherever it
@@ -1012,11 +1077,11 @@ describe("FieldControl link", () => {
       (match) => match[1],
     );
     // Two real rows plus the template row the client clones: one name each,
-    // and every one of them used by its own four options.
+    // and every one of them used by its own five options.
     const unique = Array.from(new Set(names));
     expect(unique.filter((name) => !name.includes("template"))).toHaveLength(2);
     for (const name of unique) {
-      expect(names.filter((candidate) => candidate === name)).toHaveLength(4);
+      expect(names.filter((candidate) => candidate === name)).toHaveLength(5);
     }
   });
 
@@ -1138,7 +1203,7 @@ describe("FieldControl link", () => {
     const unique = Array.from(new Set(names));
     expect(unique).toHaveLength(2);
     for (const name of unique) {
-      expect(names.filter((candidate) => candidate === name)).toHaveLength(4);
+      expect(names.filter((candidate) => candidate === name)).toHaveLength(5);
     }
   });
 

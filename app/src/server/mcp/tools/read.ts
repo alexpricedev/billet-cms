@@ -365,7 +365,7 @@ export const registerReadTools = (
     {
       title: "Get menu",
       description:
-        'Read one menu by name: its definition (depth and max), the draft items, the published items, and the baseRevisionId to save with. Items are a tree: {label?, link?, children?}. A link is {type: "page", pageId, newTab?} or {type: "url", url, newTab?}; a page link without a label shows the page\'s title on the site, a URL link needs a label, and an item without a link is a label-only heading over its children. Menus have no preview.',
+        'Read one menu by name: its definition (depth and max), the draft items, the published items, and the baseRevisionId to save with. Items are a tree: {label?, link?, children?}. A link is {type: "page", pageId, newTab?}, {type: "file", fileId, newTab?} (a PDF from list_files) or {type: "url", url, newTab?}; a page link without a label shows the page\'s title on the site and a file link the file\'s name, a URL link needs a label, and an item without a link is a label-only heading over its children. Menus have no preview.',
       inputSchema: z.object({
         menu: z.string().min(1).describe("Menu name, e.g. header."),
       }),

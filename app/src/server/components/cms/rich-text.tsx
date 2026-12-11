@@ -5,6 +5,7 @@ import type {
   RichTextMark,
   RichTextNode,
 } from "@alexpricedev/billet-cms/fields";
+import { FILE_LINK_PREFIX } from "@shared/protocol";
 import type { ComponentChildren, JSX } from "preact";
 
 /**
@@ -32,9 +33,15 @@ const renderMarks = (
   return marks.reduceRight<ComponentChildren>((wrapped, mark) => {
     if (mark.type === "bold") return <strong>{wrapped}</strong>;
     if (mark.type === "italic") return <em>{wrapped}</em>;
+    // A file link stores the file's id, not an address: in the editor it is
+    // an anchor to `#cms-file-<id>`, which `cms-form.ts` reads back as the id.
+    // The site gives it the file's current URL when it reads the content.
+    const href = mark.attrs?.fileId
+      ? `${FILE_LINK_PREFIX}${mark.attrs.fileId}`
+      : mark.attrs?.href;
     return (
       <a
-        href={mark.attrs?.href}
+        href={href}
         {...(mark.attrs?.target ? { target: mark.attrs.target } : {})}
       >
         {wrapped}

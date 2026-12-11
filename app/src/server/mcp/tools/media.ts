@@ -55,7 +55,7 @@ const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
  * names the encoding, not the picture. Whitespace is allowed because a
  * line-wrapped encoder (`base64` on the command line) adds it.
  */
-const decodeBase64 = (value: string): Uint8Array | null => {
+export const decodeBase64 = (value: string): Uint8Array | null => {
   const compact = value.replace(DATA_URL_PREFIX, "").replace(/\s+/g, "");
   if (compact.length % 4 !== 0 || !BASE64.test(compact)) return null;
   return new Uint8Array(Buffer.from(compact, "base64"));
