@@ -84,8 +84,13 @@ import { createHash } from "node:crypto";
  * wherever it needs it, so no one page lists or previews it. A site still
  * passing `page` or `previewPath` to `slot()`, or `preview` to `getSlot`, no
  * longer compiles, and an older site would publish into columns that are gone.
+ * 0.19.0 adds menus: `cms_menus` (what a site's `menu()` declarations publish:
+ * the name, label, help, depth and item cap) and the `menu` revision target,
+ * whose content is the `{ items }` tree an editor builds. Like a slot, a menu
+ * has no preview. An older CMS has no table to publish menus into, and an
+ * older site cannot read one.
  */
-export const CONTRACT_VERSION = "0.18.0";
+export const CONTRACT_VERSION = "0.19.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -259,6 +264,10 @@ export interface MediaVariant {
  * row per record in one: its manual position, a copy of its title and a
  * pointer at its published revision. A record's content is a revision with
  * `target_type = 'record'`, drafted and published like a slot's.
+ *
+ * `menus` holds what a deploy publishes for each `menu()` (its label, help,
+ * depth and item cap, in declaration order) and a pointer at its published
+ * revision. A menu's content is a revision with `target_type = 'menu'`.
  */
 export const TABLES = {
   migrations: "cms_migrations",
@@ -282,6 +291,7 @@ export const TABLES = {
   collections: "cms_collections",
   records: "cms_records",
   tags: "cms_tags",
+  menus: "cms_menus",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];

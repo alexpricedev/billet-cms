@@ -11,6 +11,7 @@ import {
   date,
   image,
   link,
+  menu,
   pageType,
   ref,
   section,
@@ -718,6 +719,112 @@ describe("publish", () => {
       ).rejects.toThrow(
         'Block "faq" has a ref to collection "faqs", which this publish doesn\'t declare',
       );
+    });
+  });
+
+  test("writes menus in declaration order, rewrites a changed one and marks a dropped one removed", async () => {
+    await withDatabase("menus", async (sql) => {
+      const site: SiteDefinitions = {
+        blocks: [],
+        pageTypes: [],
+        slots: [],
+        menus: [
+          menu("header", { label: "Top menu", depth: 2, max: 8 }),
+          menu("footer", { help: "Columns of links", depth: 3 }),
+        ],
+      };
+
+      const first = await publish(sql, site);
+      expect(first).toMatchObject({ menus: 2, removedMenus: 0, changed: true });
+
+      const readMenus = async () =>
+        (await sql`
+          SELECT name, label, help, depth, max_items, position, removed_at
+          FROM cms_menus ORDER BY name
+        `) as {
+          name: string;
+          label: string | null;
+          help: string | null;
+          depth: number;
+          max_items: number | null;
+          position: number;
+          removed_at: Date | null;
+        }[];
+      expect(await readMenus()).toEqual([
+        {
+          name: "footer",
+          label: null,
+          help: "Columns of links",
+          depth: 3,
+          max_items: null,
+          position: 1,
+          removed_at: null,
+        },
+        {
+          name: "header",
+          label: "Top menu",
+          help: null,
+          depth: 2,
+          max_items: 8,
+          position: 0,
+          removed_at: null,
+        },
+      ]);
+
+      const unchanged = await publish(sql, site);
+      expect(unchanged.changed).toBe(false);
+      expect(unchanged.contentVersion).toBe(first.contentVersion);
+
+      // Reordered, and the header's cap raised: both rewrite their rows.
+      const reordered = await publish(sql, {
+        ...site,
+        menus: [
+          menu("footer", { help: "Columns of links", depth: 3 }),
+          menu("header", { label: "Top menu", depth: 2, max: 12 }),
+        ],
+      });
+      expect(reordered.changed).toBe(true);
+      expect(reordered.contentVersion).toBe(first.contentVersion + 1);
+      expect(
+        (await readMenus()).map(({ name, position, max_items }) => ({
+          name,
+          position,
+          max_items,
+        })),
+      ).toEqual([
+        { name: "footer", position: 0, max_items: null },
+        { name: "header", position: 1, max_items: 12 },
+      ]);
+
+      // A site that stops declaring menus marks them removed, never deletes.
+      const dropped = await publish(sql, { ...site, menus: undefined });
+      expect(dropped).toMatchObject({
+        menus: 0,
+        removedMenus: 2,
+        changed: true,
+      });
+      expect((await readMenus()).every((row) => row.removed_at !== null)).toBe(
+        true,
+      );
+
+      const readded = await publish(sql, site);
+      expect(readded.changed).toBe(true);
+      expect((await readMenus()).every((row) => row.removed_at === null)).toBe(
+        true,
+      );
+    });
+  });
+
+  test("refuses two menus with one name", async () => {
+    await withDatabase("duplicate-menu", async (sql) => {
+      await expect(
+        publish(sql, {
+          blocks: [],
+          pageTypes: [],
+          slots: [],
+          menus: [menu("header"), menu("header", { depth: 1 })],
+        }),
+      ).rejects.toThrow('Duplicate menu "header" in this publish');
     });
   });
 });

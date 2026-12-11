@@ -25,11 +25,10 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.18.0 unpins slots: an older CMS still has the `page` and
-  // `preview_path` columns this publish no longer writes, so both sides move
-  // together.
-  test("is the version with unpinned slots", () => {
-    expect(CONTRACT_VERSION).toBe("0.18.0");
+  // 0.19.0 adds menus: an older CMS has no `cms_menus` to publish them into
+  // and no `menu` revision target, so both sides move together.
+  test("is the version with menus", () => {
+    expect(CONTRACT_VERSION).toBe("0.19.0");
   });
 });
 
@@ -80,6 +79,7 @@ describe("TABLES", () => {
       collections: "cms_collections",
       records: "cms_records",
       tags: "cms_tags",
+      menus: "cms_menus",
     });
   });
 });

@@ -19,7 +19,7 @@ import {
   type StoredPageType,
   type StoredSchema,
 } from "../contract";
-import { type Field, readSchemaOf } from "./field";
+import { type Field, type LinkValue, link, readSchemaOf } from "./field";
 import { assertName, SLOT_NAME_PATTERN } from "./name";
 import { assertMinMax, assertNonNegativeInteger } from "./options";
 import { sameOriginPathPattern } from "./path";
@@ -175,6 +175,174 @@ export const slot = (
     ...(options.help !== undefined ? { help: options.help } : {}),
   };
 };
+
+/** How deep a menu goes when its declaration does not say. */
+export const DEFAULT_MENU_DEPTH = 2;
+
+/** The deepest a menu may be declared: a top level and two below it. */
+export const MAX_MENU_DEPTH = 3;
+
+/** The longest label a menu item may carry, in characters. */
+export const MAX_MENU_LABEL_LENGTH = 120;
+
+export interface MenuOptions {
+  label?: string;
+  help?: string;
+  /** How many levels the tree may have, from 1 to 3. Defaults to 2. */
+  depth?: number;
+  /** The most items in the whole tree, every level counted. */
+  max?: number;
+}
+
+export interface MenuDefinition {
+  readonly kind: "menu";
+  /** The menu name the site reads it by, e.g. `"header"`. */
+  readonly name: string;
+  readonly label?: string;
+  readonly help?: string;
+  readonly depth: number;
+  readonly max?: number;
+}
+
+/**
+ * One item in a stored menu.
+ *
+ * An item with a `link` is a link: its `label` may be left out for a page
+ * link, which then reads as the page's current title, and must be there for a
+ * URL. An item without one is a label that holds children — a dropdown's
+ * trigger or a footer column's heading — and its `label` is required. The
+ * link's own `label` is not read: the item's is the menu's words.
+ */
+export interface MenuItem {
+  label?: string;
+  link?: LinkValue;
+  children?: MenuItem[];
+}
+
+/** The content of a menu's revision. */
+export interface MenuContent {
+  items: MenuItem[];
+}
+
+/**
+ * Define a menu: a named tree of links editors build, which the site reads
+ * with `getMenu` wherever it draws it (a header, a footer). Like a slot it
+ * belongs to no page, so it has no preview.
+ *
+ * `depth` and `max` are checked here, where they are written: a menu the
+ * editor could never fill, or one deeper than any site navigation needs, is a
+ * declaration mistake rather than something to find in the editor.
+ */
+export const menu = (
+  name: string,
+  options: MenuOptions = {},
+): MenuDefinition => {
+  assertName(name, "menu", { pattern: SLOT_NAME_PATTERN });
+
+  const depth = options.depth ?? DEFAULT_MENU_DEPTH;
+  if (!Number.isInteger(depth) || depth < 1 || depth > MAX_MENU_DEPTH) {
+    throw new Error(
+      `Menu "${name}" depth must be an integer from 1 to ${MAX_MENU_DEPTH}, got ${depth}`,
+    );
+  }
+  const max = options.max;
+  if (max !== undefined && (!Number.isInteger(max) || max < 1)) {
+    throw new Error(
+      `Menu "${name}" max must be a positive integer, got ${max}`,
+    );
+  }
+
+  return {
+    kind: "menu",
+    name,
+    depth,
+    ...(max !== undefined ? { max } : {}),
+    ...(options.label !== undefined ? { label: options.label } : {}),
+    ...(options.help !== undefined ? { help: options.help } : {}),
+  };
+};
+
+const menuLabel = z.string().trim().min(1).max(MAX_MENU_LABEL_LENGTH);
+
+/**
+ * One item, at any depth: the shape and the label rules. How deep the tree
+ * goes and how many items it holds are the menu's, so `menuContentSchema`
+ * checks them over the whole tree.
+ */
+const menuItemSchema: z.ZodType<MenuItem> = z
+  .strictObject({
+    label: menuLabel.optional(),
+    link: link().schema.optional(),
+    get children() {
+      return z.array(menuItemSchema).optional();
+    },
+  })
+  .superRefine((item, ctx) => {
+    if (item.label !== undefined) return;
+    if (item.link === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["label"],
+        message: "An item without a link needs a label",
+      });
+    } else if (item.link.type === "url") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["label"],
+        message: "A link to a URL needs a label",
+      });
+    }
+  });
+
+/**
+ * The Zod schema for a menu revision's content, `{ items }`, for the menu
+ * `definition` declares: every item's shape, no deeper than its `depth`, and no
+ * more items than its `max` across every level.
+ *
+ * The CMS validates a save with it, built from the stored `depth` and
+ * `max_items`; the site's reader passes `{ depth: MAX_MENU_DEPTH }`, so a
+ * deploy that tightens the limits does not take a published menu off the site.
+ */
+export const menuContentSchema = (
+  definition: Pick<MenuDefinition, "depth" | "max">,
+): z.ZodType<MenuContent> =>
+  z
+    .strictObject({ items: z.array(menuItemSchema) })
+    .superRefine((content, ctx) => {
+      let count = 0;
+      const walk = (
+        items: readonly MenuItem[],
+        level: number,
+        path: (string | number)[],
+      ): void => {
+        for (const [index, item] of items.entries()) {
+          count += 1;
+          const children = item.children ?? [];
+          if (children.length === 0) continue;
+          const childrenPath = [...path, index, "children"];
+          if (level >= definition.depth) {
+            ctx.addIssue({
+              code: "custom",
+              path: childrenPath,
+              message:
+                definition.depth === 1
+                  ? "This menu has one level: its items cannot hold others"
+                  : `This menu goes ${definition.depth} levels deep at most`,
+            });
+            continue;
+          }
+          walk(children, level + 1, childrenPath);
+        }
+      };
+      walk(content.items, 1, ["items"]);
+      if (definition.max !== undefined && count > definition.max) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["items"],
+          message: `This menu holds ${definition.max} item${definition.max === 1 ? "" : "s"} at most, counting every level`,
+        });
+      }
+    });
 
 export interface PageTypeOptions {
   label?: string;

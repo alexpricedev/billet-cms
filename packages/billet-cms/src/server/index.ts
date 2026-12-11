@@ -11,6 +11,7 @@ export * from "../preview";
 export * from "./cache";
 export * from "./log";
 export * from "./media";
+export * from "./menus";
 export * from "./pages";
 export * from "./records";
 export * from "./rich-text";

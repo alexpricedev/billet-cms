@@ -32,6 +32,8 @@ import {
   CONTENT_VERSION,
   DEFINITIONS_AT,
   EXPORT_TOKENS,
+  MENU_IDS,
+  MENU_PUBLISHED,
   PAGES,
   RECORD_REVISIONS,
   RECORDS,
@@ -73,6 +75,7 @@ const RESET_TABLES = [
   "cms_block_types",
   "cms_page_types",
   "cms_slots",
+  "cms_menus",
   "cms_page_sections",
   "cms_collections",
   "cms_tags",
@@ -85,6 +88,7 @@ export const FIXTURE_TABLES = [
   "cms_block_types",
   "cms_page_types",
   "cms_slots",
+  "cms_menus",
   "cms_page_sections",
   "cms_collections",
   "cms_revisions",
@@ -142,17 +146,21 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
     "cms_slots",
     "cms_page_sections",
     "cms_collections",
+    // Last, so adding it left every other table's fixed ids where they were.
+    "cms_menus",
   ] as const;
   for (const [index, table] of definitionTables.entries()) {
     const names = (await sql.unsafe(
       `SELECT name FROM ${table} ORDER BY name`,
     )) as { name: string }[];
     for (const [position, { name }] of names.entries()) {
-      // Slots keep the ids the content below points at.
+      // Slots and menus keep the ids the content below points at.
       const id =
         table === "cms_slots"
           ? SLOT_IDS[name as keyof typeof SLOT_IDS]
-          : fixedId(`7${index}000000`, position + 1);
+          : table === "cms_menus"
+            ? MENU_IDS[name as keyof typeof MENU_IDS]
+            : fixedId(`7${index}000000`, position + 1);
       await sql.unsafe(
         `UPDATE ${table} SET id = $1, created_at = $2, updated_at = $2 WHERE name = $3`,
         [id, DEFINITIONS_AT, name],
@@ -255,6 +263,13 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
   for (const [name, revisionId] of Object.entries(SLOT_PUBLISHED)) {
     await sql`
       UPDATE cms_slots SET published_revision_id = ${revisionId}
+      WHERE name = ${name}
+    `;
+  }
+
+  for (const [name, revisionId] of Object.entries(MENU_PUBLISHED)) {
+    await sql`
+      UPDATE cms_menus SET published_revision_id = ${revisionId}
       WHERE name = ${name}
     `;
   }

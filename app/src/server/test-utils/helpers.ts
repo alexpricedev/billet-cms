@@ -22,7 +22,7 @@ export const cleanupTestData = async (db: SQL): Promise<void> => {
       cms_redirects, cms_pages, cms_records, cms_collections, cms_tags,
       cms_preview_tokens, cms_handoff_tokens, cms_revisions,
       cms_user_tokens, cms_sessions, cms_user_preferences,
-      cms_block_types, cms_page_types, cms_slots, cms_page_sections
+      cms_block_types, cms_page_types, cms_slots, cms_menus, cms_page_sections
     RESTART IDENTITY CASCADE
   `;
 

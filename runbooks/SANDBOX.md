@@ -65,13 +65,16 @@ Everything has a fixed id and timestamp; loading twice gives identical rows
 - **Definitions** (from `e2e/cms.config.ts`, published by the loader): blocks
   `hero`, `text`, `gallery`, `quote`, `cta`, `steps`, `banner`, `feature`,
   `faq` (a heading and a `ref("faqs", { many: true })`); slots `home.hero` and
-  `footer.cta`; page types `landing` and `article` (whose optional page fields
+  `footer.cta`; the menu `header` (two levels, eight items at most); page types `landing` and `article` (whose optional page fields
   are a kind, a date and an author); collections `people`, `faq-categories`,
   `faqs` and `events`. `banner` is
   one `link({ label: "Button link" })` field and no separate text field: its
   Button text lives in the link, the shape a site declares now.
 - **`home.hero`**: published "We make websites that last", with a newer draft
   "Websites that outlast the trend". `footer.cta` is published.
+- **`header` menu**: published — a "Studio" heading over `/about` ("About
+  us") and `/long-title` ("Field notes"), then `/work` with no label of its own,
+  so it reads as the page's title.
 - **Pages**: `/about` (published; carries one `banner`), `/work` (three
   revisions, the middle one published, the newest a draft), `/draft-ideas`
   (never published), `/long-title` (published; a 200-character title with

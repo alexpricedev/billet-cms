@@ -36,6 +36,7 @@ import {
 import { validateContent } from "../schema";
 import { ContentCache, readerCacheOptions } from "./cache";
 import { defaultSkipLogger, type SkipLogger } from "./log";
+import { createMenuReader, type MenuEntry } from "./menus";
 
 /** The validated content of one published slot, keyed by field/block name. */
 export type SlotContent = Record<string, unknown>;
@@ -88,6 +89,12 @@ export interface ContentReader {
     name: string,
     options: SlotReadOptions,
   ): Promise<T | null>;
+  /**
+   * The published menu `name`, resolved for drawing (`./menus.ts`): page links
+   * read as their current URL, and an item whose page is gone drops with its
+   * children. An unknown, removed or unpublished menu is `[]`.
+   */
+  getMenu(name: string): Promise<MenuEntry[]>;
   /**
    * A hard reset: drop every cached entry and re-read `content_version` on the
    * next read.
@@ -229,15 +236,17 @@ export const createContentReader = (
     return validation.data as SlotContent;
   };
 
+  // One poll for the whole pool: the page and media readers share it, so a
+  // process asks `cms_meta` once a second, not once per reader. A failed
+  // version check keeps serving what is cached (see `ContentCache`); the
+  // shared poll logs it through the default logger, not this reader's
+  // `onSkip` (see `readerCacheOptions`).
+  const cacheOptions = readerCacheOptions(sql, options, onSkip);
   const cache = new ContentCache<CachedSlot | null>({
-    // One poll for the whole pool: the page and media readers share it, so a
-    // process asks `cms_meta` once a second, not once per reader. A failed
-    // version check keeps serving what is cached (see `ContentCache`); the
-    // shared poll logs it through the default logger, not this reader's
-    // `onSkip` (see `readerCacheOptions`).
-    ...readerCacheOptions(sql, options, onSkip),
+    ...cacheOptions,
     load: loadSlot,
   });
+  const menus = createMenuReader({ sql, onSkip, cache: cacheOptions });
 
   return {
     async getSlot<T = SlotContent>(
@@ -285,8 +294,13 @@ export const createContentReader = (
       }
     },
 
+    getMenu(name: string): Promise<MenuEntry[]> {
+      return menus.getMenu(name);
+    },
+
     invalidate(): void {
       cache.invalidate();
+      menus.invalidate();
     },
   };
 };
@@ -345,3 +359,13 @@ export function getSlot(
     ? reader.getSlot<SlotContent>(name, options)
     : reader.getSlot<SlotContent>(name);
 }
+
+/**
+ * Read a published menu using the same process-wide reader as `getSlot`.
+ *
+ * Always the published revision, resolved for drawing: see `MenuEntry`. An
+ * unknown, removed or unpublished menu is `[]`, so a template can map over the
+ * result without a guard.
+ */
+export const getMenu = (sql: SQL, name: string): Promise<MenuEntry[]> =>
+  readerFor(sql).getMenu(name);

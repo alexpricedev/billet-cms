@@ -351,6 +351,20 @@ describe("fixtures and personas", () => {
     ).toBe(404);
   });
 
+  test("the site draws the published header menu", async () => {
+    const nav = (await (await fetch(`${siteUrl}/work`)).text()).match(
+      /<nav data-menu="header">[\s\S]*?<\/nav>/,
+    )?.[0];
+    // A heading over two page links with their own words, then a page link
+    // that reads as the page's title.
+    expect(nav).toBe(
+      `<nav data-menu="header"><ul><li><span>Studio</span><ul>` +
+        `<li><a href="/about">About us</a></li>` +
+        `<li><a href="/long-title">Field notes</a></li></ul></li>` +
+        `<li><a href="/work">Our work</a></li></ul></nav>`,
+    );
+  });
+
   for (const person of PERSONAS.filter(
     (candidate) => candidate.role === "admin",
   )) {

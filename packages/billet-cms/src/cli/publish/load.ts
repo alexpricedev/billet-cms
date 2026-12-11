@@ -4,7 +4,7 @@
  * A site declares its definitions in its own repo; the CMS never imports site
  * code. This is the one place the site's config crosses into the plugin, and it
  * is deliberately narrow: three required named arrays (`blocks`, `pageTypes`,
- * `slots`) and optional `sections` and `collections`, or a default export
+ * `slots`) and optional `sections`, `collections` and `menus`, or a default export
  * holding them.
  */
 import { isAbsolute, resolve } from "node:path";
@@ -52,5 +52,6 @@ export const loadDefinitions = async (
     slots: pick("slots") as SiteDefinitions["slots"],
     sections: pick("sections") as SiteDefinitions["sections"],
     collections: pick("collections") as SiteDefinitions["collections"],
+    menus: pick("menus") as SiteDefinitions["menus"],
   };
 };
