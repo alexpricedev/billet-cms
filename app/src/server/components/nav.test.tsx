@@ -80,4 +80,46 @@ describe("Nav", () => {
       html.indexOf(">Menus</a>"),
     );
   });
+
+  // The schema decides the content items; Export stays whatever it says.
+  test("hides the items the published schema gives nothing to do", () => {
+    const html = renderToString(
+      <Nav
+        page="cms"
+        user={{
+          ...user,
+          screens: {
+            pages: true,
+            slots: false,
+            menus: false,
+            collections: true,
+            tags: false,
+            media: true,
+            files: false,
+          },
+        }}
+      />,
+    );
+    const hrefs = [...html.matchAll(/href="(\/cms\/[^"]+)"/g)].map((m) => m[1]);
+
+    expect(hrefs).toEqual([
+      "/cms/pages",
+      "/cms/collections",
+      "/cms/media",
+      "/cms/export",
+    ]);
+  });
+
+  test("shows every item when the user carries no screens", () => {
+    const html = renderToString(<Nav page="cms" user={user} />);
+
+    for (const path of [
+      "/cms/slots",
+      "/cms/menus",
+      "/cms/files",
+      "/cms/tags",
+    ]) {
+      expect(html).toContain(`href="${path}"`);
+    }
+  });
 });

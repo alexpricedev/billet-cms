@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.20.0
+
+**The sidebar lists what the site declares.** No change to the plugin's API,
+the contract or the stored rows: this release is the CMS's own sidebar.
+
+- **An item shows only when the published schema gives its screen something
+  to do.** Pages needs a page type, Shared content a slot, Menus a menu and
+  Collections a collection. Tags needs a `tag()` field anywhere, Media a page
+  type (every page has a social image) or an `image()` field, and Files a menu
+  or a `link()` or `richText()` field — in a block, a collection or a page
+  type's own fields, inside a `list()` or `group()` too. It goes by what is
+  declared, not by what content exists: a site with a `tag()` field and no tags
+  yet still shows Tags, because that is where the first one is made. Export and
+  Apps are unchanged.
+- **Before the first publish every item shows**, so a new install isn't a
+  sidebar of Export alone.
+- **A hidden screen still answers at its address**, with the same empty state
+  as before, and `/cms` opens on the first item the sidebar shows — Pages on
+  any site with a page type.
+- **The sidebar follows `cms:publish` straight away.** The CMS caches the
+  answer against `content_version`, which a publish that changes a definition
+  bumps, so a page costs one read of `cms_meta`.
+
 ## 0.19.0
 
 **Files.** Editors upload PDFs to a new **Files** screen in the CMS sidebar,

@@ -1,4 +1,5 @@
 import { TABLES } from "@alexpricedev/billet-cms/contract";
+import type { DeclaredScreens } from "./content/screens";
 import { db } from "./database";
 import type { Theme } from "./preferences";
 import { createAuthenticatedSession, deleteSession } from "./sessions";
@@ -15,12 +16,18 @@ import { createAuthenticatedSession, deleteSession } from "./sessions";
  * session context is built. It is optional because a `User` built from an
  * identity alone — `findUserById`, a fixture — has no preferences row to read;
  * absent means `system`.
+ *
+ * `screens` is which sidebar items the site's published schema gives anything
+ * to do, read beside the theme for the same reason: the layout every signed-in
+ * page renders needs it. It is about the site, not the person; absent means
+ * every item shows.
  */
 export interface User {
   id: string;
   email: string;
   role: string;
   theme?: Theme;
+  screens?: DeclaredScreens;
 }
 
 interface IdentityRow {
