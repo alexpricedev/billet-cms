@@ -1,4 +1,7 @@
-import { TABLES } from "@alexpricedev/billet-cms/contract";
+import {
+  type StoredSidebarLink,
+  TABLES,
+} from "@alexpricedev/billet-cms/contract";
 import type { DeclaredScreens } from "./content/screens";
 import { db } from "./database";
 import type { Theme } from "./preferences";
@@ -20,7 +23,8 @@ import { createAuthenticatedSession, deleteSession } from "./sessions";
  * `screens` is which sidebar items the site's published schema gives anything
  * to do, read beside the theme for the same reason: the layout every signed-in
  * page renders needs it. It is about the site, not the person; absent means
- * every item shows.
+ * every item shows. `sidebarLinks` are the site's own links for the sidebar's
+ * Site group, read the same way; absent means none.
  */
 export interface User {
   id: string;
@@ -28,6 +32,7 @@ export interface User {
   role: string;
   theme?: Theme;
   screens?: DeclaredScreens;
+  sidebarLinks?: StoredSidebarLink[];
 }
 
 interface IdentityRow {

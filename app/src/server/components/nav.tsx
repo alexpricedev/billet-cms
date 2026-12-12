@@ -1,3 +1,5 @@
+import type { StoredSidebarLink } from "@alexpricedev/billet-cms/contract";
+import type { ComponentChildren } from "preact";
 import { isMcpEnabled } from "../mcp/config";
 
 import type { DeclaredScreens } from "../services/content/screens";
@@ -28,7 +30,8 @@ interface NavItem {
   screen?: keyof DeclaredScreens;
 }
 
-const BASE_ITEMS: readonly NavItem[] = [
+// The Content group: the screens an editor writes in.
+const CONTENT_ITEMS: readonly NavItem[] = [
   {
     href: "/cms/pages",
     label: "Pages",
@@ -78,13 +81,15 @@ const BASE_ITEMS: readonly NavItem[] = [
     icon: "tag",
     screen: "tags",
   },
-  {
-    href: "/cms/export",
-    label: "Export",
-    match: "/cms/export",
-    icon: "download",
-  },
 ];
+
+// The Tools group: Export, then Apps when MCP is on.
+const EXPORT_ITEM: NavItem = {
+  href: "/cms/export",
+  label: "Export",
+  match: "/cms/export",
+  icon: "download",
+};
 
 const APPS_ITEM: NavItem = {
   href: "/cms/mcp",
@@ -93,17 +98,46 @@ const APPS_ITEM: NavItem = {
   icon: "plug",
 };
 
-// The items the schema gives something to do, in sidebar order. Absent
-// screens (a User built from an identity alone) show everything.
+// The content items the schema gives something to do, in sidebar order.
+// Absent screens (a User built from an identity alone) show everything.
 const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
-  BASE_ITEMS.filter((item) => !item.screen || screens?.[item.screen] !== false);
+  CONTENT_ITEMS.filter(
+    (item) => !item.screen || screens?.[item.screen] !== false,
+  );
 
 /**
  * Where `/cms` lands: the first item the sidebar shows, so a site with no page
  * types opens on its collections rather than an empty Pages screen.
  */
 export const firstScreenPath = (screens: DeclaredScreens): string =>
-  shownItems(screens)[0].href;
+  [...shownItems(screens), EXPORT_ITEM][0].href;
+
+/** One link in the Site group, already resolved against the site's address. */
+interface SiteLink {
+  href: string;
+  label: string;
+  icon: StoredSidebarLink["icon"];
+}
+
+/**
+ * View site, then the site's own links. Each `href` was checked when the site
+ * published it; it is checked again here, where it becomes a navigation, so a
+ * row that is not a path on the site is dropped rather than followed off it.
+ * `SIDEBAR_LINK_ICONS` must stay a subset of the names `icons.tsx` draws: the
+ * `<Icon name={link.icon}>` below is what fails the typecheck if it isn't.
+ */
+const siteLinks = (stored: readonly StoredSidebarLink[]): SiteLink[] => {
+  const site = siteAppUrl();
+  if (!site) return [];
+  const declared = stored.flatMap((link) =>
+    link.href.startsWith("/") &&
+    !link.href.startsWith("//") &&
+    !link.href.includes("\\")
+      ? [{ ...link, href: new URL(link.href, site).href }]
+      : [],
+  );
+  return [{ href: site, label: "View site", icon: "globe" }, ...declared];
+};
 
 // Paths that should light up an item: its own, and the ones beneath it.
 const isCurrent = (item: NavItem, path: string | undefined): boolean => {
@@ -111,6 +145,27 @@ const isCurrent = (item: NavItem, path: string | undefined): boolean => {
   const pathname = path.split(/[?#]/)[0];
   return pathname === item.match || pathname.startsWith(`${item.match}/`);
 };
+
+// A labelled group of sidebar items: the label names the list for a screen
+// reader as well as for the eye.
+const NavGroup = ({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ComponentChildren;
+}) => (
+  <>
+    <p className="nav-group-label" id={id}>
+      {label}
+    </p>
+    <ul className="nav-list" aria-labelledby={id}>
+      {children}
+    </ul>
+  </>
+);
 
 interface NavProps {
   page: string;
@@ -124,10 +179,29 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
   // A signed-out visitor, and every error page, gets the plain top bar: no
   // destinations to group and no account to manage.
   const variant = user ? "app" : "plain";
-  const items = [
-    ...shownItems(user?.screens),
-    ...(isMcpEnabled() ? [APPS_ITEM] : []),
-  ];
+  const content = shownItems(user?.screens);
+  const tools = [EXPORT_ITEM, ...(isMcpEnabled() ? [APPS_ITEM] : [])];
+  const site = siteLinks(user?.sidebarLinks ?? []);
+
+  const cmsItem = (item: NavItem) => {
+    const current =
+      isCurrent(item, canonicalPath) ||
+      (canonicalPath === undefined &&
+        item.match === "/cms/pages" &&
+        page === "cms");
+    return (
+      <li key={item.href}>
+        <a
+          href={item.href}
+          className="nav-link"
+          aria-current={current ? "page" : undefined}
+        >
+          <Icon name={item.icon} size={18} className="nav-icon" />
+          {item.label}
+        </a>
+      </li>
+    );
+  };
 
   return (
     <nav
@@ -157,52 +231,43 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
       <div id="nav-menu" className="nav-panel">
         {user && (
           <>
-            <p className="nav-group-label" id="nav-workspace-label">
-              Workspace
-            </p>
-            <ul className="nav-list" aria-labelledby="nav-workspace-label">
-              {items.map((item) => {
-                const current =
-                  isCurrent(item, canonicalPath) ||
-                  (canonicalPath === undefined &&
-                    item.match === "/cms/pages" &&
-                    page === "cms");
-                return (
-                  <li key={item.href}>
+            {content.length > 0 && (
+              <NavGroup id="nav-content-label" label="Content">
+                {content.map(cmsItem)}
+              </NavGroup>
+            )}
+            {tools.length > 0 && (
+              <NavGroup id="nav-tools-label" label="Tools">
+                {tools.map(cmsItem)}
+              </NavGroup>
+            )}
+            {/* The site itself and the site's own screens, each in a new tab
+                on SITE_APP_URL — required at boot, so always set in a running
+                server. */}
+            {site.length > 0 && (
+              <NavGroup id="nav-site-label" label="Site">
+                {site.map((link) => (
+                  <li key={link.href}>
                     <a
-                      href={item.href}
+                      href={link.href}
                       className="nav-link"
-                      aria-current={current ? "page" : undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
                     >
-                      <Icon name={item.icon} size={18} className="nav-icon" />
-                      {item.label}
+                      <Icon name={link.icon} size={18} className="nav-icon" />
+                      <span className="nav-link-label">{link.label}</span>
+                      <Icon
+                        name="external-link"
+                        size={14}
+                        className="nav-link-out"
+                      />
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </a>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </NavGroup>
+            )}
           </>
-        )}
-        {/* The site itself, last in the sidebar and above the account
-            block's hairline, so it reads as a destination rather than part
-            of the account. SITE_APP_URL is required at boot, so it is always
-            set in a running server. */}
-        {user && siteAppUrl() && (
-          <a
-            href={siteAppUrl() ?? undefined}
-            className="nav-link nav-view-site"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Icon name="globe" size={18} className="nav-icon" />
-            <span className="nav-view-site-label">View site</span>
-            <Icon
-              name="external-link"
-              size={14}
-              className="nav-view-site-out"
-            />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
         )}
         <div className="nav-auth">
           {user ? (

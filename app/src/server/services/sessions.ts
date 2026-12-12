@@ -7,7 +7,7 @@ import {
   hasAffectedRows,
 } from "../utils/database";
 import type { User } from "./auth";
-import { declaredScreens } from "./content/screens";
+import { declaredSidebar } from "./content/screens";
 import { db } from "./database";
 import { log } from "./logger";
 import { DEFAULT_THEME, getTheme } from "./preferences";
@@ -158,13 +158,14 @@ export const getSessionContextFromDB = async (
     // The theme does not depend on the identity row, only on the session's
     // user_id, so read both at once: a saved theme is one PK lookup on the same
     // request path as the session, and serialising it would put that latency in
-    // front of every authenticated page. The sidebar's screens depend on
-    // neither, and are one cached read of `content_version` (content/screens.ts).
+    // front of every authenticated page. The sidebar's screens and links
+    // depend on neither, and are one cached read of `content_version`
+    // (content/screens.ts).
     const userId = data.session_type === "authenticated" ? data.user_id : null;
-    const [identity, theme, screens] = await Promise.all([
+    const [identity, theme, sidebar] = await Promise.all([
       userId ? loadIdentity(userId) : Promise.resolve(null),
       userId ? loadTheme(userId) : Promise.resolve(null),
-      userId ? declaredScreens() : Promise.resolve(null),
+      userId ? declaredSidebar() : Promise.resolve(null),
     ]);
     const user: User | null = identity
       ? {
@@ -172,7 +173,8 @@ export const getSessionContextFromDB = async (
           email: identity.email,
           role: identity.role ?? "user",
           theme: theme ?? DEFAULT_THEME,
-          screens: screens ?? undefined,
+          screens: sidebar?.screens,
+          sidebarLinks: sidebar?.links,
         }
       : null;
 

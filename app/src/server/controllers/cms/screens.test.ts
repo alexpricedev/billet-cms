@@ -38,13 +38,12 @@ import { tags } from "./tags";
 
 const ORIGIN = process.env.APP_URL as string;
 
-// The sidebar's links, in order, read out of a rendered page.
-const sidebar = (html: string): string[] => {
-  const list = html.match(
-    /<ul class="nav-list"[^>]*>((?:(?!<\/ul>).)*)<\/ul>/s,
-  );
-  return [...(list?.[1] ?? "").matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-};
+// The sidebar's CMS links, in order across its groups, read out of a
+// rendered page. The Site group's links lead to the site, not to /cms.
+const sidebar = (html: string): string[] =>
+  [...html.matchAll(/<ul class="nav-list"[^>]*>((?:(?!<\/ul>).)*)<\/ul>/gs)]
+    .flatMap((list) => [...list[1].matchAll(/href="(\/cms[^"]*)"/g)])
+    .map((m) => m[1]);
 
 describe("The sidebar follows the published schema", () => {
   let sessionId: string;
@@ -126,6 +125,24 @@ describe("The sidebar follows the published schema", () => {
       "/cms/tags",
       "/cms/export",
     ]);
+  });
+
+  // Published with the definitions, carried on the session's user, and drawn
+  // under View site on every signed-in page.
+  test("lists the site's published sidebar links under View site", async () => {
+    await publishOnly(
+      () => db`
+        INSERT INTO cms_sidebar_links (position, label, href, icon)
+        VALUES (0, 'Editors', '/admin/editors', 'users')
+      `,
+    );
+
+    const html = await (await tags.index(get("/cms/tags"))).text();
+    const site = html.slice(html.indexOf('aria-labelledby="nav-site-label"'));
+    const siteUrl = process.env.SITE_APP_URL as string;
+
+    expect(site.indexOf("View site")).toBeLessThan(site.indexOf("Editors"));
+    expect(site).toContain(`href="${new URL("/admin/editors", siteUrl).href}"`);
   });
 
   test("/cms opens on Pages, or the first item shown when there are none", async () => {

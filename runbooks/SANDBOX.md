@@ -68,7 +68,8 @@ Everything has a fixed id and timestamp; loading twice gives identical rows
   `footer.cta`; the menu `header` (two levels, eight items at most); page
   types `landing` and `article` (whose optional page fields are a kind, a
   date and an author); collections `people`, `faq-categories`,
-  `faqs` and `events`. `banner` is
+  `faqs` and `events`; sidebar links "Editors" (`/admin/editors`) and "Your
+  account" (`/account`), listed under View site. `banner` is
   one `link({ label: "Button link" })` field and no separate text field: its
   Button text lives in the link, the shape a site declares now.
 - **`home.hero`**: published "We make websites that last", with a newer draft

@@ -317,6 +317,19 @@ column. The rail holds the brand, grouped destinations, and the account actions
 pinned to the bottom. It has a hairline right border and the canvas colour, so
 the surface-coloured content reads as the page.
 
+The destinations are three groups, each a group label over a list, one after
+another with the normal group spacing:
+
+- **Content**: Pages, Shared content, Menus, Collections, Media, Files and Tags,
+  each shown only when the site's published schema gives it something to do.
+- **Tools**: Export, then Apps when MCP is on. A group with nothing in it is
+  left out, label and all.
+- **Site**: View site, then the links the site declares in `sidebarLinks`. Each
+  opens the site in a new tab and carries the small external-link mark after
+  its words.
+
+Only the account block is pinned to the bottom; the groups never are.
+
 Mobile (< 900px): the rail collapses to a 56px top bar with the brand and a
 menu button. The panel drops below the bar at full width, rows are 44px, and
 Escape or an outside click closes it. Without JavaScript the toggle stays

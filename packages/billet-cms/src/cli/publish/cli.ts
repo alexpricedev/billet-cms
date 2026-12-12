@@ -35,12 +35,15 @@ const describe = (summary: PublishSummary): string => {
     count(summary.pageTypes, "page type"),
     count(summary.slots, "slot"),
     count(summary.sections, "section"),
-    // Named only when a site declares collections or menus, so a site that
-    // doesn't keeps the summary it always had.
+    // Named only when a site declares collections, menus or sidebar links, so
+    // a site that doesn't keeps the summary it always had.
     ...(summary.collections > 0
       ? [count(summary.collections, "collection")]
       : []),
     ...(summary.menus > 0 ? [count(summary.menus, "menu")] : []),
+    ...(summary.sidebarLinks > 0
+      ? [count(summary.sidebarLinks, "sidebar link")]
+      : []),
   ].join(", ");
 
   const removedTotal =

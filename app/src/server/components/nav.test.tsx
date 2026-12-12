@@ -9,6 +9,24 @@ const user: User = {
   role: "user",
 };
 
+// Render with SITE_APP_URL set, as it always is in a running server.
+const withSite = <T,>(render: () => T): T => {
+  const before = process.env.SITE_APP_URL;
+  process.env.SITE_APP_URL = "https://site.example.com";
+  try {
+    return render();
+  } finally {
+    if (before === undefined) delete process.env.SITE_APP_URL;
+    else process.env.SITE_APP_URL = before;
+  }
+};
+
+// One group's list, from its label to the list's end.
+const group = (html: string, id: string): string => {
+  const start = html.indexOf(`aria-labelledby="${id}"`);
+  return html.slice(start, html.indexOf("</ul>", start));
+};
+
 describe("Nav", () => {
   test("ships the mobile toggle hidden and collapsed", () => {
     const html = renderToString(<Nav page="home" user={null} />);
@@ -123,30 +141,127 @@ describe("Nav", () => {
     }
   });
 
-  test("links to the site itself, in a new tab, above the account", () => {
-    const before = process.env.SITE_APP_URL;
-    process.env.SITE_APP_URL = "https://site.example.com";
-    try {
-      const html = renderToString(
-        <Nav page="home" user={user} csrfToken="tok" />,
-      );
-      const link = html.slice(html.indexOf("nav-view-site"));
+  test("groups the sidebar into Content, Tools and Site, and no Workspace", () => {
+    const html = withSite(() =>
+      renderToString(<Nav page="cms" user={user} csrfToken="tok" />),
+    );
+    const labels = [
+      ...html.matchAll(/<p class="nav-group-label" id="([^"]+)">([^<]+)</g),
+    ].map((m) => [m[1], m[2]]);
 
-      expect(html).toContain('href="https://site.example.com"');
-      expect(html).toContain("View site");
-      expect(html.indexOf("View site")).toBeLessThan(
-        html.indexOf('href="/account"'),
+    expect(labels).toEqual([
+      ["nav-content-label", "Content"],
+      ["nav-tools-label", "Tools"],
+      ["nav-site-label", "Site"],
+    ]);
+    expect(html).not.toContain("Workspace");
+    for (const [id] of labels) {
+      expect(html).toContain(`<ul class="nav-list" aria-labelledby="${id}">`);
+    }
+    // Pages and Tags in Content; Export in Tools, after Tags.
+    expect(group(html, "nav-content-label")).toContain('href="/cms/tags"');
+    expect(group(html, "nav-content-label")).not.toContain("/cms/export");
+    expect(group(html, "nav-tools-label")).toContain('href="/cms/export"');
+  });
+
+  test("shows Tools with Export alone when MCP is off, and Apps after it when on", () => {
+    const before = process.env.MCP_ENABLED;
+    try {
+      process.env.MCP_ENABLED = "false";
+      const off = renderToString(<Nav page="cms" user={user} />);
+      expect(group(off, "nav-tools-label")).toContain('href="/cms/export"');
+      expect(group(off, "nav-tools-label")).not.toContain('href="/cms/mcp"');
+
+      process.env.MCP_ENABLED = "true";
+      const on = group(
+        renderToString(<Nav page="cms" user={user} />),
+        "nav-tools-label",
       );
-      expect(link).toContain('target="_blank"');
-      expect(link).toContain("(opens in a new tab)");
+      expect(on.indexOf("/cms/export")).toBeLessThan(on.indexOf("/cms/mcp"));
     } finally {
-      if (before === undefined) delete process.env.SITE_APP_URL;
-      else process.env.SITE_APP_URL = before;
+      if (before === undefined) delete process.env.MCP_ENABLED;
+      else process.env.MCP_ENABLED = before;
     }
   });
 
-  test("shows no site link to a signed-out visitor", () => {
-    const html = renderToString(<Nav page="home" user={null} />);
+  test("links to the site itself first in Site, in a new tab, above the account", () => {
+    const html = withSite(() =>
+      renderToString(<Nav page="home" user={user} csrfToken="tok" />),
+    );
+    const site = group(html, "nav-site-label");
+
+    expect(site).toContain('href="https://site.example.com"');
+    expect(site).toContain("View site");
+    expect(site.match(/<li>/g)).toHaveLength(1);
+    expect(html.indexOf("View site")).toBeLessThan(
+      html.indexOf('href="/account"'),
+    );
+    expect(site).toContain('target="_blank"');
+    expect(site).toContain('rel="noopener noreferrer"');
+    expect(site).toContain("(opens in a new tab)");
+  });
+
+  test("lists the site's own links after View site, resolved against the site", () => {
+    const html = withSite(() =>
+      renderToString(
+        <Nav
+          page="cms"
+          user={{
+            ...user,
+            sidebarLinks: [
+              { label: "Editors", href: "/admin/editors", icon: "users" },
+              { label: "Your account", href: "/account?tab=me", icon: "user" },
+            ],
+          }}
+        />,
+      ),
+    );
+    const site = group(html, "nav-site-label");
+    const links = [...site.matchAll(/<a [^>]*>(?:(?!<\/a>).)*<\/a>/g)].map(
+      (m) => m[0],
+    );
+
+    expect(links).toHaveLength(3);
+    expect(links[0]).toContain("View site");
+    expect(links[1]).toContain('href="https://site.example.com/admin/editors"');
+    expect(links[1]).toContain("Editors");
+    expect(links[2]).toContain(
+      'href="https://site.example.com/account?tab=me"',
+    );
+    for (const link of links) {
+      expect(link).toContain('target="_blank"');
+      expect(link).toContain(
+        '<span class="sr-only"> (opens in a new tab)</span>',
+      );
+    }
+  });
+
+  // The publish refused these, but a row is data from a shared database.
+  test("drops a stored link that isn't a path on the site", () => {
+    const html = withSite(() =>
+      renderToString(
+        <Nav
+          page="cms"
+          user={{
+            ...user,
+            sidebarLinks: [
+              { label: "Away", href: "https://evil.example/", icon: "link" },
+              { label: "Sneaky", href: "//evil.example/", icon: "link" },
+            ],
+          }}
+        />,
+      ),
+    );
+    expect(html).not.toContain("evil.example");
+    expect(group(html, "nav-site-label").match(/<li>/g)).toHaveLength(1);
+  });
+
+  test("shows no groups and no site link to a signed-out visitor", () => {
+    const html = withSite(() =>
+      renderToString(<Nav page="home" user={null} />),
+    );
     expect(html).not.toContain("View site");
+    expect(html).not.toContain("nav-group-label");
+    expect(html).not.toContain("nav-list");
   });
 });

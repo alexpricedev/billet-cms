@@ -6,6 +6,8 @@
  * collections and menus the site declares, and marks anything a previous deploy declared but this one
  * no longer does as `removed_at` — never deleting it (Q4), so saved content
  * keeps pointing at a row and the CMS can flag what no longer validates.
+ * Sidebar links are the exception: nothing points at one, so a changed list
+ * replaces the stored one.
  *
  * Re-publishing the same definitions writes nothing: each stored document
  * carries a schema hash the next publish compares against, so an unchanged
@@ -14,6 +16,7 @@
 import type { SQL } from "bun";
 import {
   type FieldMetadata,
+  MAX_SIDEBAR_LINKS,
   type StoredCollection,
   type StoredPageType,
   type StoredSchema,
@@ -29,6 +32,7 @@ import {
   type PageTypeDefinition,
   pageTypeStoredSchema,
   type SectionDefinition,
+  type SidebarLinkDefinition,
   type SlotDefinition,
 } from "../../fields";
 import { assertContractVersion, CmsNotSetUpError } from "./version";
@@ -44,6 +48,8 @@ export interface SiteDefinitions {
   collections?: readonly CollectionDefinition[];
   /** Optional: a site that declares no menus still publishes. */
   menus?: readonly MenuDefinition[];
+  /** Optional: a site that declares none gets the sidebar's View site alone. */
+  sidebarLinks?: readonly SidebarLinkDefinition[];
 }
 
 /** What one publish did, for the CLI's summary and the tests' assertions. */
@@ -54,6 +60,7 @@ export interface PublishSummary {
   sections: number;
   collections: number;
   menus: number;
+  sidebarLinks: number;
   removedBlocks: number;
   removedPageTypes: number;
   removedSlots: number;
@@ -109,6 +116,12 @@ interface MenuRow extends DefinitionRow {
   position: number;
 }
 
+interface SidebarLinkRow {
+  label: string;
+  href: string;
+  icon: string;
+}
+
 interface SyncResult {
   changed: boolean;
   removed: number;
@@ -141,6 +154,12 @@ export const validateDefinitions = (definitions: SiteDefinitions): void => {
   checkKind(definitions.sections, "section", "sections");
   checkKind(definitions.collections, "collection", "collections");
   checkKind(definitions.menus, "menu", "menus");
+  checkKind(definitions.sidebarLinks, "sidebarLink", "sidebarLinks");
+  if ((definitions.sidebarLinks ?? []).length > MAX_SIDEBAR_LINKS) {
+    throw new Error(
+      `The CMS config declares ${definitions.sidebarLinks?.length} sidebar links; the sidebar holds ${MAX_SIDEBAR_LINKS} at most`,
+    );
+  }
   assertUniqueNames(
     (definitions.blocks ?? []).map(({ name }) => name),
     "block type",
@@ -194,7 +213,7 @@ const assertChildTypesResolve = (definitions: SiteDefinitions): void => {
  * the same as a config wired to the wrong module, and only the explicit empty
  * array says the site means it. `sections` is the exception — it is optional,
  * so an absent key means "no sections" and every page groups by type, and so are
- * `collections` and `menus`. A value
+ * `collections`, `menus` and `sidebarLinks`. A value
  * that isn't an array is checked here too, so a `blocks: {}` typo names itself
  * instead of failing later as a confusing "not iterable" from the validator
  * below.
@@ -207,6 +226,7 @@ const assertArrays = (definitions: SiteDefinitions): void => {
     sections: definitions.sections,
     collections: definitions.collections,
     menus: definitions.menus,
+    sidebarLinks: definitions.sidebarLinks,
   };
 
   for (const [name, value] of Object.entries(arrays)) {
@@ -362,6 +382,7 @@ export const publish = async (
   const sections = definitions.sections ?? [];
   const collections = definitions.collections ?? [];
   const menus = definitions.menus ?? [];
+  const sidebarLinks = definitions.sidebarLinks ?? [];
 
   return await sql.begin(async (tx) => {
     const meta = await readMeta(tx);
@@ -376,6 +397,7 @@ export const publish = async (
     const sectionResult = await syncSections(tx, sections, removedAt);
     const collectionResult = await syncCollections(tx, collections, removedAt);
     const menuResult = await syncMenus(tx, menus, removedAt);
+    const sidebarLinksChanged = await syncSidebarLinks(tx, sidebarLinks);
 
     const changed =
       blockResult.changed ||
@@ -383,7 +405,8 @@ export const publish = async (
       slotResult.changed ||
       sectionResult.changed ||
       collectionResult.changed ||
-      menuResult.changed;
+      menuResult.changed ||
+      sidebarLinksChanged;
     const contentVersion = changed
       ? await bumpContentVersion(tx)
       : Number(meta?.content_version ?? 0);
@@ -395,6 +418,7 @@ export const publish = async (
       sections: sections.length,
       collections: collections.length,
       menus: menus.length,
+      sidebarLinks: sidebarLinks.length,
       removedBlocks: blockResult.removed,
       removedPageTypes: pageTypeResult.removed,
       removedSlots: slotResult.removed,
@@ -871,4 +895,38 @@ const syncMenus = async (
     removedAt,
   );
   return { changed: changed || removed > 0, removed };
+};
+
+/**
+ * Sidebar links have no names and nothing refers to them, so the stored list
+ * is compared as a whole, in order, and replaced when it differs. Reports
+ * whether it wrote anything.
+ */
+const syncSidebarLinks = async (
+  tx: SQL,
+  links: readonly SidebarLinkDefinition[],
+): Promise<boolean> => {
+  const existing = (await tx.unsafe(
+    `SELECT label, href, icon FROM ${TABLES.sidebarLinks} ORDER BY position`,
+  )) as SidebarLinkRow[];
+
+  const same =
+    existing.length === links.length &&
+    existing.every(
+      (row, index) =>
+        row.label === links[index].label &&
+        row.href === links[index].href &&
+        row.icon === links[index].icon,
+    );
+  if (same) return false;
+
+  await tx.unsafe(`DELETE FROM ${TABLES.sidebarLinks}`);
+  for (const [position, link] of links.entries()) {
+    await tx.unsafe(
+      `INSERT INTO ${TABLES.sidebarLinks} (position, label, href, icon)
+       VALUES ($1, $2, $3, $4)`,
+      [position, link.label, link.href, link.icon],
+    );
+  }
+  return true;
 };

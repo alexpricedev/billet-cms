@@ -39,6 +39,7 @@ import {
   bumpContentVersion,
   type DeclaredScreens,
   declaredScreens,
+  declaredSidebar,
   screensFor,
 } from "./index";
 
@@ -219,5 +220,30 @@ describe("declaredScreens", () => {
     // A publish bumps it, and the next request reads the schema again.
     await bumpContentVersion(db);
     expect((await declaredScreens()).menus).toBe(true);
+  });
+
+  test("has no sidebar links until a site publishes some", async () => {
+    expect((await declaredSidebar()).links).toEqual([]);
+  });
+
+  test("reads the site's sidebar links in order, cached on the same version", async () => {
+    await db`
+      INSERT INTO cms_sidebar_links (position, label, href, icon) VALUES
+        (1, 'Your account', '/account', 'user'),
+        (0, 'Editors', '/admin/editors', 'users'),
+        (2, 'Retired', '/old', 'no-such-icon')
+    `;
+    await bumpContentVersion(db);
+
+    // In position order; a row naming an icon the CMS can't draw is dropped.
+    expect((await declaredSidebar()).links).toEqual([
+      { label: "Editors", href: "/admin/editors", icon: "users" },
+      { label: "Your account", href: "/account", icon: "user" },
+    ]);
+
+    await db`DELETE FROM cms_sidebar_links`;
+    expect((await declaredSidebar()).links).toHaveLength(2);
+    await bumpContentVersion(db);
+    expect((await declaredSidebar()).links).toEqual([]);
   });
 });

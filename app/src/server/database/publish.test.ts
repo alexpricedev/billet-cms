@@ -16,6 +16,7 @@ import {
   ref,
   section,
   select,
+  sidebarLink,
   slot,
   text,
 } from "@alexpricedev/billet-cms/fields";
@@ -825,6 +826,61 @@ describe("publish", () => {
           menus: [menu("header"), menu("header", { depth: 1 })],
         }),
       ).rejects.toThrow('Duplicate menu "header" in this publish');
+    });
+  });
+
+  test("writes sidebar links in order, replaces a changed list and clears a dropped one", async () => {
+    await withDatabase("sidebar-links", async (sql) => {
+      const site: SiteDefinitions = {
+        blocks: [],
+        pageTypes: [],
+        slots: [],
+        sidebarLinks: [
+          sidebarLink({
+            label: "Editors",
+            href: "/admin/editors",
+            icon: "users",
+          }),
+          sidebarLink({ label: "Your account", href: "/account" }),
+        ],
+      };
+      const readLinks = async () =>
+        await sql`
+          SELECT position, label, href, icon
+          FROM cms_sidebar_links ORDER BY position
+        `;
+
+      const first = await publish(sql, site);
+      expect(first).toMatchObject({ sidebarLinks: 2, changed: true });
+      expect(await readLinks()).toEqual([
+        {
+          position: 0,
+          label: "Editors",
+          href: "/admin/editors",
+          icon: "users",
+        },
+        { position: 1, label: "Your account", href: "/account", icon: "link" },
+      ]);
+
+      const unchanged = await publish(sql, site);
+      expect(unchanged.changed).toBe(false);
+      expect(unchanged.contentVersion).toBe(first.contentVersion);
+
+      // Reordered: the stored list follows, and the sidebar's cache with it.
+      const reordered = await publish(sql, {
+        ...site,
+        sidebarLinks: [...(site.sidebarLinks ?? [])].reverse(),
+      });
+      expect(reordered.changed).toBe(true);
+      expect(reordered.contentVersion).toBe(first.contentVersion + 1);
+      expect(
+        ((await readLinks()) as { label: string }[]).map(({ label }) => label),
+      ).toEqual(["Your account", "Editors"]);
+
+      // A site that stops declaring them has none.
+      const dropped = await publish(sql, { ...site, sidebarLinks: undefined });
+      expect(dropped).toMatchObject({ sidebarLinks: 0, changed: true });
+      expect(await readLinks()).toEqual([]);
     });
   });
 });

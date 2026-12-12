@@ -8,6 +8,7 @@ import {
   pageTypeContentSchema,
   pageTypeStoredSchema,
   section,
+  sidebarLink,
   slot,
 } from "./definition";
 import { richText, text } from "./field";
@@ -406,6 +407,70 @@ describe("section", () => {
         /Invalid section name/,
       );
     }
+  });
+});
+
+describe("sidebarLink", () => {
+  test("keeps a site path, a trimmed label and the named icon", () => {
+    expect(
+      sidebarLink({
+        label: "  Editors ",
+        href: "/admin/editors",
+        icon: "users",
+      }),
+    ).toEqual({
+      kind: "sidebarLink",
+      label: "Editors",
+      href: "/admin/editors",
+      icon: "users",
+    });
+  });
+
+  test("defaults the icon to link", () => {
+    expect(sidebarLink({ label: "Account", href: "/account" }).icon).toBe(
+      "link",
+    );
+  });
+
+  // The CMS resolves the path against the site, so anything that could take
+  // the editor somewhere else is refused where it is written.
+  test.each([
+    "https://elsewhere.example/admin",
+    "//elsewhere.example/admin",
+    "/\\elsewhere.example",
+    "admin/editors",
+    "",
+    "/admin editors",
+  ])("refuses the href %p", (href) => {
+    expect(() => sidebarLink({ label: "Editors", href })).toThrow(
+      /Sidebar link "Editors" has an invalid href/,
+    );
+  });
+
+  test("refuses an icon the CMS doesn't draw", () => {
+    expect(() =>
+      sidebarLink({
+        label: "Editors",
+        href: "/admin/editors",
+        // @ts-expect-error: not one of SIDEBAR_LINK_ICONS
+        icon: "rocket",
+      }),
+    ).toThrow(/unknown icon "rocket": use one of link, /);
+  });
+
+  test("refuses an empty or blank label, and one over 40 characters", () => {
+    expect(() => sidebarLink({ label: "", href: "/a" })).toThrow(
+      "A sidebar link must have a non-empty label",
+    );
+    expect(() => sidebarLink({ label: "   ", href: "/a" })).toThrow(
+      "A sidebar link must have a non-empty label",
+    );
+    expect(() =>
+      sidebarLink({ label: "x".repeat(40), href: "/a" }),
+    ).not.toThrow();
+    expect(() => sidebarLink({ label: "x".repeat(41), href: "/a" })).toThrow(
+      /longer than 40 characters/,
+    );
   });
 });
 

@@ -2,7 +2,7 @@
  * The definitions the e2e site declares and publishes on deploy.
  *
  * This is the "site code" half of the contract: blocks, slots, menus, page
- * types and sections, written with the plugin's field vocabulary. Deploying is
+ * types, sections and sidebar links, written with the plugin's field vocabulary. Deploying is
  * `publish(sql, siteDefinitions)` — the same call `bunx billet-cms-publish`
  * makes (see `e2e/e2e.test.ts`) — after which the CMS builds its form from the
  * published metadata and never imports this file.
@@ -23,6 +23,7 @@ import {
   richText,
   section,
   select,
+  sidebarLink,
   slot,
   tag,
   text,
@@ -280,6 +281,12 @@ export const headerMenu = menu("header", {
   max: 8,
 });
 
+/** The site's own screens an editor reaches from the CMS sidebar. */
+export const sidebarLinks = [
+  sidebarLink({ label: "Editors", href: "/admin/editors", icon: "users" }),
+  sidebarLink({ label: "Your account", href: "/account", icon: "user" }),
+];
+
 export const siteDefinitions = {
   blocks: [
     hero,
@@ -297,4 +304,5 @@ export const siteDefinitions = {
   pageTypes: [landing, article],
   sections,
   collections: [people, faqCategories, faqs, events],
+  sidebarLinks,
 };

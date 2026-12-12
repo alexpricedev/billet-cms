@@ -25,10 +25,10 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.20.0 adds files: an older CMS has no `cms_files` to keep them in, and an
-  // older site's schemas refuse a file link, so both sides move together.
-  test("is the version with files", () => {
-    expect(CONTRACT_VERSION).toBe("0.20.0");
+  // 0.21.0 adds sidebar links: an older CMS has no `cms_sidebar_links` for a
+  // site's publish to write them into, so both sides move together.
+  test("is the version with sidebar links", () => {
+    expect(CONTRACT_VERSION).toBe("0.21.0");
   });
 });
 
@@ -81,6 +81,7 @@ describe("TABLES", () => {
       tags: "cms_tags",
       menus: "cms_menus",
       files: "cms_files",
+      sidebarLinks: "cms_sidebar_links",
     });
   });
 });
