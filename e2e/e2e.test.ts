@@ -210,7 +210,8 @@ beforeAll(async () => {
       cms_media, cms_redirects, cms_pages,
       cms_preview_tokens, cms_handoff_tokens, cms_revisions,
       cms_user_tokens, cms_sessions,
-      cms_block_types, cms_page_types, cms_slots, cms_menus, cms_page_sections
+      cms_block_types, cms_page_types, cms_slots, cms_menus, cms_page_sections,
+      cms_sidebar_links
     RESTART IDENTITY CASCADE
   `;
   await sql`TRUNCATE TABLE users RESTART IDENTITY CASCADE`;
@@ -229,6 +230,7 @@ beforeAll(async () => {
   expect(summary.pageTypes).toBe(siteDefinitions.pageTypes.length);
   expect(summary.sections).toBe(siteDefinitions.sections.length);
   expect(summary.menus).toBe(siteDefinitions.menus.length);
+  expect(summary.sidebarLinks).toBe(siteDefinitions.sidebarLinks.length);
 
   // A `group` has to survive the trip through JSONB, not just the unit tests:
   // the CMS builds its form from this row and never imports site code, so a
@@ -542,6 +544,18 @@ describe("the ticket's Done when, end to end", () => {
     expect(form.html).toContain("Heading");
     expect(form.html).toContain('name="content"');
     expect(form.html).toContain("Photo");
+  }, 30_000);
+
+  // Published with the definitions, read by the CMS, and resolved against the
+  // site it edits.
+  test("the CMS sidebar lists the site's declared links under View site", async () => {
+    const html = await (await cmsFetch("/cms/pages", {}, ctx.cookie)).text();
+    const site = html.slice(html.indexOf('id="nav-site-label"'));
+
+    expect(site.indexOf("View site")).toBeLessThan(site.indexOf("Editors"));
+    expect(site.indexOf("Editors")).toBeLessThan(site.indexOf("Your account"));
+    expect(site).toContain(`href="${ctx.siteUrl}/admin/editors"`);
+    expect(site).toContain(`href="${ctx.siteUrl}/account"`);
   }, 30_000);
 
   test("an editor saves content and an image, publishes, and the site renders it", async () => {

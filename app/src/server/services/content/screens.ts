@@ -13,10 +13,16 @@
  * `cms_meta.content_version`: a site's publish bumps it whenever a definition
  * changes (as `cms:pull` does), so a request costs one primary-key read, and
  * the definitions are only walked again after something was published.
+ *
+ * The links a site adds to the sidebar's Site group (`sidebarLinks`, stored in
+ * `cms_sidebar_links`) are published the same way, so they are read and cached
+ * beside the screens, against the same version.
  */
-import type {
-  FieldKind,
-  FieldMetadata,
+import {
+  type FieldKind,
+  type FieldMetadata,
+  SIDEBAR_LINK_ICONS,
+  type StoredSidebarLink,
 } from "@alexpricedev/billet-cms/contract";
 import { db } from "../database";
 import { log } from "../logger";
@@ -106,18 +112,41 @@ const readDefinitions = async (): Promise<DefinitionRow[]> =>
     SELECT 'menu', '[]'::jsonb FROM cms_menus WHERE removed_at IS NULL
   `) as DefinitionRow[];
 
-let cached: { version: number; screens: DeclaredScreens } | null = null;
+// The publish step checked these, but a row is read as data from a shared
+// database, so one naming an icon this CMS cannot draw is dropped rather than
+// trusted. The href is checked where it is resolved (`nav.tsx`).
+const readSidebarLinks = async (): Promise<StoredSidebarLink[]> =>
+  (
+    (await db`
+      SELECT label, href, icon FROM cms_sidebar_links ORDER BY position
+    `) as StoredSidebarLink[]
+  ).filter((link) =>
+    (SIDEBAR_LINK_ICONS as readonly string[]).includes(link.icon),
+  );
 
-/** The screens the published schema declares, for the sidebar. */
-export const declaredScreens = async (): Promise<DeclaredScreens> => {
+/** What the sidebar shows that the site's publish decides. */
+export interface DeclaredSidebar {
+  screens: DeclaredScreens;
+  /** The site's own links, in declaration order; empty when it declares none. */
+  links: StoredSidebarLink[];
+}
+
+let cached: { version: number; sidebar: DeclaredSidebar } | null = null;
+
+/** The screens and links the published definitions declare, for the sidebar. */
+export const declaredSidebar = async (): Promise<DeclaredSidebar> => {
   try {
     // The version is read first: a publish landing while the definitions are
     // read leaves an older version cached, and the next request reads again.
     const version = await readContentVersion(db);
-    if (cached?.version === version) return cached.screens;
-    const screens = screensFor(await readDefinitions());
-    cached = { version, screens };
-    return screens;
+    if (cached?.version === version) return cached.sidebar;
+    const [definitions, links] = await Promise.all([
+      readDefinitions(),
+      readSidebarLinks(),
+    ]);
+    const sidebar = { screens: screensFor(definitions), links };
+    cached = { version, sidebar };
+    return sidebar;
   } catch (error) {
     log.warn(
       "screens",
@@ -125,6 +154,10 @@ export const declaredScreens = async (): Promise<DeclaredScreens> => {
         error instanceof Error ? error.message : String(error)
       }`,
     );
-    return ALL_SCREENS;
+    return { screens: ALL_SCREENS, links: [] };
   }
 };
+
+/** The screens the published schema declares, for the sidebar. */
+export const declaredScreens = async (): Promise<DeclaredScreens> =>
+  (await declaredSidebar()).screens;

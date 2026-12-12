@@ -249,6 +249,37 @@ declared, every item shows. A hidden screen still answers at its address, and
 `/cms` opens on the first item the sidebar shows. The sidebar changes on the
 first request after a publish that changed a definition.
 
+### Sidebar links
+
+The sidebar's Site group holds View site and, under it, any screens of the
+site's own an editor needs beside the CMS: its user admin, their account. A
+site declares them in `cms.config.ts`, next to its blocks, and they are
+published with the rest of the definitions:
+
+```ts
+import { sidebarLink } from "@alexpricedev/billet-cms/fields";
+
+export const sidebarLinks = [
+  sidebarLink({ label: "Editors", href: "/admin/editors", icon: "users" }),
+  sidebarLink({ label: "Your account", href: "/account", icon: "user" }),
+];
+```
+
+- **`href` is a path on the site**, starting with `/`. The CMS opens it on
+  `SITE_APP_URL` in a new tab, like View site, so a link can only lead to the
+  site the CMS edits; a full URL, `//host` or a backslash throws where the
+  module loads.
+- **`icon` is one of `SIDEBAR_LINK_ICONS`** (from `./contract`): `link` (the
+  default), `external-link`, `globe`, `house`, `file-text`, `users`, `user`,
+  `settings`, `chart-column`, `inbox`, `mail`, `calendar`, `circle-help`. Any
+  other name throws.
+- **`label` is required**, trimmed, and 40 characters at most.
+- **Eight links at most.** The publish refuses more.
+
+A site that declares none keeps View site alone. The screens a link opens are
+the site's: the CMS signs no one in to them, so they are guarded by the site's
+own sign-in.
+
 ## 4. Serve CMS pages
 
 An editor-created page is a URL, a title, SEO settings and a list of blocks. The

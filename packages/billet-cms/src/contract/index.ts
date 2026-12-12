@@ -95,8 +95,12 @@ import { createHash } from "node:crypto";
  * `link()` value, a menu item and a rich text link mark (`attrs.fileId`, with
  * no `href`). An older CMS has no table to keep files in; an older site's
  * published schemas refuse a file link, and its readers cannot resolve one.
+ * 0.21.0 adds `cms_sidebar_links`: the links to the site's own screens a
+ * site's `sidebarLinks` declare, which the CMS lists in its sidebar's Site
+ * group. The publish step writes the table, so an older CMS has nowhere to
+ * store what a newer site publishes.
  */
-export const CONTRACT_VERSION = "0.20.0";
+export const CONTRACT_VERSION = "0.21.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -298,6 +302,11 @@ export interface MediaVariant {
  * current bytes. A link stores only the file's id, so a replace (new bytes, a
  * new key, the same id) moves every link to the new URL without touching a
  * revision.
+ *
+ * `sidebar_links` holds what a deploy publishes for `sidebarLinks`: one row per
+ * link, in declaration order, with its label, its site path and its icon. A
+ * link has no content and nothing points at it, so a publish that changes the
+ * list replaces every row rather than marking any removed.
  */
 export const TABLES = {
   migrations: "cms_migrations",
@@ -323,6 +332,7 @@ export const TABLES = {
   tags: "cms_tags",
   menus: "cms_menus",
   files: "cms_files",
+  sidebarLinks: "cms_sidebar_links",
 } as const;
 
 export type TableName = (typeof TABLES)[keyof typeof TABLES];
@@ -389,6 +399,46 @@ export const TAG_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** The longest slug and label a tag may have. */
 export const MAX_TAG_SLUG_LENGTH = 60;
 export const MAX_TAG_LABEL_LENGTH = 60;
+
+/**
+ * The icons a sidebar link may name, each one the CMS draws (its `icons.tsx`
+ * holds the same Lucide names). A site picks from these rather than shipping
+ * an icon of its own: the CMS never renders site markup.
+ */
+export const SIDEBAR_LINK_ICONS = [
+  "link",
+  "external-link",
+  "globe",
+  "house",
+  "file-text",
+  "users",
+  "user",
+  "settings",
+  "chart-column",
+  "inbox",
+  "mail",
+  "calendar",
+  "circle-help",
+] as const;
+
+export type SidebarLinkIcon = (typeof SIDEBAR_LINK_ICONS)[number];
+
+/** The icon a sidebar link gets when its declaration names none. */
+export const DEFAULT_SIDEBAR_LINK_ICON: SidebarLinkIcon = "link";
+
+/** The most links a site may add to the sidebar. */
+export const MAX_SIDEBAR_LINKS = 8;
+
+/** The longest label a sidebar link may carry, in characters. */
+export const MAX_SIDEBAR_LINK_LABEL_LENGTH = 40;
+
+/** A `cms_sidebar_links` row, as the CMS reads it. */
+export interface StoredSidebarLink {
+  label: string;
+  /** A site path, starting with one `/`; the CMS resolves it against the site. */
+  href: string;
+  icon: SidebarLinkIcon;
+}
 
 /** The vocabulary kind of a field, used to pick the CMS's form control. */
 export type FieldKind =

@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.22.0
+
+**The sidebar is grouped for editors, and a site can add its own links.**
+
+- **Three groups instead of "Workspace".** **Content** holds Pages, Shared
+  content, Menus, Collections, Media, Files and Tags, each still shown only when
+  the published schema gives it something to do. **Tools** holds Export, then
+  Apps when MCP is on, and is left out, label and all, when empty. **Site**
+  holds View site and the site's own links. The groups follow one another;
+  View site is no longer pinned to the bottom, and only the account block is.
+- **`sidebarLinks`.** A site declares links to its own screens in
+  `cms.config.ts`, beside its blocks, with `sidebarLink({ label, href, icon })`
+  from `./fields`:
+
+  ```ts
+  export const sidebarLinks = [
+    sidebarLink({ label: "Editors", href: "/admin/editors", icon: "users" }),
+    sidebarLink({ label: "Your account", href: "/account", icon: "user" }),
+  ];
+  ```
+
+  They are listed under View site and open on `SITE_APP_URL` in a new tab.
+  `href` must be a path on the site: a full URL, `//host` or a backslash throws
+  where the module loads, as do a blank label, one over 40 characters and an
+  icon outside `SIDEBAR_LINK_ICONS` (exported from `./contract`, with
+  `MAX_SIDEBAR_LINKS` and `MAX_SIDEBAR_LINK_LABEL_LENGTH`). `icon` defaults to
+  `link`; the publish refuses more than eight links. `PublishSummary` gains
+  `sidebarLinks`. `runbooks/INSTALLING-IN-A-SITE.md` has a "Sidebar links"
+  section.
+- **New icons** for those links: `users`, `user`, `settings`, `chart-column`,
+  `inbox`, `mail`, `calendar` and `circle-help`, beside `link`,
+  `external-link`, `globe`, `house` and `file-text`.
+
+### Breaking changes
+
+- **Upgrade the site and the CMS together.** A site that declares no
+  `sidebarLinks` needs no change to its code, but the contract moves, so its
+  publish is refused by a 0.21 CMS and a 0.21 site's by this one.
+
+**Contract `0.21.0`.** Migration `032` adds `cms_sidebar_links`. Deploy the CMS
+first: a site on this version refuses to publish to a CMS that hasn't run
+migration `032`. The export document is unchanged (definitions are never in
+it), but a `cms:pull` between this release and an older CMS is refused on the
+contract version.
+
 ## 0.21.0
 
 **Editors learn to connect Claude and ChatGPT, and the sidebar links to the

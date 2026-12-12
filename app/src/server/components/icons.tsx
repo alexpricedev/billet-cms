@@ -1,6 +1,7 @@
 /**
  * The CMS's interface icons: the nav, the rich text toolbar, the Up/Down
- * arrows, a menu item's indent and outdent, and the "opens in a new tab" mark.
+ * arrows, a menu item's indent and outdent, the "opens in a new tab" mark, and
+ * the set a site's sidebar links pick from.
  *
  * They are Lucide's line icons (https://lucide.dev), copied from
  * `lucide-static` 1.89.0 rather than installed: a handful of paths does not
@@ -145,6 +146,47 @@ const ICONS = {
     "M15 3h6v6",
     "M10 14 21 3",
     "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+  ],
+  // A site's own sidebar links (SIDEBAR_LINK_ICONS in the contract), beside
+  // link, external-link, globe, house and file-text above
+  users: [
+    "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+    "M16 3.128a4 4 0 0 1 0 7.744",
+    "M22 21v-2a4 4 0 0 0-3-3.87",
+    "M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  ],
+  user: [
+    "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2",
+    "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
+  ],
+  settings: [
+    "M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915",
+    "M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+  ],
+  "chart-column": [
+    "M3 3v16a2 2 0 0 0 2 2h16",
+    "M18 17V9",
+    "M13 17V5",
+    "M8 17v-3",
+  ],
+  inbox: [
+    "M22 12h-6l-2 3h-4l-2-3H2",
+    "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11",
+  ],
+  mail: [
+    "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",
+    "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
+  ],
+  calendar: [
+    "M8 2v3",
+    "M16 2v3",
+    "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2",
+    "M3 9h18",
+  ],
+  "circle-help": [
+    "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+    "M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5",
+    "M12 17h.01",
   ],
 } as const satisfies Record<string, readonly string[]>;
 

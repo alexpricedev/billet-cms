@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { PageTypeDefinition, SectionDefinition } from "../../fields";
-import { block, pageType, section, slot, text } from "../../fields";
+import {
+  block,
+  pageType,
+  section,
+  sidebarLink,
+  slot,
+  text,
+} from "../../fields";
 import { type SiteDefinitions, validateDefinitions } from "./publish";
 
 const hero = block("hero", { label: "Hero" }, { heading: text() }, () => null);
@@ -155,6 +162,37 @@ describe("validateDefinitions", () => {
       validateDefinitions({ blocks: [hero], pageTypes: [handWritten] }),
     ).toThrow(
       /Page type "landing" references block "other", which this publish doesn't declare/,
+    );
+  });
+
+  test("accepts up to eight sidebar links and refuses a ninth", () => {
+    const links = Array.from({ length: 9 }, (_, index) =>
+      sidebarLink({ label: `Link ${index}`, href: `/link-${index}` }),
+    );
+    const site = { blocks: [], pageTypes: [], slots: [] };
+
+    expect(() =>
+      validateDefinitions({ ...site, sidebarLinks: links.slice(0, 8) }),
+    ).not.toThrow();
+    expect(() => validateDefinitions({ ...site, sidebarLinks: links })).toThrow(
+      "The CMS config declares 9 sidebar links; the sidebar holds 8 at most",
+    );
+  });
+
+  test("refuses a sidebarLinks entry that isn't a sidebar link", () => {
+    expect(() =>
+      validateDefinitions({
+        blocks: [hero],
+        pageTypes: [],
+        slots: [],
+        sidebarLinks: [
+          hero as unknown as NonNullable<
+            SiteDefinitions["sidebarLinks"]
+          >[number],
+        ],
+      }),
+    ).toThrow(
+      'Expected "sidebarLinks" to contain only sidebarLink definitions, but found "block" ("hero")',
     );
   });
 });

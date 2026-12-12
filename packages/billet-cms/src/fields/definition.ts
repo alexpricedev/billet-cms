@@ -1,6 +1,6 @@
 /**
- * Blocks, slots, page types and sections — the things a site declares in code
- * and publishes on deploy.
+ * Blocks, slots, page types, sections and sidebar links — the things a site
+ * declares in code and publishes on deploy.
  *
  * `render` is carried here so a site's templates can use the same definition
  * the publish step sees, but it is never serialised: the CMS builds its forms
@@ -12,7 +12,11 @@ import {
   CHILD_ORDERS,
   type ChildOrder,
   type CollectionOrder,
+  DEFAULT_SIDEBAR_LINK_ICON,
   hashJson,
+  MAX_SIDEBAR_LINK_LABEL_LENGTH,
+  SIDEBAR_LINK_ICONS,
+  type SidebarLinkIcon,
   STORED_SCHEMA_FORMAT,
   STORED_SCHEMA_FORMAT_VERSION,
   type StoredCollection,
@@ -22,7 +26,7 @@ import {
 import { type Field, type LinkValue, link, readSchemaOf } from "./field";
 import { assertName, SLOT_NAME_PATTERN } from "./name";
 import { assertMinMax, assertNonNegativeInteger } from "./options";
-import { sameOriginPathPattern } from "./path";
+import { sameOriginPath, sameOriginPathPattern } from "./path";
 
 export type BlockFields = Record<string, Field>;
 
@@ -565,6 +569,71 @@ export const section = (
     paths,
     ...(label !== undefined ? { label } : {}),
   };
+};
+
+export interface SidebarLinkOptions {
+  /** The words in the sidebar ("Editors"). Required, 40 characters at most. */
+  label: string;
+  /**
+   * A path on the site, starting with `/` ("/admin/editors"). The CMS opens it
+   * on `SITE_APP_URL` in a new tab, so it is never a full URL.
+   */
+  href: string;
+  /** One of `SIDEBAR_LINK_ICONS`. Defaults to `"link"`. */
+  icon?: SidebarLinkIcon;
+}
+
+export interface SidebarLinkDefinition {
+  readonly kind: "sidebarLink";
+  readonly label: string;
+  readonly href: string;
+  readonly icon: SidebarLinkIcon;
+}
+
+/**
+ * Define a link in the CMS sidebar's Site group, under View site: a screen of
+ * the site's own an editor needs beside the CMS, such as its user admin.
+ *
+ * The CMS resolves `href` against the site's address, so a link can only lead
+ * to the site the CMS edits; a full URL, `//host` or a backslash is refused
+ * here, where it is written.
+ */
+export const sidebarLink = (
+  options: SidebarLinkOptions,
+): SidebarLinkDefinition => {
+  const label =
+    typeof options?.label === "string" ? options.label.trim() : undefined;
+  if (!label) {
+    throw new Error("A sidebar link must have a non-empty label");
+  }
+  if (label.length > MAX_SIDEBAR_LINK_LABEL_LENGTH) {
+    throw new Error(
+      `Sidebar link "${label}" has a label longer than ${MAX_SIDEBAR_LINK_LABEL_LENGTH} characters`,
+    );
+  }
+
+  const href = options.href;
+  if (
+    typeof href !== "string" ||
+    sameOriginPath(href) === null ||
+    /\s/.test(href)
+  ) {
+    throw new Error(
+      `Sidebar link "${label}" has an invalid href ${JSON.stringify(href)}: ` +
+        'it must be a path on the site starting with "/" (not a full URL, ' +
+        '"//" or a backslash), such as "/admin/editors"',
+    );
+  }
+
+  const icon = options.icon ?? DEFAULT_SIDEBAR_LINK_ICON;
+  if (!(SIDEBAR_LINK_ICONS as readonly string[]).includes(icon)) {
+    throw new Error(
+      `Sidebar link "${label}" names an unknown icon ${JSON.stringify(icon)}: ` +
+        `use one of ${SIDEBAR_LINK_ICONS.join(", ")}`,
+    );
+  }
+
+  return { kind: "sidebarLink", label, href, icon };
 };
 
 /** How a collection is ordered by default, as declared. */
