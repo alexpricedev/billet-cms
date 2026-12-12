@@ -14,8 +14,9 @@
 }
 
 .page-header-text {
-  max-width: 70ch;
+  flex: 1;
   min-width: 0;
+  text-wrap: pretty;
 }
 
 .page-title {
@@ -94,9 +95,8 @@
   color: var(--text-secondary);
   font-size: 13.5px;
   line-height: 1.6;
-  /* Keep the intro to a comfortable measure rather than the full page width. */
   margin: 0;
-  max-width: 68ch;
+  text-wrap: pretty;
 }
 
 .cms-slot-meta,

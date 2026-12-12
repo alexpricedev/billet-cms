@@ -3101,3 +3101,75 @@ h1 {
   display: grid;
   gap: var(--space-3);
 }
+
+/* Connected apps: how an editor connects Claude or ChatGPT. */
+.cms-guide :where(p, li) {
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.cms-guide :where(h3) {
+  margin: 24px 0 8px;
+  font-size: 1rem;
+}
+
+.cms-guide :where(ol, ul) {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.cms-guide :where(li + li) {
+  margin-top: 4px;
+}
+
+.cms-guide-url :where(code) {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.cms-guide-apps {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.cms-guide-apps :where(details) {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.cms-guide-apps :where(summary) {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-weight: 600;
+}
+
+.cms-guide-apps :where(details[open] > summary) {
+  border-bottom: 1px solid var(--border);
+}
+
+.cms-guide-apps :where(details > :not(summary)) {
+  margin-inline: 14px;
+}
+
+.cms-guide-apps :where(details > ol) {
+  margin-top: 12px;
+  padding-left: 1.5rem;
+}
+
+.cms-guide-apps :where(details > :last-child) {
+  margin-bottom: 14px;
+}
+
+.cms-guide-note {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}

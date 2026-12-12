@@ -122,4 +122,31 @@ describe("Nav", () => {
       expect(html).toContain(`href="${path}"`);
     }
   });
+
+  test("links to the site itself, in a new tab, above the account", () => {
+    const before = process.env.SITE_APP_URL;
+    process.env.SITE_APP_URL = "https://site.example.com";
+    try {
+      const html = renderToString(
+        <Nav page="home" user={user} csrfToken="tok" />,
+      );
+      const link = html.slice(html.indexOf("nav-view-site"));
+
+      expect(html).toContain('href="https://site.example.com"');
+      expect(html).toContain("View site");
+      expect(html.indexOf("View site")).toBeLessThan(
+        html.indexOf('href="/account"'),
+      );
+      expect(link).toContain('target="_blank"');
+      expect(link).toContain("(opens in a new tab)");
+    } finally {
+      if (before === undefined) delete process.env.SITE_APP_URL;
+      else process.env.SITE_APP_URL = before;
+    }
+  });
+
+  test("shows no site link to a signed-out visitor", () => {
+    const html = renderToString(<Nav page="home" user={null} />);
+    expect(html).not.toContain("View site");
+  });
 });

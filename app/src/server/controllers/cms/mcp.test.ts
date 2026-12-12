@@ -98,6 +98,19 @@ describe("Connected apps controller", () => {
     expect(body).toContain("Disconnect");
   });
 
+  test("explains how to connect Claude and ChatGPT, folded away", async () => {
+    const body = await (await connectedApps.index(get("/cms/mcp"))).text();
+
+    expect(body).toContain("How to connect");
+    expect(body).toMatch(/<details>\s*<summary>Connect Claude<\/summary>/);
+    expect(body).toMatch(/<details>\s*<summary>Connect ChatGPT<\/summary>/);
+    expect(body).toContain("Add custom connector");
+    expect(body).toContain("Add custom MCP server");
+    expect(body).toContain("What to ask");
+    // The address to paste is the server's own, as plain text.
+    expect(body).toContain("/mcp</code>");
+  });
+
   test("revokes the grant and keeps it as history", async () => {
     const csrf = await createCsrfToken(
       session,

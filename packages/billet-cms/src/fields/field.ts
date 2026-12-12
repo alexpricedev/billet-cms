@@ -29,6 +29,12 @@ import { VIMEO_ID_PATTERN, type VideoValue, YOUTUBE_ID_PATTERN } from "./video";
 
 export interface FieldOptions {
   label?: string;
+  /**
+   * A line for the editor under the field: what it changes on the live site,
+   * or what leaving it empty does. Leave it out when the label says enough.
+   * Never describe code or layout; one sentence, two at most. The rules and
+   * examples: runbooks/INSTALLING-IN-A-SITE.md, "Writing help text".
+   */
   help?: string;
   /** Required by default; `false` makes the field optional in stored content. */
   required?: boolean;

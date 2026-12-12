@@ -1,10 +1,15 @@
 import { isMcpEnabled } from "../mcp/config";
+
 import type { DeclaredScreens } from "../services/content/screens";
 import { SITE_NAME } from "../services/seo";
 import type { User } from "../services/users";
 import { CsrfField } from "./csrf-field";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
+
+/** The site this CMS edits, from SITE_APP_URL; null when blank. */
+const siteAppUrl = (): string | null =>
+  process.env.SITE_APP_URL?.trim() || null;
 
 /** The product's own site, linked from the sidebar's footer. */
 const BILLET_CMS_URL = "https://cms.billet.alexprice.dev";
@@ -177,6 +182,27 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
               })}
             </ul>
           </>
+        )}
+        {/* The site itself, last in the sidebar and above the account
+            block's hairline, so it reads as a destination rather than part
+            of the account. SITE_APP_URL is required at boot, so it is always
+            set in a running server. */}
+        {user && siteAppUrl() && (
+          <a
+            href={siteAppUrl() ?? undefined}
+            className="nav-link nav-view-site"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Icon name="globe" size={18} className="nav-icon" />
+            <span className="nav-view-site-label">View site</span>
+            <Icon
+              name="external-link"
+              size={14}
+              className="nav-view-site-out"
+            />
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
         )}
         <div className="nav-auth">
           {user ? (

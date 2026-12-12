@@ -41,6 +41,113 @@ const GrantMeta = ({ grant }: { grant: McpGrantSummary }) => (
 );
 
 /**
+ * How an editor connects Claude or ChatGPT, and what to ask once they have.
+ * Shown whether or not anything is connected: the person who connected the
+ * first app is rarely the one reading this page next. The URL is plain,
+ * selectable text, so copying it needs no script.
+ */
+const ConnectGuide = ({ serverUrl }: { serverUrl: string }) => (
+  <section className="cms-page cms-guide" aria-labelledby="connect-heading">
+    <h2 id="connect-heading">How to connect</h2>
+    <p>
+      Claude and ChatGPT can work on this site's content for you: draft a page,
+      fix a typo, add a FAQ, then show you a preview before anything goes live.
+      They connect through MCP, the link these apps use to reach other tools.
+      This is the address to give them:
+    </p>
+    <p className="cms-guide-url">
+      <code>{serverUrl}</code>
+    </p>
+
+    <div className="cms-guide-apps">
+      <details>
+        <summary>Connect Claude</summary>
+        <ol>
+          <li>
+            In Claude, open <strong>Customize</strong>, then{" "}
+            <strong>Connectors</strong>.
+          </li>
+          <li>
+            Choose <strong>Add</strong>, then{" "}
+            <strong>Add custom connector</strong>, and paste the address.
+          </li>
+          <li>
+            Give it this site's name, set <strong>Sign-in method</strong> to{" "}
+            <strong>OAuth</strong>, and choose <strong>Add</strong>.
+          </li>
+          <li>
+            Choose <strong>Connect</strong>, sign in here if asked, and approve
+            the request.
+          </li>
+          <li>
+            In a chat, turn it on from the <strong>+</strong> menu under{" "}
+            <strong>Connectors</strong>.
+          </li>
+        </ol>
+        <p className="cms-guide-note">
+          On a Team or Enterprise plan, an owner adds the connector once under{" "}
+          <strong>Organization settings</strong>; everyone else then only
+          chooses <strong>Connect</strong>.
+        </p>
+      </details>
+      <details>
+        <summary>Connect ChatGPT</summary>
+        <ol>
+          <li>
+            Open <strong>Plugins</strong>, choose <strong>+</strong>, then{" "}
+            <strong>Add custom MCP server</strong>.
+          </li>
+          <li>
+            Give it this site's name and paste the address under{" "}
+            <strong>Connection</strong>.
+          </li>
+          <li>
+            Choose OAuth sign-in, confirm, and choose{" "}
+            <strong>Create as a plugin</strong>.
+          </li>
+          <li>Sign in here if asked, and approve the request.</li>
+          <li>
+            In a new chat, type <strong>@</strong> and pick it.
+          </li>
+        </ol>
+        <p className="cms-guide-note">
+          ChatGPT allows this on Business, Enterprise and Edu workspaces, and
+          only an admin or owner can add it.
+        </p>
+      </details>
+    </div>
+
+    <h3>What to ask</h3>
+    <ul>
+      <li>
+        “Draft a news post from these notes and send me the preview link.”
+      </li>
+      <li>“Fix the typo in the About page's heading, then publish it.”</li>
+      <li>“Add a question about planning fees to the FAQs.”</li>
+      <li>“Replace the July report PDF with this one.”</li>
+      <li>“Add a Contact link to the footer menu.”</li>
+      <li>“Which pages still have unpublished changes?”</li>
+    </ul>
+
+    <h3>Good to know</h3>
+    <ul>
+      <li>
+        It works in drafts until you say publish, and a preview link shows a
+        draft on the real site before anyone else sees it.
+      </li>
+      <li>
+        It acts as you: it can do anything you can, publishing and deleting
+        included, and the history shows it as your change.
+      </li>
+      <li>
+        <strong>Disconnect</strong> below stops an app straight away. Connect it
+        again from the app whenever you like.
+      </li>
+    </ul>
+  </section>
+);
+
+/**
  * The Connected apps screen.
  *
  * One grant is one consent: a client, the person it acts as, and the single
@@ -73,16 +180,17 @@ export const McpPage = ({
         title="Connected apps"
         description={
           <>
-            Apps connect through the MCP server at <code>{serverUrl}</code>.
-            Each one acts as the person who approved it and can read and change
-            all content, including publishing and deleting. Revoking disconnects
-            it immediately.
+            Claude, ChatGPT and other apps you connect can read and change this
+            site's content as the person who approved them. Disconnecting one
+            stops it immediately.
           </>
         }
       />
 
       {notice && <Flash tone="success" title={notice} dismissible />}
       {error && <Flash tone="error" title={error} dismissible />}
+
+      <ConnectGuide serverUrl={serverUrl} />
 
       <section className="cms-page" aria-labelledby="connected-heading">
         <h2 id="connected-heading">Connected</h2>

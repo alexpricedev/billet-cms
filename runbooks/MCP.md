@@ -6,6 +6,25 @@ does. It is OAuth-first: a hosted client registers through DCR and a person
 approves a grant on the consent screen. The `MCP_DEV_TOKEN` bearer path is a
 local seam for the matrix — `mcp/auth.ts` ignores it in production.
 
+## Connecting an app (for editors)
+
+Editors connect Claude or ChatGPT from the CMS's **Apps** screen
+(`/cms/mcp`), which carries the steps, the address to paste and example
+requests. In short:
+
+- **Claude:** Customize › Connectors › Add › Add custom connector, paste the
+  address, set Sign-in method to OAuth, Add, then Connect and approve. On Team
+  and Enterprise plans an owner adds it once under Organization settings.
+- **ChatGPT:** Plugins › + › Add custom MCP server, paste the address under
+  Connection, choose OAuth, Create as a plugin, then sign in and approve.
+  Business, Enterprise and Edu workspaces only; an admin or owner adds it.
+- The app acts as the person who approved it, works in drafts until asked to
+  publish, and stops at once when it's disconnected on the Apps screen.
+
+Check the steps against Anthropic's and OpenAI's help pages when either
+product's menus change; the screen's copy is in
+`app/src/server/templates/cms/mcp.tsx`.
+
 ## Enable it
 
 `MCP_ENABLED` and `MCP_DEV_TOKEN` go in the root `.env` (the same file `bun run
