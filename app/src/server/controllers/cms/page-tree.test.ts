@@ -89,8 +89,8 @@ describe("The Pages front door", () => {
       .sort((a, b) => a.at - b.at)
       .map(({ title }) => title);
 
-  test("/cms sends people to Pages", () => {
-    const res = dashboard.index();
+  test("/cms sends people to Pages", async () => {
+    const res = await dashboard.index();
 
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/cms/pages");

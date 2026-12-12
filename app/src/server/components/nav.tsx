@@ -1,4 +1,5 @@
 import { isMcpEnabled } from "../mcp/config";
+import type { DeclaredScreens } from "../services/content/screens";
 import { SITE_NAME } from "../services/seo";
 import type { User } from "../services/users";
 import { CsrfField } from "./csrf-field";
@@ -15,6 +16,11 @@ interface NavItem {
   /** The path prefix that marks this item current. */
   match: string;
   icon: IconName;
+  /**
+   * The schema flag that decides whether the item shows; absent means always.
+   * A hidden item's screen still answers at its address.
+   */
+  screen?: keyof DeclaredScreens;
 }
 
 const BASE_ITEMS: readonly NavItem[] = [
@@ -23,33 +29,50 @@ const BASE_ITEMS: readonly NavItem[] = [
     label: "Pages",
     match: "/cms/pages",
     icon: "file-text",
+    screen: "pages",
   },
   {
     href: "/cms/slots",
     label: "Shared content",
     match: "/cms/slots",
     icon: "blocks",
+    screen: "slots",
   },
   {
     href: "/cms/menus",
     label: "Menus",
     match: "/cms/menus",
     icon: "list-tree",
+    screen: "menus",
   },
   {
     href: "/cms/collections",
     label: "Collections",
     match: "/cms/collections",
     icon: "layers",
+    screen: "collections",
   },
-  { href: "/cms/media", label: "Media", match: "/cms/media", icon: "image" },
+  {
+    href: "/cms/media",
+    label: "Media",
+    match: "/cms/media",
+    icon: "image",
+    screen: "media",
+  },
   {
     href: "/cms/files",
     label: "Files",
     match: "/cms/files",
     icon: "file-down",
+    screen: "files",
   },
-  { href: "/cms/tags", label: "Tags", match: "/cms/tags", icon: "tag" },
+  {
+    href: "/cms/tags",
+    label: "Tags",
+    match: "/cms/tags",
+    icon: "tag",
+    screen: "tags",
+  },
   {
     href: "/cms/export",
     label: "Export",
@@ -64,6 +87,18 @@ const APPS_ITEM: NavItem = {
   match: "/cms/mcp",
   icon: "plug",
 };
+
+// The items the schema gives something to do, in sidebar order. Absent
+// screens (a User built from an identity alone) show everything.
+const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
+  BASE_ITEMS.filter((item) => !item.screen || screens?.[item.screen] !== false);
+
+/**
+ * Where `/cms` lands: the first item the sidebar shows, so a site with no page
+ * types opens on its collections rather than an empty Pages screen.
+ */
+export const firstScreenPath = (screens: DeclaredScreens): string =>
+  shownItems(screens)[0].href;
 
 // Paths that should light up an item: its own, and the ones beneath it.
 const isCurrent = (item: NavItem, path: string | undefined): boolean => {
@@ -84,7 +119,10 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
   // A signed-out visitor, and every error page, gets the plain top bar: no
   // destinations to group and no account to manage.
   const variant = user ? "app" : "plain";
-  const items = isMcpEnabled() ? [...BASE_ITEMS, APPS_ITEM] : BASE_ITEMS;
+  const items = [
+    ...shownItems(user?.screens),
+    ...(isMcpEnabled() ? [APPS_ITEM] : []),
+  ];
 
   return (
     <nav

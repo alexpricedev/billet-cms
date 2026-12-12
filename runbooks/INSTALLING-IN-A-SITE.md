@@ -197,6 +197,28 @@ order), and the contract versions disagree (upgrade the side it names). Anything
 else is printed with its stack, because an operator reading a deploy log needs
 the cause.
 
+What the publish declares also decides the CMS's sidebar. An item shows only
+when the site's definitions give its screen something to do — by what is
+declared, never by what content exists, so a `tag()` field with no tags yet
+still shows Tags:
+
+| Item | Shown when the site declares |
+| --- | --- |
+| Pages | a page type |
+| Shared content | a slot |
+| Menus | a menu |
+| Collections | a collection |
+| Tags | a `tag()` field anywhere |
+| Media | a page type (every page has a social image) or an `image()` field |
+| Files | a menu, or a `link()` or `richText()` field anywhere |
+
+"Anywhere" is any block, collection or page type's own fields, inside a
+`list()` or `group()` too; a definition a deploy stopped declaring doesn't
+count. Export and Apps always show. Before the first publish, when nothing is
+declared, every item shows. A hidden screen still answers at its address, and
+`/cms` opens on the first item the sidebar shows. The sidebar changes on the
+first request after a publish that changed a definition.
+
 ## 4. Serve CMS pages
 
 An editor-created page is a URL, a title, SEO settings and a list of blocks. The
