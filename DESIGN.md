@@ -128,6 +128,16 @@ widen the control — so it beats a variant's explicit height (`.btn-lg` 40px,
 labelled button is already wider than 44px, so it takes only the height;
 widening every button would make dense toolbars overflow on a phone.
 
+## Text width
+
+**Text has no max-width.** Words run to the width of the box they are in. Size
+the box (the page column, a card, a form, a dialog, the sign-in card) and never
+the paragraph, heading, intro or help text inside it: a capped paragraph leaves
+a dead column down the right of its box, and every cap was a different number.
+`text-wrap: pretty` keeps a short last line from stranding one word.
+`app/src/client/text-measure.test.ts` fails the suite on a `max-width` in `ch`
+or `em`, or on a text selector.
+
 ## Elevation
 
 `--shadow-sm` is for popovers and menus, `--shadow-lg` for dialogs. Nothing
@@ -393,6 +403,7 @@ recorded there, not a plan step.
 
 - New hard-coded colours or a second palette in one page's CSS.
 - Gradients, glassmorphism, glows, animated blobs.
+- A `max-width` on text. Size the box it is in.
 - Shadows on cards or inputs.
 - Uppercase tracked labels beyond the sidebar group label.
 - Pills for everything; 999px radius outside true badges.

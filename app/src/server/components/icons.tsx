@@ -134,6 +134,12 @@ const ICONS = {
   "indent-decrease": ["M21 5H11", "M21 12H11", "M21 19H11", "m7 8-4 4 4 4"],
   // Add a menu item
   plus: ["M5 12h14", "M12 5v14"],
+  // The site this CMS edits
+  globe: [
+    "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
+    "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20",
+    "M2 12h20",
+  ],
   // Opens in a new tab
   "external-link": [
     "M15 3h6v6",

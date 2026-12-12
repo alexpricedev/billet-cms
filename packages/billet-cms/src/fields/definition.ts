@@ -130,6 +130,12 @@ export const block = <F extends BlockFields>(
 
 export interface SlotOptions {
   label?: string;
+  /**
+   * A line for the editor under the field: what it changes on the live site,
+   * or what leaving it empty does. Leave it out when the label says enough.
+   * Never describe code or layout; one sentence, two at most. The rules and
+   * examples: runbooks/INSTALLING-IN-A-SITE.md, "Writing help text".
+   */
   help?: string;
 }
 
@@ -187,6 +193,12 @@ export const MAX_MENU_LABEL_LENGTH = 120;
 
 export interface MenuOptions {
   label?: string;
+  /**
+   * A line for the editor under the field: what it changes on the live site,
+   * or what leaving it empty does. Leave it out when the label says enough.
+   * Never describe code or layout; one sentence, two at most. The rules and
+   * examples: runbooks/INSTALLING-IN-A-SITE.md, "Writing help text".
+   */
   help?: string;
   /** How many levels the tree may have, from 1 to 3. Defaults to 2. */
   depth?: number;
@@ -346,6 +358,12 @@ export const menuContentSchema = (
 
 export interface PageTypeOptions {
   label?: string;
+  /**
+   * A line for the editor under the field: what it changes on the live site,
+   * or what leaving it empty does. Leave it out when the label says enough.
+   * Never describe code or layout; one sentence, two at most. The rules and
+   * examples: runbooks/INSTALLING-IN-A-SITE.md, "Writing help text".
+   */
   help?: string;
   /** The block types a page of this type may contain. */
   allowedBlocks?: readonly BlockDefinitionShape[];
@@ -557,6 +575,12 @@ export type CollectionOrderOption =
 export interface CollectionOptions<F extends BlockFields> {
   /** The human name the CMS shows ("FAQs"). Defaults to the humanised name. */
   label?: string;
+  /**
+   * A line for the editor under the field: what it changes on the live site,
+   * or what leaving it empty does. Leave it out when the label says enough.
+   * Never describe code or layout; one sentence, two at most. The rules and
+   * examples: runbooks/INSTALLING-IN-A-SITE.md, "Writing help text".
+   */
   help?: string;
   /** The record's fields, declared with the same vocabulary as a block's. */
   fields: F;

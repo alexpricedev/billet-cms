@@ -169,6 +169,36 @@ Rules that are easy to get wrong:
 `scripts/**/*.ts`, `.railway/**/*.ts`, `.claude/hooks/**/*`). Bun loads it fine;
 add it to `include` if you want `bun run typecheck` to cover it.
 
+### Writing help text
+
+Every field, block, page type, slot, menu and collection takes a `help` line,
+and the CMS shows it under the field or beside the choice. It is written for an
+editor who has never seen your code:
+
+1. **Say what the field changes on the live site, or what leaving it empty
+   does.** Never describe code, markup or how the site handles the value.
+2. **Keep a line only when it tells the editor something the label and the
+   field don't**: a consequence, what empty means, a format to follow.
+   Otherwise leave `help` out; no help beats filler.
+3. **Don't describe where it sits on the page** unless the label alone can't
+   tell the editor which thing it is. Layout facts go stale when the design
+   changes.
+4. **One sentence, two at most**, in sentence case with a full stop, in the
+   CMS's own words ("Shared content", the page's name), never internal ids,
+   block names or field keys.
+5. **No fragments** ("For bars."), and don't restate the character limit,
+   whether it's required or the field type: the CMS shows those.
+6. **A field that depends on another choice** opens with "Used only when …".
+   Shared content and menus say "A change here appears on every page" rather
+   than listing the pages.
+
+| Instead of | Write |
+| --- | --- |
+| "As it should read, with its spaces. The link dials it without them." | "Write it as it should appear, with its spaces." |
+| "One line, under the logo in the footer." | "Write it on one line, with commas between the parts." |
+| "Grey when empty." | "Leave it empty for grey. Choose blue when the section above is grey." |
+| "For bars." | (no help: the label says it) |
+
 ## 3. Publish the definitions on deploy
 
 ```bash

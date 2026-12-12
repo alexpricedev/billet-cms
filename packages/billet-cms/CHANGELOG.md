@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.21.0
+
+**Editors learn to connect Claude and ChatGPT, and the sidebar links to the
+site.** No change to the plugin's API, the contract or the stored rows.
+
+- **The Apps screen explains itself.** A "How to connect" section, always
+  shown, carries the address to paste, the steps for Claude and for ChatGPT
+  (each folded in a `<details>`, so it works with JavaScript off), example
+  requests and what to know before connecting one. `runbooks/MCP.md` opens with
+  the same, for editors.
+- **View site.** The sidebar's last item, above the account block, opens the
+  site (`SITE_APP_URL`) in a new tab.
+- **Text has no max-width.** The page header's description and `.cms-intro`
+  lost their `ch` caps and run to the width of their box. `DESIGN.md` states the
+  rule, and `app/src/client/text-measure.test.ts` fails the suite on a text
+  max-width.
+- **Writing help text.** `runbooks/INSTALLING-IN-A-SITE.md` gains the rules
+  for a field's `help` line, with examples, and the `help` options' JSDoc
+  points at them: say what the field changes or what empty means, never code
+  or layout, and leave it out when the label says enough.
+
 ## 0.20.0
 
 **The sidebar lists what the site declares.** No change to the plugin's API,
