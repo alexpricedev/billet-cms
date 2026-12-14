@@ -66,6 +66,24 @@ const usageState = (entry: FileUsage): string =>
       : "Draft";
 
 /** The list of everything linking to a file, shared by detail and delete. */
+/**
+ * A filename that ellipsises from the middle when it is too long for its row:
+ * the stem shortens and the extension stays, so a list of PDFs still says
+ * which is which. The full name is the chip's title.
+ */
+const FilenameChip = ({ filename }: { filename: string }) => {
+  const dot = filename.lastIndexOf(".");
+  const split = dot > 0 && filename.length - dot <= 6;
+  return (
+    <code className="cms-file-filename" title={filename}>
+      <span className="cms-file-stem">
+        {split ? filename.slice(0, dot) : filename}
+      </span>
+      {split && filename.slice(dot)}
+    </code>
+  );
+};
+
 const UsageList = ({ usage }: { usage: FileUsage[] }) => (
   <ul className="cms-delete-list">
     {usage.map((entry) => (
@@ -242,7 +260,7 @@ export const FilesList = ({
                 <a className="cms-file-name" href={`/cms/files/${file.id}`}>
                   {file.name}
                 </a>
-                <code className="cms-file-filename">{file.filename}</code>
+                <FilenameChip filename={file.filename} />
                 <span className="cms-file-meta">
                   {formatFileSize(file.byteSize)} · {formatDay(file.updatedAt)}
                 </span>
