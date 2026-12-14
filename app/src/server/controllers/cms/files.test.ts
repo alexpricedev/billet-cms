@@ -122,7 +122,8 @@ describe("Files controller", () => {
 
     const list = await (await files.index(get("/cms/files"))).text();
     expect(list).toContain(`href="/cms/files/${id}"`);
-    expect(list).toContain("Price list.pdf");
+    // The chip splits the stem from the extension; its title is the whole name.
+    expect(list).toContain('title="Price list.pdf"');
   });
 
   test("a renamed non-PDF is refused beside the field and nothing is stored", async () => {

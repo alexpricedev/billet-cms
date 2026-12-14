@@ -3048,12 +3048,15 @@ h1 {
   padding: 0;
 }
 
+/* The name leads with the filename under it; size and date sit to the right of
+   both. A long filename shortens to one line rather than wrapping. */
 .cms-file-row {
-  align-items: baseline;
-  column-gap: var(--space-3);
+  align-items: start;
+  column-gap: var(--space-4);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   padding: var(--space-3) var(--space-4);
+  row-gap: var(--space-1);
 }
 
 .cms-file-row + .cms-file-row {
@@ -3067,8 +3070,19 @@ h1 {
 
 .cms-file-filename {
   color: var(--text-secondary);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+  display: inline-flex;
+  font-size: 12px;
+  grid-column: 1;
+  justify-self: start;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.cms-file-stem {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cms-file-meta,
@@ -3078,11 +3092,20 @@ h1 {
   white-space: nowrap;
 }
 
-/* At a phone's width the filename and the size drop under the name. */
+.cms-file-row > .cms-file-meta {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* At a phone's width the size drops under the filename too. */
 @media (max-width: 640px) {
   .cms-file-row {
     grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-1);
+  }
+
+  .cms-file-row > .cms-file-meta {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 
