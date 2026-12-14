@@ -117,7 +117,10 @@ h1 {
   border-radius: var(--radius);
   display: grid;
   gap: var(--space-1) var(--space-4);
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The title keeps a floor and the meta takes only what is left: an `auto`
+     track sized itself to a long URL's full width and squeezed the title into
+     a column one word wide. The URL wraps inside its chip instead. */
+  grid-template-columns: minmax(min(16rem, 100%), 1fr) minmax(0, max-content);
   padding: var(--space-3) var(--space-4);
   transition: border-color 120ms ease;
 }
@@ -148,7 +151,10 @@ h1 {
   border-radius: var(--radius);
   display: grid;
   gap: var(--space-1) var(--space-4);
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* The title keeps a floor and the meta takes only what is left: an `auto`
+     track sized itself to a long URL's full width and squeezed the title into
+     a column one word wide. The URL wraps inside its chip instead. */
+  grid-template-columns: minmax(min(16rem, 100%), 1fr) minmax(0, max-content);
   padding: var(--space-3) var(--space-4);
   transition: border-color 120ms ease;
 }
