@@ -229,11 +229,12 @@ whose content is byte-identical to the newest revision writes nothing and says
 
 **Changing a page's type.** Send `settings.pageType` with the new blocks. A block
 the draft already had that the new type doesn't allow — or whose block type the
-site removed — is carried back even if your `blocks` leave it out. To drop one,
-pass its index in `get_page`'s draft blocks (counted from 0, into the base
-revision) in `removedBlockIndexes`. A carried block that then breaks a rule (a
-hero that must be first, say) is what stops `publish_page`, so drop those
-indexes in the same save.
+site removed — is carried back even if your `blocks` leave it out, and it goes
+live when you publish: `publish_page` only refuses when a carried block breaks a
+limit rule (a hero that must be first, say). To drop a block instead, pass its
+index in `get_page`'s draft blocks (counted from 0, into the base revision) in
+`removedBlockIndexes`, in the same call as `blocks` — the field is refused
+without `blocks`.
 
 `upload_media` runs the web upload's own code (`createMedia`), so it applies the
 same rules and refuses with the same words: 20 MB, 100 megapixels, no SVG, GIF
@@ -379,7 +380,7 @@ prompts below are the same scenarios phrased for a model.
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |
 | "Add a Contact link to the header menu and publish it." | `get_menu`, then `save_menu` with the whole `items` tree plus a URL link labelled "Contact", then `publish_menu`; the site's header shows it within about a second. No preview link: a menu has none. |
 | "The /work draft is wrong. Put the last good version back live." | `list_revisions`, then `publish_page` with the older revision id. The live page changes to that revision. The newer draft stays the newest revision — a later "publish newest" would put it back. |
-| "Switch /about's page type to article, dropping the blocks article doesn't allow." | `get_page` for the draft block indexes, then `save_page` with `settings.pageType: "article"`, only the allowed blocks, and those indexes in `removedBlockIndexes`; `publish_page` succeeds. Without `removedBlockIndexes` the old blocks are carried back and publishing can be refused. |
+| "Switch /about's page type to article, dropping the blocks article doesn't allow." | `get_page` for the draft block indexes, then `save_page` with `settings.pageType: "article"`, only the allowed blocks, and those indexes in `removedBlockIndexes`; `publish_page` succeeds. Without `removedBlockIndexes` the old blocks are carried back and published too (publish is refused only if one breaks a limit rule). |
 
 ### Concurrency and recovery
 

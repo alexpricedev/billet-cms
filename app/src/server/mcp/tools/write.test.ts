@@ -428,6 +428,24 @@ describe("save_page", () => {
     ]);
   });
 
+  test("refuses removedBlockIndexes when blocks are omitted", async () => {
+    const { pageId, base } = await seedTypeChange();
+
+    const saved = await callTool("save_page", {
+      id: pageId,
+      baseRevisionId: base.id,
+      settings: { pageType: "report" },
+      removedBlockIndexes: [0],
+    });
+    expect(saved.result?.isError).toBe(true);
+    expect(JSON.stringify(saved.result)).toContain(
+      "removedBlockIndexes only applies with blocks",
+    );
+    expect(await getLatestRevision("page", pageId)).toMatchObject({
+      id: base.id,
+    });
+  });
+
   test("drops a block whose type was removed with removedBlockIndexes", async () => {
     await seedBlockType(db, legacy);
     const created = await createPage({
