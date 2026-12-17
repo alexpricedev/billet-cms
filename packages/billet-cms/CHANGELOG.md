@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.1
 
 **`save_page` can drop the blocks a page-type change leaves behind.**
 
