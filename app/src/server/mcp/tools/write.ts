@@ -495,7 +495,7 @@ export const registerWriteTools = (
     {
       title: "Save page draft",
       description:
-        "Save a page's settings, blocks and typed fields as a new draft revision. This does NOT publish. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks; fields replace the draft's fields.",
+        "Save a page's settings, blocks and typed fields as a new draft revision. This does NOT publish. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks; fields replace the draft's fields. Blocks the page type doesn't offer (after changing `settings.pageType`, or a block type the site removed) are kept even if you leave them out, and they go live when you publish; to drop one, list its index in `get_page`'s draft blocks in `removedBlockIndexes`. `publish_page` refuses only when a carried block breaks a limit rule, such as a hero that must be first.",
       inputSchema: z.object({
         id: z.string().optional(),
         url: z.string().optional(),
@@ -527,6 +527,12 @@ export const registerWriteTools = (
           .describe(
             "The page type's own typed fields (get_page_type lists them), replacing the draft's. Omit to keep the current draft's fields.",
           ),
+        removedBlockIndexes: z
+          .array(z.number().int().min(0))
+          .optional()
+          .describe(
+            "Indexes into the base revision's blocks (get_page's draft blocks, counted from 0) of blocks the page type doesn't allow, or whose type was removed, that should not be carried back. Only applies alongside `blocks`; pass the blocks to keep. Any other index is ignored.",
+          ),
       }),
       annotations: {
         readOnlyHint: false,
@@ -535,7 +541,15 @@ export const registerWriteTools = (
         openWorldHint: false,
       },
     },
-    async ({ id, url, baseRevisionId, settings, blocks, fields }) =>
+    async ({
+      id,
+      url,
+      baseRevisionId,
+      settings,
+      blocks,
+      fields,
+      removedBlockIndexes,
+    }) =>
       guard("save_page", async () => {
         if (!id && !url) {
           return errorResult("Pass either id or url.", { reason: "invalid" });
@@ -562,6 +576,17 @@ export const registerWriteTools = (
               { reason: "not-found" },
             );
           }
+        }
+
+        if (
+          blocks === undefined &&
+          removedBlockIndexes &&
+          removedBlockIndexes.length > 0
+        ) {
+          return issuesResult(
+            "removedBlockIndexes only applies with blocks: pass the blocks to keep, leaving out the ones whose indexes you name.",
+            "invalid",
+          );
         }
 
         const latest = await getLatestRevision("page", page.id);
@@ -651,6 +676,7 @@ export const registerWriteTools = (
           },
           content: normalised,
           baseRevisionId,
+          removedBlockIndexes,
           actorId,
         });
 
