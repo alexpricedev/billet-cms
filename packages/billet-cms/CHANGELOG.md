@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**`save_page` can drop the blocks a page-type change leaves behind.**
+
+- `save_page` takes `removedBlockIndexes`, the base revision's block indexes
+  the editor form already sends, so an MCP client can switch a page's
+  `settings.pageType` and drop blocks the new type doesn't allow (or whose
+  block type the site removed) instead of having them carried back. The tool
+  description and `runbooks/MCP.md` explain it.
+
 ## 0.22.0
 
 **The sidebar is grouped for editors, and a site can add its own links.**
