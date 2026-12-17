@@ -14,6 +14,7 @@ mock.module("../../services/database", () => ({
 }));
 
 import {
+  asPageContent,
   createPage,
   createRevision,
   getLatestRevision,
@@ -44,6 +45,26 @@ const hero = block(
   () => null,
 );
 const landing = pageType("landing", { allowedBlocks: [hero] });
+const prose = block("prose", { label: "Prose" }, { body: text() }, () => null);
+const pageHead = block(
+  "pageHead",
+  { label: "Page head" },
+  { heading: text() },
+  () => null,
+);
+const legacy = block(
+  "legacy",
+  { label: "Legacy" },
+  { body: text() },
+  () => null,
+);
+const contentPage = pageType("content", {
+  allowedBlocks: [pageHead, prose],
+});
+const reportPage = pageType("report", {
+  allowedBlocks: [hero, prose],
+  limits: { hero: { max: 1, position: "top" } },
+});
 
 /** Call one tool and return its JSON-RPC result. */
 const callTool = async (
@@ -288,6 +309,173 @@ describe("save_page", () => {
     });
     expect(first.result?.isError).toBe(true);
     expect(JSON.stringify(first.result)).toContain("already first");
+  });
+
+  // Changing a page's type: the old type's blocks are carried back unless the
+  // call names their base-revision indexes in removedBlockIndexes.
+  const seedTypeChange = async () => {
+    await seedBlockType(db, prose);
+    await seedBlockType(db, pageHead);
+    await seedPageType(db, contentPage);
+    await seedPageType(db, reportPage);
+    const created = await createPage({
+      pageType: "content",
+      url: "/bng-pricing-report",
+      title: "Pricing report",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const base = await createRevision({
+      targetType: "page",
+      targetId: created.page.id,
+      content: {
+        blocks: [
+          { type: "pageHead", heading: "Pricing report" },
+          { type: "prose", body: "Words" },
+        ],
+      },
+      createdBy: null,
+    });
+    return { pageId: created.page.id, base };
+  };
+
+  test("drops base-revision blocks named in removedBlockIndexes on a type change", async () => {
+    const { pageId, base } = await seedTypeChange();
+
+    const saved = await callTool("save_page", {
+      id: pageId,
+      baseRevisionId: base.id,
+      settings: { pageType: "report" },
+      blocks: [
+        { type: "hero", heading: "Hi" },
+        { type: "prose", body: "Words" },
+      ],
+      removedBlockIndexes: [0],
+    });
+    expect(saved.result?.isError).toBeUndefined();
+    if (!saved.result) throw new Error("save_page returned no result");
+    const { revisionId } = saved.result.structuredContent as {
+      revisionId: string;
+    };
+
+    const latest = await getLatestRevision("page", pageId);
+    expect(latest?.id).toBe(revisionId);
+    expect(asPageContent(latest?.content ?? {}).blocks).toEqual([
+      { type: "hero", heading: "Hi" },
+      { type: "prose", body: "Words" },
+    ]);
+
+    const published = await callTool("publish_page", {
+      id: pageId,
+      revisionId,
+    });
+    expect(published.result?.isError).toBeUndefined();
+    expect((await getPageById(pageId))?.publishedRevisionId).toBe(revisionId);
+  });
+
+  test("carries not-allowed blocks back when removedBlockIndexes is omitted", async () => {
+    const { pageId, base } = await seedTypeChange();
+
+    const saved = await callTool("save_page", {
+      id: pageId,
+      baseRevisionId: base.id,
+      settings: { pageType: "report" },
+      blocks: [
+        { type: "hero", heading: "Hi" },
+        { type: "prose", body: "Words" },
+      ],
+    });
+    expect(saved.result?.isError).toBeUndefined();
+    if (!saved.result) throw new Error("save_page returned no result");
+    const { revisionId } = saved.result.structuredContent as {
+      revisionId: string;
+    };
+
+    const latest = await getLatestRevision("page", pageId);
+    expect(asPageContent(latest?.content ?? {}).blocks).toEqual([
+      { type: "pageHead", heading: "Pricing report" },
+      { type: "hero", heading: "Hi" },
+      { type: "prose", body: "Words" },
+    ]);
+
+    const published = await callTool("publish_page", {
+      id: pageId,
+      revisionId,
+    });
+    expect(published.result?.isError).toBe(true);
+    expect(JSON.stringify(published.result)).toContain("has to be first");
+  });
+
+  test("ignores removedBlockIndexes that name an allowed block or are out of range", async () => {
+    const { pageId, base } = await seedTypeChange();
+
+    const saved = await callTool("save_page", {
+      id: pageId,
+      baseRevisionId: base.id,
+      settings: { pageType: "report" },
+      blocks: [
+        { type: "hero", heading: "Hi" },
+        { type: "prose", body: "Words" },
+      ],
+      removedBlockIndexes: [1, 99],
+    });
+    expect(saved.result?.isError).toBeUndefined();
+
+    const latest = await getLatestRevision("page", pageId);
+    expect(asPageContent(latest?.content ?? {}).blocks).toEqual([
+      { type: "pageHead", heading: "Pricing report" },
+      { type: "hero", heading: "Hi" },
+      { type: "prose", body: "Words" },
+    ]);
+  });
+
+  test("drops a block whose type was removed with removedBlockIndexes", async () => {
+    await seedBlockType(db, legacy);
+    const created = await createPage({
+      pageType: "landing",
+      url: "/legacy-page",
+      title: "Legacy page",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const base = await createRevision({
+      targetType: "page",
+      targetId: created.page.id,
+      content: {
+        blocks: [
+          { type: "legacy", body: "Old" },
+          { type: "hero", heading: "Hi" },
+        ],
+      },
+      createdBy: null,
+    });
+    await db`
+      UPDATE cms_block_types SET removed_at = now() WHERE name = 'legacy'
+    `;
+
+    const saved = await callTool("save_page", {
+      id: created.page.id,
+      baseRevisionId: base.id,
+      blocks: [{ type: "hero", heading: "Hi" }],
+      removedBlockIndexes: [0],
+    });
+    expect(saved.result?.isError).toBeUndefined();
+    if (!saved.result) throw new Error("save_page returned no result");
+    const { revisionId } = saved.result.structuredContent as {
+      revisionId: string;
+    };
+
+    const latest = await getLatestRevision("page", created.page.id);
+    expect(asPageContent(latest?.content ?? {}).blocks).toEqual([
+      { type: "hero", heading: "Hi" },
+    ]);
+
+    const published = await callTool("publish_page", {
+      id: created.page.id,
+      revisionId,
+    });
+    expect(published.result?.isError).toBeUndefined();
+    expect((await getPageById(created.page.id))?.publishedRevisionId).toBe(
+      revisionId,
+    );
   });
 
   // A slot belongs to no page, so there is no site path to open its draft on.
