@@ -361,6 +361,42 @@ describe("cms form editor", () => {
   // make the group present, or its empty value refuses a save they never asked
   // for. Once the group holds anything, the link is kept and the missing part
   // is named.
+  // An optional group nobody filled in is left out, not sent as `{}`: present,
+  // it is checked, and the save is refused for required fields the editor
+  // never opened. A required group still posts empty so its parts are named.
+  test("leaves an untouched optional group out, and keeps a required one", () => {
+    const group = (name: string, optional: boolean) => `
+      <fieldset data-field data-field-kind="group" data-field-name="${name}" class="cms-field-group${optional ? " cms-field-group-optional" : ""}">
+        <div data-group-fields>
+          <div data-field data-field-kind="text" data-field-name="h">
+            <input type="text" data-text-input value="">
+          </div>
+          <div data-field data-field-kind="list" data-field-name="steps">
+            <div data-list-items></div>
+          </div>
+        </div>
+      </fieldset>`;
+    mount(`
+      <form data-cms-form>
+        <div data-cms-page-content>
+          <div data-cms-blocks>
+            <div data-cms-block data-block-type="head">
+              <div data-field data-field-kind="text" data-field-name="title">
+                <input type="text" data-text-input value="Hello">
+              </div>
+              ${group("event", true)}
+              ${group("contact", false)}
+            </div>
+          </div>
+        </div>
+      </form>
+    `);
+
+    expect(buildPageContent(form()).blocks).toEqual([
+      { type: "head", title: "Hello", contact: {} },
+    ]);
+  });
+
   test("drops an empty required link in an untouched optional group", () => {
     mount(`
       <form data-cms-form>
@@ -383,7 +419,7 @@ describe("cms form editor", () => {
       </form>
     `);
 
-    expect(buildContent(form()).cta).toEqual({});
+    expect(buildContent(form())).not.toHaveProperty("cta");
 
     input("[data-text-input]").value = "Read this";
     expect(buildContent(form()).cta).toEqual({
@@ -2716,7 +2752,7 @@ describe("video fields", () => {
       </form>
     `);
 
-    expect(buildContent(form()).feature).toEqual({});
+    expect(buildContent(form())).not.toHaveProperty("feature");
 
     input("[data-text-input]").value = "How we work";
     expect(buildContent(form()).feature).toEqual({

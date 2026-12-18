@@ -27,6 +27,7 @@
 import { normaliseVideoContent } from "@alexpricedev/billet-cms/fields";
 import type { BlockTypeRecord, PageTypeRecord } from "./definitions";
 import { blockContentIssues, type FieldIssue } from "./drafts";
+import { withoutEmptyOptionalGroups } from "./optional-groups";
 
 /** One block in a page's stored content: its fields plus the `type`. */
 export interface PageBlock {
@@ -274,7 +275,10 @@ export const validatePageContent = (
     // `{provider, id, title}`. Normalise before the schema runs, and report a
     // link that names neither service on the box the editor typed it in — the
     // schema would only call the value malformed.
-    const videos = normaliseVideoContent(blockType.fields, fields);
+    const videos = normaliseVideoContent(
+      blockType.fields,
+      withoutEmptyOptionalGroups(blockType.fields, fields),
+    );
     if (videos.issues.length > 0) {
       storedBlocks.push(block);
       for (const issue of videos.issues) {
@@ -310,7 +314,10 @@ export const validatePageContent = (
   const fieldsType = pageFieldsType(pageType);
   if (fieldsType) {
     const values = content.fields ?? {};
-    const videos = normaliseVideoContent(fieldsType.fields, values);
+    const videos = normaliseVideoContent(
+      fieldsType.fields,
+      withoutEmptyOptionalGroups(fieldsType.fields, values),
+    );
     if (videos.issues.length > 0) {
       for (const issue of videos.issues) {
         issues.push({ path: `fields.${issue.path}`, message: issue.message });

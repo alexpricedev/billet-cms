@@ -631,7 +631,18 @@ const readFieldsIn = (
     const name = control.getAttribute("data-field-name");
     if (!name) continue;
     const value = readControl(control);
-    if (value !== undefined) content[name] = value;
+    if (value === undefined) continue;
+    // An optional group the editor never filled in is absent, not `{}`: sent
+    // empty it is present, and the save is refused for the required fields
+    // inside a group they never opened. A required group stays, so the server
+    // can name what is missing in it.
+    if (
+      control.classList.contains("cms-field-group-optional") &&
+      isEmptyValue(value)
+    ) {
+      continue;
+    }
+    content[name] = value;
   }
   return content;
 };
