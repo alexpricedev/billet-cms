@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.24.1
+
+**Saving no longer fails on an optional group nobody filled in.**
+
+- **The bug.** A block with an optional `group()` whose fields are required
+  could not be saved from the editor while the group was empty. The form sent
+  the untouched group as `{}`, which made it present, and the save was refused
+  with "Fix these fields" naming a group the editor had never opened.
+- **The editor** now leaves an untouched optional group out of the save. A
+  required group still posts empty, so the message can name what is missing.
+- **The server** treats an optional group sent as `{}` as absent, at any depth,
+  before it validates: on a page, shared content, a record, and through MCP.
+
+No change to the plugin, the contract or the database: only the CMS needs
+deploying.
+
 ## 0.24.0
 
 **An editor can discard a draft.**

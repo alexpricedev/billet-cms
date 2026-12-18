@@ -35,6 +35,7 @@ import { findUserById } from "../auth";
 import { db } from "../database";
 import { checkImageGuidance } from "../media/guidance";
 import { type BlockTypeRecord, getBlockTypeByName } from "./definitions";
+import { withoutEmptyOptionalGroups } from "./optional-groups";
 import { refIssues } from "./refs";
 import {
   createRevision,
@@ -338,7 +339,10 @@ export const normaliseBlockContent = (
   block: Pick<BlockIssueSource, "fields">,
   content: Record<string, unknown>,
 ): { content: Record<string, unknown>; issues: FieldIssue[] } => {
-  const normalised = normaliseVideoContent(block.fields, content);
+  const normalised = normaliseVideoContent(
+    block.fields,
+    withoutEmptyOptionalGroups(block.fields, content),
+  );
   return {
     content: normalised.content as Record<string, unknown>,
     issues: normalised.issues,
