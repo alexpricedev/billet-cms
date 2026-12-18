@@ -24,6 +24,7 @@ import {
   lockReferencedMedia,
   referencedMediaIds,
 } from "../media/guidance";
+import { type DiscardDraftResult, discardDraft } from "./discard";
 import {
   blockContentIssues,
   type FieldIssue,
@@ -656,6 +657,28 @@ export const duplicateRecord = async (input: {
     );
   return titleRefused ? save(content) : renamed;
 };
+
+/**
+ * Discard a record's draft: its fields go back to the live revision, and so
+ * does the title the list shows, which a save copies out of the draft.
+ */
+export const discardRecordDraft = (input: {
+  collection: CollectionRecord;
+  recordId: string;
+  actorId: string | null;
+}): Promise<DiscardDraftResult> =>
+  discardDraft({
+    targetType: "record",
+    targetId: input.recordId,
+    actorId: input.actorId,
+    also: async (tx, published) => {
+      await tx`
+        UPDATE cms_records
+        SET title = ${titleOf(input.collection, published.content)}
+        WHERE id = ${input.recordId}
+      `;
+    },
+  });
 
 /**
  * Take a record off the site. Its drafts stay, so publishing again puts the

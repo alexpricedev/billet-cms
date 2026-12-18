@@ -65,6 +65,9 @@ export const appRoutes = {
   "/cms/slots/:id/publish": createRouteHandler({
     POST: slotPublish.publish,
   }),
+  "/cms/slots/:id/discard": createRouteHandler({
+    POST: slotPublish.discard,
+  }),
   "/cms/slots/:id/restore": createRouteHandler({
     POST: slotPublish.restore,
   }),
@@ -79,6 +82,9 @@ export const appRoutes = {
   }),
   "/cms/menus/:id/publish": createRouteHandler({
     POST: menuPublish.publish,
+  }),
+  "/cms/menus/:id/discard": createRouteHandler({
+    POST: menuPublish.discard,
   }),
   "/cms/menus/:id/restore": createRouteHandler({
     POST: menuPublish.restore,
@@ -101,6 +107,7 @@ export const appRoutes = {
     POST: records.save,
   }),
   "/cms/records/:id/publish": createRouteHandler({ POST: records.publish }),
+  "/cms/records/:id/discard": createRouteHandler({ POST: records.discard }),
   "/cms/records/:id/unpublish": createRouteHandler({
     POST: records.unpublish,
   }),
@@ -128,6 +135,9 @@ export const appRoutes = {
   }),
   "/cms/pages/:id/preview": createRouteHandler({
     POST: pagePublish.preview,
+  }),
+  "/cms/pages/:id/discard": createRouteHandler({
+    POST: pagePublish.discard,
   }),
   "/cms/pages/:id/restore": createRouteHandler({
     POST: pagePublish.restore,

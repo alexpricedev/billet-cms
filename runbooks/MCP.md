@@ -221,6 +221,7 @@ at.
 | `list_records`, `get_record` | Read records; `get_record` returns the field tree, draft, published content and `baseRevisionId`. |
 | `save_record` | Save a record's **draft**, or create a record when `id` is omitted. |
 | `publish_record` | Make a record's revision live, everywhere it is shown. |
+| `discard_draft` | Go back to the live version of one slot, menu, page or record. The site does not change, and the discarded revisions stay in the history. |
 
 Every save names the revision it was based on. A stale `baseRevisionId` is
 refused with the newer revision's id and author, not applied over it. A save

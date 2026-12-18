@@ -146,6 +146,15 @@ export const pageNotice = (params: URLSearchParams): Notice | null => {
         }
       : { kind: "success", message };
   }
+  if (params.get("discarded") === "1") {
+    return {
+      kind: "success",
+      message: "Draft discarded. This is the version that is live.",
+    };
+  }
+  if (params.get("discard") === "none") {
+    return { kind: "warning", message: "There was no draft to discard." };
+  }
   if (params.get("restored") === "1") {
     // Untrusted, like `moved`: only a path this app could have stored is named.
     const dropped = params.get("dropped");
@@ -341,15 +350,21 @@ export const renderPageForm = async (
     );
   }
 
-  const [formCsrfToken, publishCsrfToken, previewCsrfToken, uploadCsrfToken] =
-    await Promise.all([
-      createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}`),
-      createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}/publish`),
-      createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}/preview`),
-      // The picker's drop zone posts to the media upload route, which is a
-      // different path from the save — a token for the page path would 403.
-      createCsrfToken(sessionId, "POST", "/cms/media"),
-    ]);
+  const [
+    formCsrfToken,
+    publishCsrfToken,
+    discardCsrfToken,
+    previewCsrfToken,
+    uploadCsrfToken,
+  ] = await Promise.all([
+    createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}`),
+    createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}/publish`),
+    createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}/discard`),
+    createCsrfToken(sessionId, "POST", `/cms/pages/${page.id}/preview`),
+    // The picker's drop zone posts to the media upload route, which is a
+    // different path from the save — a token for the page path would 403.
+    createCsrfToken(sessionId, "POST", "/cms/media"),
+  ]);
 
   const issues = extras.errors ?? [];
   const settingsIssues = issues.filter((issue) =>
@@ -395,6 +410,7 @@ export const renderPageForm = async (
       user={user}
       formCsrfToken={formCsrfToken}
       publishCsrfToken={publishCsrfToken}
+      discardCsrfToken={discardCsrfToken}
       previewCsrfToken={previewCsrfToken}
       navCsrfToken={navCsrfToken}
       page={page}

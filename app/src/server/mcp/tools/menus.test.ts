@@ -282,6 +282,41 @@ describe("the menu tools", () => {
     expect(empty.data.reason).toBe("no-draft");
   });
 
+  test("discard_draft goes back to the live menu, and says when there is nothing to go back to", async () => {
+    const live = [{ label: "Live", link: { type: "url", url: "/live" } }];
+
+    await save(live);
+    const unpublished = await structured("discard_draft", { menu: "header" });
+    expect(unpublished.isError).toBe(true);
+    expect(unpublished.data.reason).toBe("never-published");
+
+    await structured("publish_menu", { menu: "header" });
+    const base = (
+      (await structured("get_menu", { menu: "header" })).data.menu as {
+        baseRevisionId: string;
+      }
+    ).baseRevisionId;
+    await save([{ label: "Draft", link: { type: "url", url: "/d" } }], base);
+
+    const discarded = await structured("discard_draft", { menu: "header" });
+    expect(discarded.isError).toBe(false);
+    const read = await structured("get_menu", { menu: "header" });
+    expect(read.data.menu).toMatchObject({
+      state: "live",
+      baseRevisionId: discarded.data.revisionId,
+    });
+    expect(read.data.draft).toEqual(live);
+
+    const again = await structured("discard_draft", { menu: "header" });
+    expect(again.data.reason).toBe("no-draft");
+
+    const both = await structured("discard_draft", {
+      menu: "header",
+      slot: "home.hero",
+    });
+    expect(both.isError).toBe(true);
+  });
+
   test("get_preview_url still previews pages only", async () => {
     const { result, error } = await callTool("get_preview_url", {
       target: "menu",

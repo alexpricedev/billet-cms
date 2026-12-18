@@ -3,6 +3,7 @@ import { getSessionContext, requireAuth } from "../../middleware/auth";
 import { checkCsrf, isRecoverableCsrfFailure } from "../../middleware/csrf";
 import {
   applyRowAction,
+  discardMenuDraft,
   getLatestRevision,
   getMenuById,
   getRevisionById,
@@ -65,20 +66,28 @@ const renderMenuForm = async (
     ? await getRevisionById(menu.publishedRevisionId)
     : null;
 
-  const [formCsrfToken, publishCsrfToken, navCsrfToken, pages, files] =
-    await Promise.all([
-      createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}`),
-      createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}/publish`),
-      createCsrfToken(sessionId, "POST", "/auth/logout"),
-      listPageOptions(),
-      listFileOptions(),
-    ]);
+  const [
+    formCsrfToken,
+    publishCsrfToken,
+    discardCsrfToken,
+    navCsrfToken,
+    pages,
+    files,
+  ] = await Promise.all([
+    createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}`),
+    createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}/publish`),
+    createCsrfToken(sessionId, "POST", `/cms/menus/${menu.id}/discard`),
+    createCsrfToken(sessionId, "POST", "/auth/logout"),
+    listPageOptions(),
+    listFileOptions(),
+  ]);
 
   return render(
     <MenuForm
       user={ctx.user as NonNullable<SessionContext["user"]>}
       formCsrfToken={formCsrfToken}
       publishCsrfToken={publishCsrfToken}
+      discardCsrfToken={discardCsrfToken}
       navCsrfToken={navCsrfToken}
       menu={menu}
       rows={rows}
@@ -306,6 +315,31 @@ export const menuPublish = {
       });
     }
     return redirect(`/cms/menus/${menuId}?publish=empty`);
+  },
+
+  /** Go back to the live revision, keeping the draft in History. */
+  async discard(req: BunRequest): Promise<Response> {
+    const loaded = await loadMenu(req);
+    if ("response" in loaded) return loaded.response;
+    const { ctx, menuId } = loaded;
+
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: `/cms/menus/${menuId}/discard`,
+    });
+    if (!csrf.ok) return csrf.response;
+
+    const menu = loaded.menu;
+    if (!menu) return render404();
+    if (menu.removedAt) return redirect(`/cms/menus/${menuId}`);
+
+    const result = await discardMenuDraft({
+      menuId,
+      actorId: ctx.user?.id ?? null,
+    });
+    return redirect(
+      `/cms/menus/${menuId}?${result.ok ? "discarded=1" : "discard=none"}`,
+    );
   },
 
   /** Copy a historical revision into a new draft. */

@@ -1,4 +1,5 @@
 import { MAX_MENU_DESCRIPTION_LENGTH } from "@alexpricedev/billet-cms/fields";
+import { DiscardDraft } from "../../components/cms/discard-draft";
 import { LinkTypeIcon } from "../../components/cms/field-control";
 import { Flash, type FlashField } from "../../components/flash";
 import { Icon, type IconName } from "../../components/icons";
@@ -31,6 +32,8 @@ export interface MenuFormProps {
   formCsrfToken: string;
   /** The CSRF token bound to the publish POST. */
   publishCsrfToken: string;
+  /** The CSRF token bound to the discard POST. */
+  discardCsrfToken?: string;
   navCsrfToken?: string;
   menu: MenuRecord;
   /** The tree as the editor's rows, depth first. */
@@ -452,6 +455,7 @@ export const MenuForm = ({
   user,
   formCsrfToken,
   publishCsrfToken,
+  discardCsrfToken,
   navCsrfToken,
   menu,
   rows,
@@ -653,6 +657,13 @@ export const MenuForm = ({
               Publish
             </button>
           </form>
+          {discardCsrfToken && canPublish && publishedRevisionId && (
+            <DiscardDraft
+              action={`/cms/menus/${menu.id}/discard`}
+              csrfToken={discardCsrfToken}
+              title={slotTitle(menu)}
+            />
+          )}
           <a
             className="cms-history-link btn btn-ghost"
             href={`/cms/menus/${menu.id}/history`}

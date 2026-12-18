@@ -189,6 +189,36 @@ describe("MenuForm", () => {
     expect(html).toContain("cms-block cms-menu-item cms-block-alert");
   });
 
+  test("offers Discard draft only over a live version with a draft on top", () => {
+    const withRevisions = (latest: string | null, published: string | null) =>
+      renderToString(
+        <MenuForm
+          user={user}
+          formCsrfToken="form"
+          publishCsrfToken="publish"
+          discardCsrfToken="discard"
+          menu={menu("m1", "header", "Header")}
+          rows={rows}
+          pages={pages}
+          files={files}
+          baseRevisionId={latest}
+          latestRevisionId={latest}
+          latestRevisionAt={null}
+          publishedRevisionId={published}
+          publishedRevisionAt={null}
+        />,
+      );
+
+    const pending = withRevisions("r2", "r1");
+    expect(pending).toContain('action="/cms/menus/m1/discard"');
+    expect(pending).toContain('name="_csrf" value="discard"');
+    expect(pending).toContain("Discard the draft of");
+
+    // Nothing live to go back to, and nothing on top of what is live.
+    expect(withRevisions("r1", null)).not.toContain("Discard draft");
+    expect(withRevisions("r1", "r1")).not.toContain("Discard draft");
+  });
+
   test("has no Preview", () => {
     expect(form(rows)).not.toContain("Preview");
   });

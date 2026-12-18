@@ -3,6 +3,7 @@ import { getSessionContext, requireAuth } from "../../middleware/auth";
 import { checkCsrf } from "../../middleware/csrf";
 import {
   asPageContent,
+  discardPageDraft,
   getPageById,
   getPageTypeByName,
   getRevisionById,
@@ -150,6 +151,35 @@ export const pagePublish = {
       `/cms/pages/${pageId}?published=1${moved}${warningsParam(
         result.warnings.length,
       )}`,
+    );
+  },
+
+  /**
+   * Go back to the live revision, keeping the draft in History, and drop an
+   * address change that was queued for the next publish.
+   */
+  async discard(req: BunRequest): Promise<Response> {
+    const authRedirect = await requireAuth(req);
+    if (authRedirect) return authRedirect;
+
+    const ctx = await getSessionContext(req);
+    if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
+
+    const pageId = (req.params as { id: string }).id;
+    if (!UUID_PATTERN.test(pageId)) return render404();
+
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: `/cms/pages/${pageId}/discard`,
+    });
+    if (!csrf.ok) return csrf.response;
+
+    const page = await getPageById(pageId);
+    if (!page) return render404();
+
+    const result = await discardPageDraft({ pageId, actorId: ctx.user.id });
+    return redirect(
+      `/cms/pages/${pageId}?${result.ok ? "discarded=1" : "discard=none"}`,
     );
   },
 

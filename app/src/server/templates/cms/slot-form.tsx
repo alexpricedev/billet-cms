@@ -1,4 +1,5 @@
 import { ContentFields } from "../../components/cms/content-fields";
+import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
@@ -25,6 +26,8 @@ export interface SlotFormProps {
   formCsrfToken: string;
   /** The CSRF token bound to the publish POST. */
   publishCsrfToken: string;
+  /** The CSRF token bound to the discard POST. */
+  discardCsrfToken?: string;
   /** The CSRF token bound to the nav's sign-out POST. */
   navCsrfToken?: string;
   slot: SlotRecord;
@@ -71,6 +74,7 @@ export const SlotForm = ({
   user,
   formCsrfToken,
   publishCsrfToken,
+  discardCsrfToken,
   navCsrfToken,
   slot,
   blockType,
@@ -314,6 +318,13 @@ export const SlotForm = ({
               Publish
             </button>
           </form>
+          {discardCsrfToken && canPublish && publishedRevisionId && (
+            <DiscardDraft
+              action={`/cms/slots/${slot.id}/discard`}
+              csrfToken={discardCsrfToken}
+              title={slotTitle(slot)}
+            />
+          )}
           <a
             className="cms-history-link btn btn-ghost"
             href={`/cms/slots/${slot.id}/history`}
