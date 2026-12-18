@@ -58,6 +58,7 @@ describe("the MCP handler", () => {
       "get_record",
       "save_record",
       "publish_record",
+      "discard_draft",
       "list_tags",
       "save_tag",
       "delete_tag",

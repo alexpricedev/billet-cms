@@ -11,6 +11,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { SITE_NAME } from "../services/seo";
 import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
 import { actorFromAuthInfo } from "./auth";
+import { registerDiscardTools } from "./tools/discard";
 import { registerFileTools } from "./tools/files";
 import { registerMediaTools } from "./tools/media";
 import { registerReadTools } from "./tools/read";
@@ -35,7 +36,8 @@ instead of overwriting someone else's work.
 
 save_slot, save_menu, save_page and save_record create DRAFTS. They do not change the
 public site. publish_slot, publish_menu, publish_page and publish_record make a revision live
-within about a second — only do that when the person asked for it. get_preview_url gives a link to the draft
+within about a second — only do that when the person asked for it. discard_draft goes back to
+the live version, leaving the site as it is. get_preview_url gives a link to the draft
 on the real site, which is usually the better way to show a change.
 
 Content is validated against schemas the site publishes on deploy. validate_slot
@@ -64,6 +66,7 @@ export const mcpHandler = createMcpHandler(
     registerReadTools(server, actor);
     registerWriteTools(server, actor);
     registerRecordTools(server, actor);
+    registerDiscardTools(server, actor);
     registerTagTools(server, actor);
     registerMediaTools(server, actor);
     registerFileTools(server, actor);

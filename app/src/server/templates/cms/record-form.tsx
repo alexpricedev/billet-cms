@@ -1,4 +1,5 @@
 import { ContentFields } from "../../components/cms/content-fields";
+import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { Flash, type FlashField } from "../../components/flash";
@@ -27,6 +28,7 @@ export interface RecordFormProps {
   tokens: {
     save: string;
     publish?: string;
+    discard?: string;
     unpublish?: string;
     duplicate?: string;
     delete?: string;
@@ -270,6 +272,14 @@ export const RecordForm = ({
                 Publish
               </button>
             </form>
+          )}
+          {record && tokens.discard && canPublish && publishedRevisionId && (
+            <DiscardDraft
+              action={`/cms/records/${record.id}/discard`}
+              csrfToken={tokens.discard}
+              title={title}
+              history={false}
+            />
           )}
           {record && tokens.unpublish && publishedRevisionId && (
             <form

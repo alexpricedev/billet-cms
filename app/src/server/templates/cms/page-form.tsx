@@ -1,5 +1,6 @@
 import type { JSX } from "preact";
 import { ContentFields } from "../../components/cms/content-fields";
+import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import {
   ImagePicker,
@@ -41,6 +42,8 @@ export interface PageFormProps {
   formCsrfToken: string;
   /** The CSRF token bound to the publish POST. */
   publishCsrfToken: string;
+  /** The CSRF token bound to the discard POST. */
+  discardCsrfToken?: string;
   /** The CSRF token bound to the preview POST that mints a token. */
   previewCsrfToken: string;
   /** The CSRF token bound to the nav's sign-out POST. */
@@ -263,6 +266,7 @@ export const PageForm = ({
   user,
   formCsrfToken,
   publishCsrfToken,
+  discardCsrfToken,
   previewCsrfToken,
   navCsrfToken,
   page,
@@ -773,6 +777,15 @@ export const PageForm = ({
               <span className="sr-only">(opens in a new tab)</span>
             </button>
           </form>
+          {discardCsrfToken &&
+            publishedRevisionId &&
+            (canPublish || draftPending) && (
+              <DiscardDraft
+                action={`/cms/pages/${page.id}/discard`}
+                csrfToken={discardCsrfToken}
+                title={page.title}
+              />
+            )}
           <a
             className="cms-history-link btn btn-ghost"
             href={`/cms/pages/${page.id}/history`}

@@ -2,6 +2,7 @@ import type { BunRequest } from "bun";
 import { getSessionContext, requireAuth } from "../../middleware/auth";
 import { checkCsrf } from "../../middleware/csrf";
 import {
+  discardSlotDraft,
   getBlockTypeByName,
   getLatestRevision,
   getRevisionById,
@@ -93,6 +94,32 @@ export const slotPublish = {
     // fact, rather than the refusal this used to be.
     return redirect(
       `/cms/slots/${slotId}?published=1${warningsParam(result.warnings.length)}`,
+    );
+  },
+
+  /** Go back to the live revision, keeping the draft in History. */
+  async discard(req: BunRequest): Promise<Response> {
+    const authRedirect = await requireAuth(req);
+    if (authRedirect) return authRedirect;
+
+    const ctx = await getSessionContext(req);
+    if (!ctx.user || !ctx.sessionId) return redirect("/sign-in");
+
+    const slotId = (req.params as { id: string }).id;
+    if (!UUID_PATTERN.test(slotId)) return render404();
+
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: `/cms/slots/${slotId}/discard`,
+    });
+    if (!csrf.ok) return csrf.response;
+
+    const slot = await getSlotById(slotId);
+    if (!slot) return render404();
+
+    const result = await discardSlotDraft({ slotId, actorId: ctx.user.id });
+    return redirect(
+      `/cms/slots/${slotId}?${result.ok ? "discarded=1" : "discard=none"}`,
     );
   },
 

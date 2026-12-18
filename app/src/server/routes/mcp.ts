@@ -104,6 +104,7 @@ const WRITE_TOOLS = new Set([
   "publish_page",
   "save_record",
   "publish_record",
+  "discard_draft",
   "save_tag",
   "delete_tag",
   "delete_page",

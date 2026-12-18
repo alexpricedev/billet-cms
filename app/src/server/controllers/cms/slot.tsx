@@ -71,6 +71,15 @@ export const formNotice = (params: URLSearchParams): Notice | null => {
       message: "Restored as a new draft. Publish to make it live.",
     };
   }
+  if (params.get("discarded") === "1") {
+    return {
+      kind: "success",
+      message: "Draft discarded. This is the version that is live.",
+    };
+  }
+  if (params.get("discard") === "none") {
+    return { kind: "warning", message: "There was no draft to discard." };
+  }
   if (params.get("publish") === "empty") {
     return { kind: "warning", message: "There is no draft to publish yet." };
   }
@@ -160,6 +169,7 @@ export const renderSlotForm = async (
   const [
     formCsrfToken,
     publishCsrfToken,
+    discardCsrfToken,
     navCsrfToken,
     uploadCsrfToken,
     pickerMedia,
@@ -168,6 +178,7 @@ export const renderSlotForm = async (
   ] = await Promise.all([
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}`),
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/publish`),
+    createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/discard`),
     createCsrfToken(sessionId, "POST", "/auth/logout"),
     // The picker's drop zone posts to the media upload route, which is a
     // different path from the save — a token for the slot path would 403.
@@ -189,6 +200,7 @@ export const renderSlotForm = async (
       user={ctx.user as NonNullable<SessionContext["user"]>}
       formCsrfToken={formCsrfToken}
       publishCsrfToken={publishCsrfToken}
+      discardCsrfToken={discardCsrfToken}
       navCsrfToken={navCsrfToken}
       slot={slot}
       blockType={blockType}

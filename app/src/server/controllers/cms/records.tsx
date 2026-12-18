@@ -4,6 +4,7 @@ import { checkCsrf, isRecoverableCsrfFailure } from "../../middleware/csrf";
 import {
   type CollectionRecord,
   deleteRecord,
+  discardRecordDraft,
   duplicateRecord,
   type FieldIssue,
   findRemovedFields,
@@ -124,10 +125,11 @@ const renderRecordForm = async (
     : `/cms/collections/${collection.name}/new`;
   const token = (suffix: string) =>
     createCsrfToken(ctx.sessionId, "POST", `${path}${suffix}`);
-  const [save, publish, unpublish, duplicate, del, upload, nav] =
+  const [save, publish, discard, unpublish, duplicate, del, upload, nav] =
     await Promise.all([
       token(""),
       record ? token("/publish") : undefined,
+      record ? token("/discard") : undefined,
       record ? token("/unpublish") : undefined,
       record ? token("/duplicate") : undefined,
       record ? token("/delete") : undefined,
@@ -146,7 +148,15 @@ const renderRecordForm = async (
       navCsrfToken={nav}
       collection={collection}
       record={record ? { id: record.id, title: record.title } : null}
-      tokens={{ save, publish, unpublish, duplicate, delete: del, upload }}
+      tokens={{
+        save,
+        publish,
+        discard,
+        unpublish,
+        duplicate,
+        delete: del,
+        upload,
+      }}
       content={declaredContent}
       baseRevisionId={baseRevisionId}
       latestRevisionId={latest?.id ?? null}
@@ -484,6 +494,29 @@ export const records = {
     if (!loaded) return render404();
     await unpublishRecord(loaded.collection, loaded.record.id);
     return redirect(`/cms/records/${id}?unpublished=1`);
+  },
+
+  /** Go back to the live revision, the title the list shows with it. */
+  async discard(req: BunRequest): Promise<Response> {
+    const ctx = await signedIn(req);
+    if (ctx instanceof Response) return ctx;
+    const id = (req.params as { id: string }).id;
+    if (!UUID_PATTERN.test(id)) return render404();
+    const csrf = await checkCsrf(req, {
+      method: "POST",
+      path: `/cms/records/${id}/discard`,
+    });
+    if (!csrf.ok) return csrf.response;
+    const loaded = await loadRecord(req);
+    if (!loaded) return render404();
+    const result = await discardRecordDraft({
+      collection: loaded.collection,
+      recordId: loaded.record.id,
+      actorId: ctx.user.id,
+    });
+    return redirect(
+      `/cms/records/${id}?${result.ok ? "discarded=1" : "discard=none"}`,
+    );
   },
 
   /**

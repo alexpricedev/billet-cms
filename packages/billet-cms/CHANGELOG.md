@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.24.0
+
+**An editor can discard a draft.**
+
+- **Discard draft.** A page, a piece of shared content, a menu and a record
+  each get a **Discard draft** button beside Publish, shown when there is a
+  live version with a draft on top of it. It goes back to the live version
+  behind a confirm step. Nothing is deleted: the live revision is copied into a
+  new one, which becomes the live one, so the editor opens on what the site
+  shows with nothing to publish, and the discarded revisions stay in History to
+  restore. The site's content doesn't change.
+- **Pages** also drop a URL change that was waiting for the next publish. A
+  page's title and other settings are saved straight to the page, so they are
+  not part of a draft and stay. **Records** get their list title back with
+  their fields; a record has no History screen, so its confirm step says the
+  draft is lost.
+- **MCP: `discard_draft`.** One tool for all four, naming exactly one of
+  `slot`, `menu`, `pageId`, `pageUrl` or `recordId`. It is refused when nothing
+  is published yet or there is no draft, and counts against the write budget.
+
+No change to the plugin, the contract or the database: only the CMS needs
+deploying.
+
 ## 0.23.0
 
 **A menu item can carry a description.**
