@@ -241,8 +241,10 @@ repo. This file is only the invariants.
   declaration order, and marked `removed_at`, never deleted, when a deploy
   stops declaring it — its content is kept but refuses edits. The tree is a
   revision (`target_type = 'menu'`) holding `{ items }`: page links by id, URL
-  links and label-only headings with children. A save is checked against the
-  stored `depth` and `max_items` with the plugin's own `menuContentSchema`, and
+  links and label-only headings with children, each with an optional
+  `description` on a menu declared with `descriptions: true` (migration `033`,
+  contract `0.23.0`). A save is checked against the stored `depth`, `max_items`
+  and `descriptions` with the plugin's own `menuContentSchema`, and
   draft, publish, history and restore follow the slot's rules
   (`services/content/menus.ts`). The editor (**Menus** in the sidebar) is a
   plain form: it posts the tree as a flat list of rows with a level, and the

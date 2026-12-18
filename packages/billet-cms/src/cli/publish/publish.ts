@@ -113,6 +113,7 @@ interface MenuRow extends DefinitionRow {
   help: string | null;
   depth: number;
   max_items: number | null;
+  descriptions: boolean;
   position: number;
 }
 
@@ -840,6 +841,7 @@ const menuMatches = (
   row.position === position &&
   row.depth === definition.depth &&
   (row.max_items ?? null) === (definition.max ?? null) &&
+  row.descriptions === (definition.descriptions === true) &&
   (row.label ?? null) === (definition.label ?? null) &&
   (row.help ?? null) === (definition.help ?? null);
 
@@ -849,7 +851,8 @@ const syncMenus = async (
   removedAt: Date,
 ): Promise<SyncResult> => {
   const existing = (await tx.unsafe(
-    `SELECT name, label, help, depth, max_items, position, removed_at
+    `SELECT name, label, help, depth, max_items, descriptions, position,
+            removed_at
      FROM ${TABLES.menus}`,
   )) as MenuRow[];
 
@@ -861,14 +864,15 @@ const syncMenus = async (
       definition.help ?? null,
       definition.depth,
       definition.max ?? null,
+      definition.descriptions === true,
       position,
       definition.name,
     ];
     if (current === undefined) {
       await tx.unsafe(
         `INSERT INTO ${TABLES.menus}
-           (label, help, depth, max_items, position, name)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+           (label, help, depth, max_items, descriptions, position, name)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         values,
       );
       changed = true;
@@ -878,9 +882,10 @@ const syncMenus = async (
     ) {
       await tx.unsafe(
         `UPDATE ${TABLES.menus}
-         SET label = $1, help = $2, depth = $3, max_items = $4, position = $5,
+         SET label = $1, help = $2, depth = $3, max_items = $4,
+             descriptions = $5, position = $6,
              removed_at = NULL, updated_at = CURRENT_TIMESTAMP
-         WHERE name = $6`,
+         WHERE name = $7`,
         values,
       );
       changed = true;

@@ -316,7 +316,13 @@ export const menus = [header, footer];
 those throws where the menu is declared. `label` and `help` are what the editor
 sees. The CMS checks a save against `depth` and `max`, so lowering either on a
 deploy leaves the published menu on the site as it is until an editor next
-saves it. A menu the config stops declaring keeps its content, reads as empty
+saves it.
+
+`descriptions: true` gives every item a **Description** box: a line of up to
+200 characters that goes with the item's words, as a header dropdown shows
+under each link. It is off by default, so a menu that draws none never offers
+the box, and the CMS refuses a description on a menu without it. Turning it off
+again leaves the published menu as it is until an editor next saves it. A menu the config stops declaring keeps its content, reads as empty
 and can't be edited until it is declared again.
 
 An item is one of four kinds:
@@ -357,8 +363,8 @@ const renderItems = (entries: MenuEntry[]): string =>
 const nav = `<nav>${renderItems(await getMenu(sql, "header"))}</nav>`;
 ```
 
-Each entry is `{ href, label, newTab, children }`, with `href` `null` for a
-heading. What no longer resolves drops rather than failing the page: a link to
+Each entry is `{ href, label, description, newTab, children }`, with `href`
+`null` for a heading and `description` `null` for an item without one. What no longer resolves drops rather than failing the page: a link to
 a page that is unpublished or deleted goes, with its children; a heading left
 with nothing under it is skipped; and an unknown, removed or never-published
 menu is `[]`, so a template maps over the result without a guard. A row that no

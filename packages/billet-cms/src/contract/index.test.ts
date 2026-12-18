@@ -25,10 +25,11 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.21.0 adds sidebar links: an older CMS has no `cms_sidebar_links` for a
-  // site's publish to write them into, so both sides move together.
-  test("is the version with sidebar links", () => {
-    expect(CONTRACT_VERSION).toBe("0.21.0");
+  // 0.23.0 adds menu item descriptions: an older CMS has no
+  // `cms_menus.descriptions` for a site's publish to write, and an older
+  // site's reader refuses a menu holding one, so both sides move together.
+  test("is the version with menu item descriptions", () => {
+    expect(CONTRACT_VERSION).toBe("0.23.0");
   });
 });
 

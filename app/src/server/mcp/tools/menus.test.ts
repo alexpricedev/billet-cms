@@ -119,6 +119,7 @@ describe("the menu tools", () => {
         label: "Header",
         depth: 2,
         max: 3,
+        descriptions: false,
         state: "never",
         removed: false,
       },
@@ -198,6 +199,33 @@ describe("the menu tools", () => {
     expect(data.issues).toEqual([
       { path: "items.0.label", message: "A link to a URL needs a label" },
     ]);
+  });
+
+  test("save_menu takes a description only on a menu whose items have one", async () => {
+    const items = [
+      {
+        label: "About",
+        description: "Who we are",
+        link: { type: "page", pageId: PAGE },
+      },
+    ];
+
+    const refused = await save(items);
+    expect(refused.isError).toBe(true);
+    expect(refused.data.issues).toEqual([
+      {
+        path: "items.0.description",
+        message: "This menu's items don't have descriptions",
+      },
+    ]);
+
+    await db`UPDATE cms_menus SET descriptions = true WHERE id = ${headerId}`;
+    const saved = await save(items);
+    expect(saved.isError).toBe(false);
+
+    const read = await structured("get_menu", { menu: "header" });
+    expect(read.data.menu).toMatchObject({ descriptions: true });
+    expect(read.data.draft).toEqual(items);
   });
 
   test("save_menu refuses a tree deeper than the menu or over its cap", async () => {

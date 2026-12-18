@@ -70,6 +70,7 @@ export interface SeedMenuInput {
   help?: string;
   depth?: number;
   max?: number;
+  descriptions?: boolean;
   /** The menu's place in the site's config. */
   position?: number;
   removed?: boolean;
@@ -81,13 +82,15 @@ export const seedMenu = async (
   input: SeedMenuInput,
 ): Promise<string> => {
   const rows = (await db`
-    INSERT INTO cms_menus (name, label, help, depth, max_items, position, removed_at)
+    INSERT INTO cms_menus
+      (name, label, help, depth, max_items, descriptions, position, removed_at)
     VALUES (
       ${input.name},
       ${input.label ?? null},
       ${input.help ?? null},
       ${input.depth ?? 2},
       ${input.max ?? null},
+      ${input.descriptions ?? false},
       ${input.position ?? 0},
       ${input.removed ? new Date() : null}
     )

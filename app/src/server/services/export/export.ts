@@ -73,6 +73,7 @@ interface MenuRow {
   help: string | null;
   depth: number;
   max_items: number | null;
+  descriptions: boolean;
   position: number;
   removed_at: Date | null;
   published_revision_id: string | null;
@@ -175,6 +176,7 @@ const toMenu = (row: MenuRow): ExportedMenu => ({
   help: row.help,
   depth: row.depth,
   maxItems: row.max_items,
+  descriptions: row.descriptions,
   position: row.position,
   removedAt: row.removed_at ? iso(row.removed_at) : null,
   publishedRevisionId: row.published_revision_id,
@@ -324,8 +326,8 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
     // Published menus only, in the order the site declares them. A menu a
     // deploy stopped declaring still travels, with its `removed_at`.
     const menuRows = (await tx`
-      SELECT id, name, label, help, depth, max_items, position, removed_at,
-             published_revision_id, created_at, updated_at
+      SELECT id, name, label, help, depth, max_items, descriptions, position,
+             removed_at, published_revision_id, created_at, updated_at
       FROM cms_menus
       WHERE published_revision_id IS NOT NULL
       ORDER BY position, name

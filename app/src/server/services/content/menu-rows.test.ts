@@ -78,6 +78,26 @@ describe("rows and the tree", () => {
     ]);
   });
 
+  test("a description goes out to its row and comes back, and a blank one is left out", () => {
+    const described: MenuItem[] = [
+      {
+        label: "Prices",
+        description: "Quarterly prices by area",
+        link: { type: "page", pageId: PAGE },
+      },
+    ];
+    const rows = rowsFromItems(described);
+    expect(rows[0].description).toBe("Quarterly prices by area");
+
+    const built = itemsFromRows(rows, 1);
+    expect(built.ok && built.items).toEqual(described);
+
+    const blank = itemsFromRows([{ ...rows[0], description: "  " }], 1);
+    expect(blank.ok && blank.items).toEqual([
+      { label: "Prices", link: { type: "page", pageId: PAGE } },
+    ]);
+  });
+
   test("a row more than one level below the row above is an issue at that row", () => {
     const built = itemsFromRows([row("A"), row("B", 3)], 3);
 

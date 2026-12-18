@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_MENU_DEPTH,
+  MAX_MENU_DESCRIPTION_LENGTH,
   MAX_MENU_LABEL_LENGTH,
   type MenuItem,
   menu,
@@ -53,6 +54,18 @@ describe("menu", () => {
       depth: 3,
       max: 20,
     });
+  });
+
+  test("carries descriptions only when asked", () => {
+    expect(menu("header", { descriptions: true })).toEqual({
+      kind: "menu",
+      name: "header",
+      depth: DEFAULT_MENU_DEPTH,
+      descriptions: true,
+    });
+    expect(menu("footer", { descriptions: false })).not.toHaveProperty(
+      "descriptions",
+    );
   });
 
   test("checks the name the way a slot's is checked", () => {
@@ -124,6 +137,38 @@ describe("menuContentSchema", () => {
         { items: [pageLink("x".repeat(MAX_MENU_LABEL_LENGTH))] },
       ),
     ).toEqual([]);
+  });
+
+  test("takes a description on any item of a menu that has them, trimmed", () => {
+    const content = {
+      items: [
+        {
+          label: "Tools",
+          description: "Free to use",
+          children: [{ ...pageLink(), description: "  Prices by area  " }],
+        },
+      ],
+    };
+    const parsed = menuContentSchema({ depth: 2, descriptions: true }).parse(
+      content,
+    );
+    expect(parsed.items[0].children?.[0].description).toBe("Prices by area");
+  });
+
+  test("refuses a description on a menu without them, and a blank or overlong one", () => {
+    const described = { items: [{ ...pageLink(), description: "A line" }] };
+    expect(issuesOf({ depth: 1 }, described)).toEqual([
+      "items.0.description: This menu's items don't have descriptions",
+    ]);
+
+    const withThem = { depth: 1, descriptions: true };
+    expect(
+      issuesOf(withThem, { items: [{ ...pageLink(), description: " " }] }),
+    ).toHaveLength(1);
+    const long = "x".repeat(MAX_MENU_DESCRIPTION_LENGTH + 1);
+    expect(
+      issuesOf(withThem, { items: [{ ...pageLink(), description: long }] }),
+    ).toHaveLength(1);
   });
 
   test("refuses a tree deeper than the menu's depth", () => {
