@@ -99,8 +99,12 @@ import { createHash } from "node:crypto";
  * site's `sidebarLinks` declare, which the CMS lists in its sidebar's Site
  * group. The publish step writes the table, so an older CMS has nowhere to
  * store what a newer site publishes.
+ * 0.23.0 adds menu item descriptions: `cms_menus.descriptions` (whether a
+ * site's `menu()` declared them) and `description` on a menu item. An older
+ * CMS has no column for the publish step to write, and an older site's reader
+ * refuses a menu holding a description and draws it empty.
  */
-export const CONTRACT_VERSION = "0.21.0";
+export const CONTRACT_VERSION = "0.23.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -784,6 +788,8 @@ export interface ExportedMenu {
   help: string | null;
   depth: number;
   maxItems: number | null;
+  /** Whether the menu's items carry descriptions. */
+  descriptions: boolean;
   position: number;
   removedAt: string | null;
   publishedRevisionId: string | null;

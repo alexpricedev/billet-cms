@@ -7,7 +7,7 @@
  * dropdown's trigger, a footer column's heading). The site wants something it
  * can draw without knowing any of that, so `getMenu` hands back `MenuEntry`s:
  * an href (or `null` for a label-only heading), the words, whether to open a
- * new tab, and the children.
+ * new tab, the description an editor gave it (or `null`), and the children.
  *
  * Resolving a page link follows the page reader's rule: only a published page
  * has an address on the site, so a link to an unpublished or deleted page
@@ -40,6 +40,11 @@ export interface MenuEntry {
   /** Where the item goes, or `null` for a label-only heading. */
   href: string | null;
   label: string;
+  /**
+   * The line that goes with the label, or `null`. Only a menu declared with
+   * `descriptions: true` has any.
+   */
+  description: string | null;
   newTab: boolean;
   children: MenuEntry[];
 }
@@ -63,7 +68,10 @@ interface LinkTarget {
  * so a deploy that tightens them leaves the published menu on the site until
  * an editor next saves it.
  */
-const readSchema = menuContentSchema({ depth: MAX_MENU_DEPTH });
+const readSchema = menuContentSchema({
+  depth: MAX_MENU_DEPTH,
+  descriptions: true,
+});
 
 /** Every page id the tree links to, once each. */
 const linkedPageIds = (
@@ -99,10 +107,17 @@ const resolveItems = (
   for (const item of items) {
     const children = resolveItems(item.children ?? [], pages, files);
     const link = item.link;
+    const description = item.description ?? null;
     if (link === undefined) {
       // A heading is only worth drawing over something.
       if (children.length === 0 || item.label === undefined) continue;
-      entries.push({ href: null, label: item.label, newTab: false, children });
+      entries.push({
+        href: null,
+        label: item.label,
+        description,
+        newTab: false,
+        children,
+      });
       continue;
     }
     if (link.type === "url") {
@@ -110,6 +125,7 @@ const resolveItems = (
         href: link.url,
         // The schema requires a URL link's label; the fallback is for the type.
         label: item.label ?? link.url,
+        description,
         newTab: link.newTab === true,
         children,
       });
@@ -121,6 +137,7 @@ const resolveItems = (
     entries.push({
       href: target.url,
       label: item.label ?? target.title,
+      description,
       newTab: link.newTab === true,
       children,
     });

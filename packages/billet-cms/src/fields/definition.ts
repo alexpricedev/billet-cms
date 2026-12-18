@@ -195,6 +195,9 @@ export const MAX_MENU_DEPTH = 3;
 /** The longest label a menu item may carry, in characters. */
 export const MAX_MENU_LABEL_LENGTH = 120;
 
+/** The longest description a menu item may carry, in characters. */
+export const MAX_MENU_DESCRIPTION_LENGTH = 200;
+
 export interface MenuOptions {
   label?: string;
   /**
@@ -208,6 +211,12 @@ export interface MenuOptions {
   depth?: number;
   /** The most items in the whole tree, every level counted. */
   max?: number;
+  /**
+   * Give every item a description: a line of words the editor writes and the
+   * site draws beside the item's label, as a header dropdown does under each
+   * link. Off unless set, so a menu that draws none never offers the box.
+   */
+  descriptions?: boolean;
 }
 
 export interface MenuDefinition {
@@ -218,6 +227,8 @@ export interface MenuDefinition {
   readonly help?: string;
   readonly depth: number;
   readonly max?: number;
+  /** Present, and `true`, only on a menu whose items carry descriptions. */
+  readonly descriptions?: true;
 }
 
 /**
@@ -228,9 +239,13 @@ export interface MenuDefinition {
  * URL. An item without one is a label that holds children — a dropdown's
  * trigger or a footer column's heading — and its `label` is required. The
  * link's own `label` is not read: the item's is the menu's words.
+ *
+ * `description` is a line that goes with the label, on a menu declared with
+ * `descriptions: true`; any item may carry one, and none has to.
  */
 export interface MenuItem {
   label?: string;
+  description?: string;
   link?: LinkValue;
   children?: MenuItem[];
 }
@@ -273,12 +288,19 @@ export const menu = (
     name,
     depth,
     ...(max !== undefined ? { max } : {}),
+    ...(options.descriptions === true ? { descriptions: true as const } : {}),
     ...(options.label !== undefined ? { label: options.label } : {}),
     ...(options.help !== undefined ? { help: options.help } : {}),
   };
 };
 
 const menuLabel = z.string().trim().min(1).max(MAX_MENU_LABEL_LENGTH);
+
+const menuDescription = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_MENU_DESCRIPTION_LENGTH);
 
 /**
  * One item, at any depth: the shape and the label rules. How deep the tree
@@ -288,6 +310,7 @@ const menuLabel = z.string().trim().min(1).max(MAX_MENU_LABEL_LENGTH);
 const menuItemSchema: z.ZodType<MenuItem> = z
   .strictObject({
     label: menuLabel.optional(),
+    description: menuDescription.optional(),
     link: link().schema.optional(),
     get children() {
       return z.array(menuItemSchema).optional();
@@ -313,14 +336,18 @@ const menuItemSchema: z.ZodType<MenuItem> = z
 /**
  * The Zod schema for a menu revision's content, `{ items }`, for the menu
  * `definition` declares: every item's shape, no deeper than its `depth`, and no
- * more items than its `max` across every level.
+ * more items than its `max` across every level, and a description only where
+ * the menu has `descriptions`.
  *
- * The CMS validates a save with it, built from the stored `depth` and
- * `max_items`; the site's reader passes `{ depth: MAX_MENU_DEPTH }`, so a
- * deploy that tightens the limits does not take a published menu off the site.
+ * The CMS validates a save with it, built from the stored `depth`, `max_items`
+ * and `descriptions`; the site's reader passes
+ * `{ depth: MAX_MENU_DEPTH, descriptions: true }`, so a deploy that tightens
+ * the limits does not take a published menu off the site.
  */
 export const menuContentSchema = (
-  definition: Pick<MenuDefinition, "depth" | "max">,
+  definition: Pick<MenuDefinition, "depth" | "max"> & {
+    descriptions?: boolean;
+  },
 ): z.ZodType<MenuContent> =>
   z
     .strictObject({ items: z.array(menuItemSchema) })
@@ -333,6 +360,13 @@ export const menuContentSchema = (
       ): void => {
         for (const [index, item] of items.entries()) {
           count += 1;
+          if (item.description !== undefined && !definition.descriptions) {
+            ctx.addIssue({
+              code: "custom",
+              path: [...path, index, "description"],
+              message: "This menu's items don't have descriptions",
+            });
+          }
           const children = item.children ?? [];
           if (children.length === 0) continue;
           const childrenPath = [...path, index, "children"];

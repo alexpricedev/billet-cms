@@ -211,11 +211,12 @@ export const applyExport = async (
     for (const menu of document.menus) {
       await tx`
         INSERT INTO cms_menus
-          (id, name, label, help, depth, max_items, position, removed_at,
-           published_revision_id, created_at, updated_at)
+          (id, name, label, help, depth, max_items, descriptions, position,
+           removed_at, published_revision_id, created_at, updated_at)
         VALUES (
           ${menu.id}, ${menu.name}, ${menu.label}, ${menu.help},
-          ${menu.depth}, ${menu.maxItems}, ${menu.position},
+          ${menu.depth}, ${menu.maxItems}, ${menu.descriptions},
+          ${menu.position},
           ${menu.removedAt ? new Date(menu.removedAt) : null},
           ${menu.publishedRevisionId}, ${new Date(menu.createdAt)},
           ${new Date(menu.updatedAt)}

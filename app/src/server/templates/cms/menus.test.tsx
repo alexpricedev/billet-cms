@@ -25,6 +25,7 @@ const menu = (
   help: null,
   depth: 2,
   maxItems: null,
+  descriptions: false,
   removedAt: null,
   publishedRevisionId: null,
   ...extra,
@@ -115,6 +116,16 @@ describe("MenuForm", () => {
       /<option value="30000000[^"]*" selected>About us \(\/about\)/,
     );
     expect(html).toContain('placeholder="About us"');
+  });
+
+  test("offers a Description box only on a menu whose items have one", () => {
+    expect(form(rows)).not.toContain("Description");
+
+    const html = form([{ ...rows[1], description: "Who we are" }, rows[2]], {
+      menu: menu("m1", "header", "Header", { descriptions: true }),
+    });
+    expect(html).toMatch(/name="rows\.0\.description"[^>]*value="Who we are"/);
+    expect(html).toContain('name="rows.1.description"');
   });
 
   test("offers only the row actions that would do something", () => {

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.23.0
+
+**A menu item can carry a description.**
+
+- **`menu(name, { descriptions: true })`.** Every item of that menu gets a
+  **Description** box in the editor: a line of up to 200 characters
+  (`MAX_MENU_DESCRIPTION_LENGTH`) that goes with the item's words, for the line
+  a header dropdown shows under each link. It is off by default, so a footer or
+  a list of social links never offers a box whose words appear nowhere.
+- **`MenuEntry.description`.** `getMenu` hands each entry its description, or
+  `null`. `MenuItem` gains the optional `description` it is stored as.
+- **MCP.** `get_menu`, `list_menus` and `get_context` say whether a menu has
+  `descriptions`, and `save_menu` takes `description` on an item of one that
+  does.
+
+### Breaking changes
+
+- **Upgrade the site and the CMS together.** The contract moves, so a 0.22
+  site's publish is refused by this CMS and this site's by a 0.22 CMS.
+- **`MenuEntry` has a required `description`.** Reading it is optional, but a
+  site that builds `MenuEntry` values by hand, in a test or a fixture, adds
+  `description: null` to each.
+
+**Contract `0.23.0`.** Migration `033` adds `cms_menus.descriptions`. Deploy
+the CMS first: a site on this version refuses to publish to a CMS that hasn't
+run migration `033`. An older site's reader refuses a menu holding a
+description and draws it empty, which is why the box only appears once a site
+on this version has published `descriptions: true`. An export document's menus
+gain `descriptions`.
+
 ## 0.22.1
 
 **`save_page` can drop the blocks a page-type change leaves behind.**

@@ -797,6 +797,35 @@ describe("publish", () => {
         { name: "header", position: 1, max_items: 12 },
       ]);
 
+      // Descriptions are off until a menu declares them, and a publish that
+      // turns them on or off rewrites the row.
+      const readDescriptions = async () =>
+        (await sql`
+          SELECT name, descriptions FROM cms_menus ORDER BY name
+        `) as { name: string; descriptions: boolean }[];
+      expect(await readDescriptions()).toEqual([
+        { name: "footer", descriptions: false },
+        { name: "header", descriptions: false },
+      ]);
+      const described = {
+        ...site,
+        menus: [
+          menu("footer", { help: "Columns of links", depth: 3 }),
+          menu("header", {
+            label: "Top menu",
+            depth: 2,
+            max: 12,
+            descriptions: true,
+          }),
+        ],
+      };
+      expect((await publish(sql, described)).changed).toBe(true);
+      expect(await readDescriptions()).toEqual([
+        { name: "footer", descriptions: false },
+        { name: "header", descriptions: true },
+      ]);
+      expect((await publish(sql, described)).changed).toBe(false);
+
       // A site that stops declaring menus marks them removed, never deletes.
       const dropped = await publish(sql, { ...site, menus: undefined });
       expect(dropped).toMatchObject({

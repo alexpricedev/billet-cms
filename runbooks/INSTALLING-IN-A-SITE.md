@@ -609,7 +609,7 @@ const header = await getMenu(db, "header");
 </nav>;
 ```
 
-- An entry is `{ href, label, newTab, children }`. `href` is `null` for a
+- An entry is `{ href, label, description, newTab, children }`. `href` is `null` for a
   label-only heading, which an editor uses to hold children (a dropdown's
   trigger, a footer column's title) — draw it as text, not a link.
 - A page link reads as the page's current URL, and as its title unless the
@@ -618,6 +618,8 @@ const header = await getMenu(db, "header");
 - `[]` means "nothing to draw": unknown, removed, never published or no longer
   validating. Like `getSlot`, nothing throws on a page; keep a hard-coded
   fallback if the header must never be empty.
+- An entry's `description` is the line an editor gave the item, or `null`.
+  Only a menu declared with `descriptions: true` offers the box.
 - Menus have no preview. A menu shows on every page, so a page's preview reads
   it as published; editors publish a menu to see it on the site.
 

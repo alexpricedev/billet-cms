@@ -55,6 +55,8 @@ export interface MenuRecord {
   depth: number;
   /** The most items across every level, or null for no cap. */
   maxItems: number | null;
+  /** Whether the menu's items carry descriptions. */
+  descriptions: boolean;
   removedAt: Date | null;
   publishedRevisionId: string | null;
 }
@@ -66,6 +68,7 @@ interface MenuRow {
   help: string | null;
   depth: number;
   max_items: number | null;
+  descriptions: boolean;
   removed_at: Date | null;
   published_revision_id: string | null;
 }
@@ -77,6 +80,7 @@ const toMenu = (row: MenuRow): MenuRecord => ({
   help: row.help,
   depth: row.depth,
   maxItems: row.max_items,
+  descriptions: row.descriptions,
   removedAt: row.removed_at,
   publishedRevisionId: row.published_revision_id,
 });
@@ -84,7 +88,7 @@ const toMenu = (row: MenuRow): MenuRecord => ({
 /** Every menu, removed ones included, in the order the site declares them. */
 export const listMenus = async (): Promise<MenuRecord[]> => {
   const rows = (await db`
-    SELECT id, name, label, help, depth, max_items, removed_at,
+    SELECT id, name, label, help, depth, max_items, descriptions, removed_at,
            published_revision_id
     FROM cms_menus
     ORDER BY position, name
@@ -94,7 +98,7 @@ export const listMenus = async (): Promise<MenuRecord[]> => {
 
 export const getMenuById = async (id: string): Promise<MenuRecord | null> => {
   const rows = (await db`
-    SELECT id, name, label, help, depth, max_items, removed_at,
+    SELECT id, name, label, help, depth, max_items, descriptions, removed_at,
            published_revision_id
     FROM cms_menus
     WHERE id = ${id}
@@ -107,7 +111,7 @@ export const getMenuByName = async (
   name: string,
 ): Promise<MenuRecord | null> => {
   const rows = (await db`
-    SELECT id, name, label, help, depth, max_items, removed_at,
+    SELECT id, name, label, help, depth, max_items, descriptions, removed_at,
            published_revision_id
     FROM cms_menus
     WHERE name = ${name}
@@ -178,10 +182,14 @@ const dropBlankLabels = (items: unknown): unknown => {
   if (!Array.isArray(items)) return items;
   return items.map((item) => {
     if (!isRecord(item)) return item;
-    const { label, children, ...rest } = item;
+    const { label, description, children, ...rest } = item;
     return {
       ...rest,
       ...(typeof label === "string" && label.trim() === "" ? {} : { label }),
+      ...(description === undefined ||
+      (typeof description === "string" && description.trim() === "")
+        ? {}
+        : { description }),
       ...(children === undefined
         ? {}
         : { children: dropBlankLabels(children) }),
@@ -203,7 +211,7 @@ export type MenuCheck =
  * so a label is saved trimmed.
  */
 export const checkMenuContent = (
-  menu: Pick<MenuRecord, "depth" | "maxItems">,
+  menu: Pick<MenuRecord, "depth" | "maxItems"> & { descriptions?: boolean },
   content: unknown,
 ): MenuCheck => {
   const normalised = isRecord(content)
@@ -212,6 +220,7 @@ export const checkMenuContent = (
   const schema = menuContentSchema({
     depth: menu.depth,
     ...(menu.maxItems !== null ? { max: menu.maxItems } : {}),
+    descriptions: menu.descriptions === true,
   });
   const parsed = schema.safeParse(normalised);
   if (parsed.success) return { ok: true, content: parsed.data };

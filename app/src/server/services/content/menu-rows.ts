@@ -37,6 +37,8 @@ export interface MenuRow {
    * title or the file's name.
    */
   label: string;
+  /** The line that goes with the words, on a menu whose items carry one. */
+  description: string;
 }
 
 /** A new row: a page link, so the first thing the editor sees is the picker. */
@@ -48,6 +50,7 @@ export const blankRow = (level: number): MenuRow => ({
   url: "",
   newTab: false,
   label: "",
+  description: "",
 });
 
 /** The stored tree as rows, depth first, the way the editor shows it. */
@@ -64,6 +67,7 @@ export const rowsFromItems = (
       url: item.link?.type === "url" ? item.link.url : "",
       newTab: item.link?.newTab === true,
       label: item.label ?? "",
+      description: item.description ?? "",
     } satisfies MenuRow,
     ...rowsFromItems(item.children ?? [], level + 1),
   ]);
@@ -100,21 +104,25 @@ export const readMenuRows = (formData: FormData): MenuRow[] => {
         url: text(field("url")).trim(),
         newTab: field("new_tab") !== null,
         label: text(field("label")),
+        description: text(field("description")),
       };
     });
 };
 
 const itemOf = (row: MenuRow): MenuItem => {
-  const label = row.label.trim() === "" ? {} : { label: row.label };
+  const words = {
+    ...(row.label.trim() === "" ? {} : { label: row.label }),
+    ...(row.description.trim() === "" ? {} : { description: row.description }),
+  };
   const newTab = row.newTab ? { newTab: true } : {};
-  if (row.kind === "label") return label;
+  if (row.kind === "label") return words;
   if (row.kind === "url") {
-    return { ...label, link: { type: "url", url: row.url, ...newTab } };
+    return { ...words, link: { type: "url", url: row.url, ...newTab } };
   }
   if (row.kind === "file") {
-    return { ...label, link: { type: "file", fileId: row.fileId, ...newTab } };
+    return { ...words, link: { type: "file", fileId: row.fileId, ...newTab } };
   }
-  return { ...label, link: { type: "page", pageId: row.pageId, ...newTab } };
+  return { ...words, link: { type: "page", pageId: row.pageId, ...newTab } };
 };
 
 /** A message for one row, by its index in the form. */
@@ -195,8 +203,8 @@ export const itemsFromRows = (
 /** Where a validation issue belongs: a row's box, the row as a whole, or the menu. */
 export interface PlacedIssues {
   /**
-   * Keyed by row index, then by the part of the row: `label`, `url`, `page`,
-   * `file` or `row`.
+   * Keyed by row index, then by the part of the row: `label`, `description`,
+   * `url`, `page`, `file` or `row`.
    */
   byRow: Map<number, Map<string, string[]>>;
   /** Issues about the whole menu, such as its item cap. */
@@ -205,6 +213,7 @@ export interface PlacedIssues {
 
 const PART_BY_SUFFIX: Record<string, string> = {
   label: "label",
+  description: "description",
   "link.url": "url",
   "link.pageId": "page",
   "link.fileId": "file",

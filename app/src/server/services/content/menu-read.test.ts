@@ -96,6 +96,28 @@ describe("getMenu", () => {
     await cleanupTestData(connection);
   });
 
+  test("hands back an item's description, and null where it has none", async () => {
+    const about = await seedPage("/about", "About us");
+    await seedMenu("header", [
+      {
+        label: "Studio",
+        description: "The people",
+        children: [
+          { ...pageLink(about), description: "Who we are" },
+          pageLink(about, "Team"),
+        ],
+      },
+    ]);
+
+    const { reader } = countingReader();
+    const [studio] = await reader.getMenu("header");
+    expect(studio.description).toBe("The people");
+    expect(studio.children.map((entry) => entry.description)).toEqual([
+      "Who we are",
+      null,
+    ]);
+  });
+
   test("resolves page links to their URL and title, and keeps URL links", async () => {
     const about = await seedPage("/about", "About us");
     const work = await seedPage("/work", "Our work");
@@ -110,11 +132,24 @@ describe("getMenu", () => {
 
     const { reader } = countingReader();
     expect(await reader.getMenu("header")).toEqual([
-      { href: "/about", label: "About us", newTab: false, children: [] },
-      { href: "/work", label: "Work", newTab: false, children: [] },
+      {
+        href: "/about",
+        label: "About us",
+        description: null,
+        newTab: false,
+        children: [],
+      },
+      {
+        href: "/work",
+        label: "Work",
+        description: null,
+        newTab: false,
+        children: [],
+      },
       {
         href: "https://example.com/",
         label: "Elsewhere",
+        description: null,
         newTab: true,
         children: [],
       },
@@ -135,9 +170,16 @@ describe("getMenu", () => {
       {
         href: null,
         label: "Studio",
+        description: null,
         newTab: false,
         children: [
-          { href: "/about", label: "About us", newTab: false, children: [] },
+          {
+            href: "/about",
+            label: "About us",
+            description: null,
+            newTab: false,
+            children: [],
+          },
         ],
       },
     ]);
@@ -153,7 +195,13 @@ describe("getMenu", () => {
 
     const { reader } = countingReader();
     expect(await reader.getMenu("header")).toEqual([
-      { href: "/about", label: "Studio", newTab: false, children: [] },
+      {
+        href: "/about",
+        label: "Studio",
+        description: null,
+        newTab: false,
+        children: [],
+      },
     ]);
   });
 
@@ -175,7 +223,13 @@ describe("getMenu", () => {
     const { reader, state } = countingReader();
 
     expect(await reader.getMenu("header")).toEqual([
-      { href: "/about", label: "About us", newTab: false, children: [] },
+      {
+        href: "/about",
+        label: "About us",
+        description: null,
+        newTab: false,
+        children: [],
+      },
     ]);
 
     // What a rename does: the page row changes and the version moves.
@@ -187,7 +241,13 @@ describe("getMenu", () => {
     state.now += 1000;
 
     expect(await reader.getMenu("header")).toEqual([
-      { href: "/studio", label: "The studio", newTab: false, children: [] },
+      {
+        href: "/studio",
+        label: "The studio",
+        description: null,
+        newTab: false,
+        children: [],
+      },
     ]);
   });
 
@@ -241,7 +301,13 @@ describe("getMenu", () => {
     await seedMenu("header", [pageLink(about)]);
 
     expect(await getMenu(connection, "header")).toEqual([
-      { href: "/about", label: "About us", newTab: false, children: [] },
+      {
+        href: "/about",
+        label: "About us",
+        description: null,
+        newTab: false,
+        children: [],
+      },
     ]);
   });
 });

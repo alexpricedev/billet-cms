@@ -194,6 +194,7 @@ describe("file links on the site", () => {
       {
         href: url(1, "price-list.pdf"),
         label: "Price list",
+        description: null,
         newTab: false,
         children: [],
       },
@@ -221,7 +222,13 @@ describe("file links on the site", () => {
       `<a href="${next}">the price list</a>`,
     );
     expect(await content.getMenu("footer")).toEqual([
-      { href: next, label: "Prices 2026", newTab: false, children: [] },
+      {
+        href: next,
+        label: "Prices 2026",
+        description: null,
+        newTab: false,
+        children: [],
+      },
     ]);
   });
 

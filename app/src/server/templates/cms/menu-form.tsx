@@ -1,3 +1,4 @@
+import { MAX_MENU_DESCRIPTION_LENGTH } from "@alexpricedev/billet-cms/fields";
 import { LinkTypeIcon } from "../../components/cms/field-control";
 import { Flash, type FlashField } from "../../components/flash";
 import { Icon, type IconName } from "../../components/icons";
@@ -389,6 +390,37 @@ const MenuRowFields = ({
             </span>
             <Messages id={id("label-error")} messages={issues?.get("label")} />
           </div>
+
+          {/* Only on a menu the site draws one for: a box whose words appear
+              nowhere is worse than no box. */}
+          {menu.descriptions && (
+            <div className="cms-menu-text">
+              <label className="cms-field-sublabel" htmlFor={id("description")}>
+                Description
+              </label>
+              <input
+                type="text"
+                id={id("description")}
+                name={name("description")}
+                className="cms-menu-control"
+                value={row.description}
+                maxLength={MAX_MENU_DESCRIPTION_LENGTH}
+                aria-describedby={
+                  issues?.has("description")
+                    ? id("description-error")
+                    : id("description-help")
+                }
+                aria-invalid={issues?.has("description") ? "true" : undefined}
+              />
+              <span className="cms-field-help" id={id("description-help")}>
+                Optional: a short line the site shows with this item.
+              </span>
+              <Messages
+                id={id("description-error")}
+                messages={issues?.get("description")}
+              />
+            </div>
+          )}
         </div>
 
         <button
