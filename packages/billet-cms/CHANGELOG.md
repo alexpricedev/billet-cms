@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.25.0
+
+**The CMS runs on Billet 8.0.1.**
+
+Check before deploying the CMS:
+
+- **`CRYPTO_PEPPER` must be at least 32 characters.** Production refuses to
+  boot on a shorter value. `bun run generate:pepper` prints one; changing it
+  signs every editor out.
+- **The CMS needs Bun 1.5.** The container image has it. The plugin still runs
+  on Bun 1.4.
+- **Editors sign in again after 14 days away.** The 30-day limit still applies
+  too. The session cookie keeps its name.
+- **Older browsers may lose some styling.** The CMS now targets Chrome and Edge
+  111, Firefox 114 and Safari 16.4 or later.
+
+Also in the CMS: production warns at boot when `DATABASE_URL` is on another
+host with no `sslmode`; scripts and styles are compressed once at boot and
+served from memory; pages are sent `no-store`; and the trailing-slash redirect
+can no longer send a visitor to another site.
+
+In the plugin, `cms:pull` now works through a database pool that refuses to
+bind a bare array, as Billet 8's does.
+
+No change to the contract or the database.
+
 ## 0.24.1
 
 **Saving no longer fails on an optional group nobody filled in.**
