@@ -7,6 +7,1027 @@ after a merge is documented here under **Breaking changes**.
 Versions follow [semantic versioning](https://semver.org/): a major bump means a fork needs to
 change its own code after merging.
 
+## 8.0.1
+
+`bun run ws remove` could delete things that weren't its own. Removing a worktree called `login` also
+dropped the databases of one called `login-widget`, because it looked for parallel-test databases by a
+name prefix. Removal also threw away any `bun run wip` snapshots without a word, since a stashed tree
+looks clean. And a few worktree names were accepted that gave two checkouts the same database (#189).
+All of it is development tooling: the running app is what 8.0.0 served.
+
+**No migration, and no fork has code to change.** Some worktree names stop working, though, and one
+case needs a look before you remove it.
+
+### Breaking changes
+
+- **Some worktree names are refused.** `ws create` and `ws provision` turn down `test`, `w<number>`,
+  anything ending in `-test` or `-w<number>`, and names too long for a Postgres database name (46
+  characters when the base is `billet`). The error says which rule applied. Conductor workspaces and
+  `claude --worktree` go through the same check.
+- **Removing an existing worktree with one of those names is still dangerous.** The check doesn't
+  cover removal, so `ws remove foo-test` still drops `billet-foo-test`, which is also `foo`'s test
+  database. Compare the `DATABASE_URL` values in both worktrees first.
+- **Worktrees you already have keep the old script** until they take this release. Run `ws remove`
+  from an updated checkout, not from inside an older worktree.
+
+### Changed
+
+- **Claude Code asks before `ws remove` and `ws destroy`.** `.claude/settings.json` allowed every
+  `ws` command, `remove --force` included. It now allows `list`, `create` and `provision`.
+- **`ws remove` and the `WorktreeRemove` hook refuse while a worktree has `wip` snapshots**, and list
+  them. `--force` still discards them.
+
+### Fixed
+
+- **Only a worktree's own databases are dropped.** A parallel-test database is now exactly the
+  parent's name plus `-w<number>`.
+- **Git removes the worktree before its databases go.** Git refuses a locked worktree, which used to
+  leave it in place with its databases already dropped. If a drop fails after the removal, the error
+  names the databases left behind.
+- **`runbooks/CI.md` §1c tells forks with a Dockerfile to list `.worktrees` in `.dockerignore`.**
+  `COPY . .` otherwise copies every worktree into the image, each with its own `.env`.
+
+## 8.0.0
+
+Billet now requires Bun 1.5, and hands it work that Billet or another package used to do. `bun check`
+replaces `tsc`, so the `typescript` package is gone. The SQL guard was written around driver bugs
+that 1.5 fixed, so it now blocks only the binding Bun still gets wrong, and covers transactions
+without being asked. Production compresses each client bundle once at boot, where it used to compress
+the same bytes again on every request. And `bun run start` refuses to run code built from strings
+(#185).
+
+**No migration, but every fork has to move to Bun 1.5.0**, on developers' machines (`bun upgrade`) and
+on the host. Read the rest of the list below before merging: two of the items only show up in a
+running app.
+
+### Breaking changes
+
+- **Bun 1.5.0 is the minimum.** `.bun-version`, `engines.bun` and `@types/bun` moved together, and CI
+  follows `.bun-version`. Production may not: a Dockerfile or a host setting with its own copy of the
+  version keeps running the old Bun while CI passes on the new one. Older versions of Bun ignore the
+  new flag in `start` without a word, so that protection would be missing too. `runbooks/CI.md` §1c
+  shows how to make production read the same file.
+- **`eval` and `new Function` throw in production.** `bun run start` passes
+  `--disallow-code-generation-from-strings`, which covers dependencies as well as your own code. Some
+  template engines and schema validators compile code from strings, and they will work in development
+  and throw an `EvalError` in production. A fork that needs one drops the flag from `start`. A host
+  with its own start command doesn't get the protection until it adds the flag.
+- **An array bound as text inside a transaction now throws.** The guard used to stop at `db.begin`, so
+  a query in there could store `["a", "b"]` as the string `a,b`. It now throws at the call site, as it
+  already did outside one. Write `= ANY(${ids})`, `${tags}::text[]`, or `jsonbValue(values)` for a
+  `jsonb` column.
+- **CSS is compiled for newer browsers.** Bun 1.5's defaults are Chrome and Edge 111, Firefox 114 and
+  Safari 16.4, so the built stylesheet no longer carries prefixed fallbacks for anything older. A
+  fork that supports older browsers adds `--css-target` in `scripts/build-assets.ts`.
+- **The `typescript` package is gone**, and `bun run typecheck` runs `bun check`. A fork that runs
+  `tsc` or imports `typescript` itself adds it back with `bun add -d typescript`.
+- **Three function signatures changed**, for a fork that calls them directly.
+  `handleAssetRequest(req, url)` takes the request first, because it now picks the encoding.
+  `bindingFault` and `assertSafeBindings` take the SQL around the parameter as well as the value.
+- **A production server serves the bundles it booted with.** Rebuilding `dist/assets` under a running
+  server changes nothing until it restarts.
+
+### Changed
+
+- **The SQL guard blocks less.** Bun 1.5 binds arrays correctly in `ANY(…)`, `ALL(…)` and before an
+  array cast, and writes a plain object as JSON, so all of those now pass. An array anywhere else
+  still throws, because Bun still joins it into `"a,b"` where Postgres expects text, with no error.
+  The guard also accepts `jsonbValue([...])`, which it used to reject. `.claude/rules/database.md`
+  has what it catches and what it can't.
+- **Fingerprinted bundles are compressed once, at boot.** `initAssets()` keeps each one in memory at
+  Brotli 11 and gzip 9, so they are smaller as well as cheaper to serve. The uncompressed response now
+  sends `Vary: Accept-Encoding` too, or a shared cache that stored it first would hand it to everyone.
+- **`runbooks/CI.md` §1c** covers keeping production on the Bun version CI tests, with the Dockerfile
+  check and the Kamal setting (#186).
+
+### Deprecated
+
+- **`textArrayLiteral`** in `src/server/utils/sql.ts`. It still works. Write `${tags}::text[]`.
+
+### Fixed
+
+- **Routine connection recycling is recognised by error code.** `services/database.ts` matched the
+  wording of Bun's idle-timeout and max-lifetime errors to keep them out of the log, and Bun can
+  reword those in any release.
+- **The browser smoke test no longer fails at random on slow or shared CI runners.** It retries a
+  navigation Chrome cancelled, waits for the new page rather than measuring the old one, and takes a
+  free port, so two can run on one machine (#183).
+
+## 7.5.0
+
+Packages can now send email and run on a schedule without a fork hand-editing core. Until now the
+only scheduled work was the cleanup sweep, wired into `main.ts` and the shutdown drain by hand, and
+`EmailService` exposed only the four auth emails with its provider private. A package that needed
+either (billet-feedback's daily digest of new feedback is the first) had to ask every fork to edit
+three core files. `JOBS` in `src/server/services/jobs.ts` is one list of scheduled work, built the
+way `BUNDLES` is for client bundles, and `EmailService.send` sends an email the caller wrote (#179).
+
+**No migration, and no fork has code to change** unless it edited the lines below.
+
+### Breaking changes
+
+- **`startCleanupSweep()` is gone.** `main.ts` calls `startJobs()` instead, and the sweep is the
+  first entry in `JOBS`, on the same hourly schedule and still run at boot. A fork that edited the
+  `startCleanupSweep()` line, or added a timer of its own beside it, gets a merge conflict there:
+  move the timer to an entry in `JOBS`.
+- **`registerShutdown`'s `stopSweep` option is now `stopJobs`.** A fork that edited the
+  `registerShutdown(...)` call in `main.ts` renames the key; TypeScript names the line.
+
+### Added
+
+- **`JOBS` and `startJobs()`** in `src/server/services/jobs.ts`. An entry is
+  `{ name, schedule, timeZone?, atBoot?, run }`. `startJobs()` gives each a `Bun.cron` timer, read in
+  UTC unless the entry names a zone, runs the `atBoot` ones once at start, skips a run while the same
+  job's last one is still going, logs a failed run by the job's name rather than letting the
+  rejection crash the server, and returns one stop handle that the shutdown drain calls first. A bad
+  cron expression throws at boot rather than the job silently never running. Every instance of a
+  multi-instance deploy runs every job, so a job that must happen once (an email) takes its own lock.
+- **`EmailService.send({ to, subject, html, text, headers? })`** sends a caller-written email from
+  the same From and Reply-To as the auth emails, through the same provider. The subject and header
+  values are forced onto one line; the HTML is sent as given, so escaping anything a user typed is
+  the caller's job. The call-to-action emails now go through it too, unchanged in what they send.
+  `runbooks/EMAIL.md` §7.
+
+## 7.4.0
+
+Worktrees no longer depend on Conductor to keep out of each other's way. `bun run ws create <name>`
+(`scripts/workspace.ts`) makes a git worktree with its own branch, its own port (3001–3999, the same
+one each time for the same name), its own dev and test databases, and its own session cookie name,
+copying `.env` and `.env.test` from the root checkout and rewriting them. `bun run ws remove` drops
+the databases and removes the worktree, refusing any with uncommitted changes, and `bun run ws list`
+shows every worktree's port, database and whether its server is running. The same code runs as
+Claude Code's `WorktreeCreate` and `WorktreeRemove` hooks, so `claude --worktree` and subagents with
+`isolation: "worktree"` get it with no step of their own. `WORKTREE_DIR` and `BRANCH_PREFIX` in the
+root `.env` choose where worktrees go and what their branches are called (#174).
+
+Separate test databases turned out not to be enough. Every worktree's databases live on one
+Postgres server with one `max_connections`, and a suite runs one worker per core at three
+connections each — so two suites in two worktrees failed with `too many clients` (SQLSTATE 53300)
+in whichever file was connecting. `bun run test` now sizes its worker count to the connections that
+are free, counting what other running suites have reserved, and batches its worker-database
+migrations to fit the same reservation. Three suites in three worktrees now run at once with no
+setting. Alongside it: the auth pages no longer show the "check the server console" note under the
+console email provider (#173), and the browser smoke test resets its viewport after every test
+(#175).
+
+**No migration, and no fork has code to change** unless it uses one of the pieces below.
+
+### Breaking changes
+
+- **`claude --worktree` and `isolation: "worktree"` now go through `scripts/workspace.ts`.** The
+  hooks in `.claude/settings.json` replace Claude Code's own `git worktree add`: worktrees are
+  created under `WORKTREE_DIR` (default `.worktrees`, not `.claude/worktrees`), on a branch named
+  `BRANCH_PREFIX<name>`, and get their own databases. `.worktreeinclude` is no longer read —
+  `COPIED_FILES` in the script is the list. A fork that doesn't want this deletes the two hook
+  entries.
+- **`.conductor/settings.toml` is gone, and `START_PROMPT.md` step 7b with it.** A fork whose
+  Conductor repository settings already call `bun run scripts/workspace.ts provision` and
+  `destroy` keeps working unchanged: `CONDUCTOR_PORT`, `CONDUCTOR_WORKSPACE_NAME` and
+  `CONDUCTOR_ROOT_PATH` are still honoured.
+- **`showConsoleHint` and `consoleEmailProvider()` are removed** (#173). A fork that passes the
+  prop to the login, signup, forgot-password or account template, or calls the helper, gets a type
+  error until it drops them.
+
+### Added
+
+- **`bun run ws create | remove | list`** in `scripts/workspace.ts`, with the pure parts in
+  `scripts/workspace-lib.ts` and its tests named in `run-tests.ts`'s `TEST_PATHS`. Ports start from
+  a hash of the name and skip any port written in another worktree's `.env` or already listening;
+  re-provisioning keeps the port a worktree already has. `remove` keeps the branch.
+- **`WorktreeCreate` / `WorktreeRemove` hooks** in `.claude/settings.json`. The remove hook never
+  forces: uncommitted work makes it fail and the worktree stays. Claude Code keeps a subagent's
+  worktree when it finishes and runs no remove hook, so `bun run ws list` is how to find them.
+- **`src/server/test-utils/worker-budget.ts`.** Under a server-wide advisory lock, a run reads the
+  connections in use and the workers other runs have reserved, runs as many as fit (at most one per
+  core), and advertises its reservation in the `application_name` of a connection it holds until it
+  exits. An explicit `TEST_WORKERS` is used as given but still reserved. A `[test] N workers, not M`
+  line says a run sized down.
+- **A `worktrees` skill**, and `WORKTREE_DIR` / `BRANCH_PREFIX` documented in `.env.example`.
+
+### Changed
+
+- **`provision` and `destroy` need no Conductor variables.** The name comes from `--name`,
+  `WORKSPACE_NAME`, `CONDUCTOR_WORKSPACE_NAME` or the worktree's folder, and the port is picked
+  rather than read. Both do nothing in the root checkout, whose env files are the template.
+- **Worker-database migrations run in batches** sized to the run's reservation, rather than all at
+  once: each is a `cli.ts` process on the ten-connection app pool.
+
+### Removed
+
+- **The "check the server console" note** on the auth pages under `EMAIL_PROVIDER=console` (#173).
+  The console provider still logs the whole message, link included.
+
+## 7.3.1
+
+`base.css` and `data-table.css` are reordered so specificity only rises down each file. Biome
+2.6.10 added eleven `lint/style/noDescendingSpecificity` warnings to them, and every fork inherits
+the file, so the fix belongs here rather than in an override in each fork. Nothing renders
+differently: every moved rule either sets properties the rule it now follows doesn't, or keeps
+winning on specificity as before. Checked by computed style, old stylesheet against new, on every
+element of nine pages at two widths and on hover and focus for each button variant and form
+control. Alongside it: Biome `2.6.8` → `2.6.10` and `@types/node` `26.6.6` → `26.6.11`.
+
+**No migration, and no fork has code to change.** A fork that edited the button or form-control
+rules in `base.css` should expect a merge conflict there; re-apply the edit in the rule's new
+place.
+
+### Changed
+
+- **Rule order in `src/client/base.css`.** The plain-link focus padding moves below the `a` rule.
+  Buttons put every resting look first, then the shared hover and active states, then each
+  variant's own state. The form controls' hover, focus and invalid states move below the
+  `textarea`, checkbox, `:disabled` and `select` rules, and the select's writing-direction and
+  list-box refinements move below those states.
+- **Rule order in `src/client/components/data-table.css`.** The first-column rule moves above the
+  row hover.
+- **Biome `2.6.8` → `2.6.10`** and **`@types/node` `26.6.6` → `26.6.11`**, pinned as before. A
+  fork's own stylesheets may now show `noDescendingSpecificity` warnings; they are warnings, not
+  errors, and `bun run check` still passes.
+
+## 7.3.0
+
+Every client bundle is now named once, in `BUNDLES` (`src/server/services/bundles.ts`). Before, a
+bundle was spelled out in four places that had to agree: the `build:client`, `build:css`,
+`dev:client` and `dev:css` scripts in `package.json`, `BUNDLE_FILENAMES`, production
+fingerprinting, and the `<link>` and `<script>` tags in `layouts.tsx`. Add one to the build and
+forget the layout, and the file built fine and never loaded. The build and dev watchers
+(`scripts/build-assets.ts`), `BUNDLE_FILENAMES`, fingerprinting and the layouts now all read the
+one list, so a new bundle is one entry. An entry with an `inLayout` check is rendered by the
+layouts when the check passes; one without is loaded by a component, as the captcha widget does.
+Built output is byte-identical to 7.2.0.
+
+**No migration, and no fork has code to change** unless it edited the pieces below.
+
+### Breaking changes
+
+- **A fork that added an entry point by editing `build:client`, `build:css`, `dev:client` or
+  `dev:css` in `package.json`, or `BUNDLE_FILENAMES`, must move it to an entry in `BUNDLES`.**
+  `bundles.test.ts` now fails the suite if a `package.json` script runs `bun build` itself, so the
+  merge announces the problem rather than hiding it — but the fix is yours to make.
+- **A fork that edited the `main.css` `<link>` or the `main.js` `<script>` in
+  `src/server/components/layouts.tsx` should re-apply the edit on top of the loops that replace
+  them.** Expect a merge conflict there, and nothing else.
+
+## 7.2.0
+
+Each migration now runs in its own transaction, together with the row that records it. Before,
+`up` ran statement by statement on the pool, so a migration that failed halfway left its first
+tables behind with no `migrations` row. The next boot then ran it again and died on
+`relation already exists` instead of the real error. Now a failure rolls back everything that
+migration did, and migrations that applied before it stay applied. Alongside it: Bun's floor moves
+to 1.4.5, Biome to 2.6.8, and Conductor's scripts move out of the repo into the app's settings.
+
+**No migration, and no fork has code to change**, with one exception. A fork with an *unapplied*
+migration that runs a statement Postgres refuses inside a transaction (`CREATE INDEX CONCURRENTLY`,
+`VACUUM`) now fails at boot with that error. Move the statement out of the migration and run it by
+hand. A migration that has already applied never runs again, so it is unaffected.
+
+### Changed
+
+- **One transaction per migration and per rollback.** `runMigration` and `rollbackMigration` in
+  `src/server/database/migrate.ts` run `up`/`down` and the `migrations` row write inside one
+  `db.begin`. The transaction is wrapped in `guardPool`, so the parameter guard still covers
+  migration code. `migrate.test.ts` covers a failed `up`, a retry after the fix, a failure in the
+  second of three, and a failing `down`.
+- **Bun 1.4.5.** `.bun-version` and `engines.bun` (`>=1.4.5`) moved through the weekly
+  `Bun version` workflow, and CI installs from that file. A fork on an earlier 1.4.x should upgrade
+  so it runs what the suite was run on.
+- **Biome `2.6.7` → `2.6.8`** and **`@types/bun` `1.4.4` → `1.4.5`**, pinned as before. A fork's
+  own lint-clean code gets the new version's checks on the next `bun install`.
+- **Conductor settings are registered in the app.** Conductor no longer reads
+  `.conductor/settings.toml` for local workspaces, so a fresh fork had no Run action and no
+  `provision` on setup, which meant one port and one shared test database for every workspace.
+  `START_PROMPT.md` gains step 7b, which registers the setup and archive scripts, run mode and
+  actions in Conductor's repository settings. The toml stays as the copy those values come from.
+  A fork already set up in Conductor should check Settings → its repository and paste the values
+  from the toml if they are missing.
+
+### Fixed
+
+- **The `Bun version` workflow no longer dies on a leftover branch.** It pushed `bun/<version>`
+  and then asked the job token to open the PR, which GitHub refuses unless the repository allows
+  Actions to create pull requests. The run failed after the push, and the orphan branch made the
+  next run a non-fast-forward. It now force-pushes its own branch, and `runbooks/CI.md` documents
+  the repository setting it needs.
+
+## 7.1.2
+
+Documentation only: `DESIGN.md` gained an **Interaction patterns** section naming what this stack
+has for putting a task in front of someone — inline, disclosure, dialog, its own page — lightest
+first, and which of them core actually ships. Nothing under `src/` changed, so the running app is
+byte-for-byte what 7.1.1 served.
+
+**No migration, and no fork has code to change.** A fork that edited `DESIGN.md` itself may see a
+merge conflict next to the "Interaction states" heading, and nothing else.
+
+### Added
+
+- **An "Interaction patterns" section in `DESIGN.md`.** There is no dialog component in core; the
+  `billet-dialog` add-on is the accessible confirm for destructive actions and gates the form
+  rather than replacing it, so the form still posts without JavaScript. A confirm page's committing
+  button is `.btn-danger-solid`, and whatever the pattern, the task still works with no bundle.
+
+## 7.1.1
+
+`DELETE /api/todos/:id` now requires a signed-in session. The `/todos` page only lets a signed-in
+user delete a todo (`guard: "user"`), but the API route had no check at all — so it let anyone do
+what the page forbids, while the README said the two mirror each other. An anonymous call now gets
+a JSON 401 with the `unauthenticated` code, the same envelope every other API error uses.
+
+**No migration, and no fork has code to change.** A fork whose own client calls that route without
+a session cookie will start seeing 401s, which is the behaviour the page already had.
+
+### Fixed
+
+- **The todo API let a guest delete what the page would not.** `requireApiUser` in
+  `controllers/api/request-guard.ts` returns the signed-in user or a 401, and `todos.ts` calls it
+  before the delete. It reads the session cookie directly rather than going through
+  `getSessionContext`, which mints a guest session for every anonymous caller so a page has
+  somewhere to keep its CSRF secret — an API call being rejected has no use for one, and minting it
+  would let each anonymous request write a row. There is no CSRF check, because the route is a
+  `DELETE` another origin's page cannot send without a CORS preflight this server never answers; a
+  guarded `POST` would need an `Origin` check as well.
+
+### Removed
+
+- **`src/client/pages/stack.ts`**, an `init()` with no body registered for `/stack`. The page needs
+  no client code; `forms.ts` remains the example of a per-page hook, and the `registerPage("stack",
+  …)` line in `main.ts` went with it. A fork that built its own `/stack` script on the empty hook
+  keeps its file and its registration, and a merge conflict in `main.ts` is the only symptom.
+
+## 7.1.0
+
+A dependency window and nothing else. Both bumps are patch releases of something already here,
+they arrived through Dependabot after the three-day cooldown 7.0.0 added, and no file under `src/`
+changed — so a fork merging this has nothing to do beyond reinstalling. It is a minor rather than a
+patch for the reason 4.1.0 was: the pinned Biome version moved, and a fork's own code sits on it.
+
+**No migration, and no fork has code to change.**
+
+### Changed
+
+- **Biome `2.6.6` → `2.6.7`**, pinned exactly as before, so `bun run lint` runs this version and
+  not whatever a fork happens to have installed. `biome.json` reads its `$schema` from the
+  installed package, so there is no versioned URL to bump alongside it. A fork carrying its own
+  lint-clean code gets the new version's checks on the next `bun install`.
+- **`preact-render-to-string` `6.8.2` → `6.8.3`.** This is the one runtime dependency in the
+  window: it renders every page (`renderToString()` in `src/server/`). The suite renders through it
+  and is green on the new version; nothing in this tree needed changing for it.
+
+## 7.0.0
+
+Started as "what can we remove?" and ended as a hardening pass. Two of the three runtime
+dependencies are gone: the Resend provider calls Resend's HTTP API with `fetch` instead of an SDK
+that wrapped one POST and pulled in four packages for webhook and MIME parsing nothing used, and
+the pre-commit hook moved from husky to a tracked `.githooks/` directory and one `git config` line.
+The lockfile goes from 52 packages to 46, and nothing was added in their place.
+
+The rest protects the people signed in to the app, not just the repository. `script-src` no longer
+allows `'unsafe-inline'`; it is `'self'` plus the SHA-256 of the theme bootstrap, so an injected
+inline script is refused by the browser. The production session cookie carries the `__Host-`
+prefix, which stops a sibling subdomain planting one. A session nobody uses for 14 days ends inside
+the existing 30-day limit. Boot now checks that `CRYPTO_PEPPER` is long enough and isn't the
+`.env.example` placeholder, that a production database on another host isn't silently plaintext,
+and that a configured cookie name keeps its prefix. And the supply chain got a cooldown: neither
+`bun add` nor Dependabot will pick a version less than three days old — the window in which a
+hijacked publish is usually pulled — and GitHub Actions are pinned to commit SHAs.
+
+**No migration, but a running deploy and a fork both have things to do** — the list below. The
+first two act at the deploy, not at the merge.
+
+### Breaking changes
+
+- **Every signed-in user is signed out once on deploy.** The session cookie is named
+  `__Host-session_id` in production (it was `session_id`), and the old cookie is no longer read.
+  Set `SESSION_COOKIE_NAME` explicitly to keep the old name, but keep the `__Host-` prefix if you
+  do: it is what stops a sibling subdomain planting a session cookie, and boot warns without it.
+- **`CRYPTO_PEPPER` under 32 characters, or the `.env.example` placeholder, refuses to boot in
+  production.** It is a warning everywhere else. `bun run generate:pepper` prints a 64-character
+  one. Rotating the pepper invalidates every session, token and signed cookie, so rotate it on a
+  deploy you would accept that from.
+- **Inline scripts and `onclick=` attributes are now blocked by the browser.** A fork that added
+  its own inline script needs a hash for it in `security-headers.ts`; a fork with inline event
+  handlers binds them in the bundle instead. The symptom is silent: the unit suite passes, and only
+  the browser smoke suite (`bun run test:browser`) fails.
+- **Signed-in sessions end after 14 days without a request** (`AUTH_IDLE_MS` in
+  `services/sessions.ts`). Every authenticated request renews the idle clock, so only a session
+  nobody is using reaches it.
+- **The `resend` package is gone.** A fork that imported `resend` anywhere else must add it back
+  itself. `ResendProvider` keeps its constructor signature and gains an optional second argument, a
+  `fetch` implementation for tests.
+- **Husky is gone.** The pre-commit hook lives in `.githooks/pre-commit`, and `prepare` runs
+  `scripts/install-hooks`, which sets `core.hooksPath`. A fork that added other hooks under
+  `.husky/` moves them to `.githooks/` and makes them executable with a shebang line.
+- **`bun add` writes exact versions and refuses a package version less than three days old**
+  (`exact` and `minimumReleaseAge` in `bunfig.toml`). Pass `--minimum-release-age=0` for a
+  deliberate exception.
+- **The Bun version workflow needs one repository setting.** Under Settings → Actions → General,
+  "Allow GitHub Actions to create and approve pull requests" must be on, or its `gh pr create`
+  fails with a permissions error.
+
+### Added
+
+- **A Resend provider with no SDK.** `email-providers/resend.ts` posts to
+  `https://api.resend.com/emails` with the API key as a bearer token, maps `replyTo` to Resend's
+  `reply_to`, and surfaces Resend's error message with the status. It takes a `fetch` in its
+  constructor so the tests capture the request without a network and without going through
+  happy-dom's same-origin fetch. The file is typechecked for the first time: it had been excluded
+  in `tsconfig.json`, so it was the one piece of server code `bun run check` never saw.
+- **A tracked `.githooks/` directory and `scripts/install-hooks`.** The script sets
+  `core.hooksPath` and exits quietly outside a git checkout, so a production image build still
+  installs.
+- **Install cooldown.** `minimumReleaseAge = 259200` in `bunfig.toml` and a matching three-day
+  `cooldown` in `.github/dependabot.yml`. The lockfile already fixes what is installed; this
+  governs what gets picked next.
+- **A weekly `Bun version` workflow** (`.github/workflows/bun-version.yml`) that compares
+  `.bun-version` with Bun's latest release and, once that release is three days old, opens a PR
+  bumping it and the `engines.bun` floor together. A PR opened with the job token does not trigger
+  `pull_request` workflows, so the run dispatches `ci.yml` on the branch itself; `ci.yml` gains a
+  `workflow_dispatch` trigger for that. Nothing else bumped the runtime, and Bun ships security
+  fixes in patch releases.
+- **Three boot checks in `validateEnv()`**, each exported as a pure function with tests:
+  `pepperProblem` (length and placeholder), `databaseTlsProblem` (a production `DATABASE_URL` on a
+  non-loopback host with no `sslmode` warns and names the host; `sslmode=disable` silences it,
+  because a stated choice is not an oversight), and `cookieNameProblem` (a configured
+  `SESSION_COOKIE_NAME` without the `__Host-` prefix warns).
+- **A CSP test that derives the expected hash from the script the layout ships**, so editing
+  `THEME_INIT_SCRIPT` without the header following is caught in the unit suite, not as a flash of
+  the wrong palette in a browser.
+
+### Changed
+
+- **GitHub Actions are pinned to commit SHAs** with the version in a trailing comment, the form
+  Dependabot keeps current. A tag can be moved by whoever controls the action; a commit cannot.
+- **The existing workflows declare `permissions: contents: read`**, so a job token can only read
+  the checkout.
+- **The six caret ranges in `package.json` are exact versions**, matching what the lockfile
+  already held.
+- **`biome.json` points `$schema` at the schema inside the installed package** rather than a
+  versioned URL, so a Biome bump can no longer leave every lint run warning about a mismatch until
+  someone runs `biome migrate`.
+- **`THEME_INIT_SCRIPT` is exported from `layouts.tsx`**, because `security-headers.ts` hashes it.
+  The JSON-LD block needs no allowance: a data block is never executed, so CSP does not apply.
+
+### Removed
+
+- `resend`, and its transitive `postal-mime`, `standardwebhooks`, `@stablelib/base64` and
+  `fast-sha256`.
+- `husky`.
+- The `tsconfig.json` exclusion for `email-providers/resend.ts`.
+- `'unsafe-inline'` from `script-src`. It stays on `style-src` for the five inline `style`
+  attributes in templates; an injected style is a far smaller prize than a script.
+
+## 6.1.0
+
+A new worktree no longer means signing in by hand. Each Conductor workspace has its own dev
+database and its own session cookie name, which is what keeps two agents from failing each other's
+suites — and also what guarantees that no browser session survives into the next workspace. With
+`DEV_LOGIN=true` the dev server prints a sign-in link for the seeded platform admin
+(`admin@example.com`) and one for a seeded non-admin (`alice@example.com`); following one signs the
+browser in as that account, and following the other switches. It is off by default and cannot run
+in production: `/dev/login` is a 404 without the flag, and the server refuses to boot with the flag
+on under `NODE_ENV=production` or against a database that is not on localhost.
+
+The dev server's output also fits where it is usually read. `bun run dev` mostly runs in a panel
+about forty columns wide, thirteen of which Bun's `dev:server | ` prefix already takes, and the
+startup lines wrapped into a block nobody could scan. In a dev terminal the logger now drops the
+level and the brackets, leaves out the boot lines nobody acts on, and startup prints three short
+rows under a rule carrying the start time — the server address and the sign-in links as clickable
+words. Production, CI and captured logs are byte-for-byte what they were.
+
+**No migration, and no fork has code to change.** Both features are additive: `DEV_LOGIN` is unset
+by default, and a log line only changes shape when a terminal is reading it outside CI and
+production. The test environment pins `LOG_FORMAT=plain`, so a fork's own assertions on
+`[INFO] [category] message` keep passing whatever terminal runs the suite.
+
+### Added
+
+- **Dev sign-in links, behind `DEV_LOGIN=true`.** `services/dev-login.ts` names the two accounts
+  and `controllers/auth/dev-login.ts` answers `/dev/login?as=admin|user&token=…`. The address is
+  never read from the URL — `as` indexes a two-entry map — and each account has its own token, so
+  one link cannot be edited into the other. A missing or wrong token is the same 404 as the flag
+  being off, so the route cannot be probed. Put the flag in the root checkout's `.env`: workspace
+  setup copies that file, so every new workspace inherits it.
+- **The token is derived from `CRYPTO_PEPPER`**, not generated at boot, so a link survives the
+  restart `bun --watch` does on every save and can be bookmarked. It is as secret as the pepper
+  is, and rotating the pepper rotates it.
+- **The accounts are never created or repaired.** If the row is missing — a database that was not
+  seeded — or its role no longer matches the link, `/dev/login` redirects to `/login` with the
+  reason. Creating a platform admin on demand is the hole `seedIfEmpty` avoids, and a "user" link
+  that signed in a promoted admin would be worse than one that refused.
+- **`validateEnv()` is fatal on `DEV_LOGIN=true` in production and against a non-local
+  `DATABASE_URL`**, as well as on any value other than `true`/`false`. `NODE_ENV` is usually unset
+  on a laptop, so the production check alone would pass an `.env` pointed at a hosted database;
+  `isLocalDatabaseUrl` in `fixtures/guard.ts` is the second gate.
+- **`LOG_FORMAT=pretty|plain`** forces one log format. Unset, the logger decides: pretty when a
+  terminal is reading, outside CI and outside production; plain otherwise.
+- **`log.detail`**, for a boot line nobody watching acts on. Plain prints it as an info line;
+  pretty drops it. "Environment variables validated", "No pending migrations" and the shutdown
+  drain line use it.
+- **`README.md` documents routing localhost links to a non-default browser.** A terminal hands a
+  clicked link to the default browser; the Finicky config there sends local dev servers to another
+  one without changing the default for everything else.
+
+### Changed
+
+- **Startup output in a dev terminal is a compact block**, built by `utils/startup.ts`: a dimmed
+  rule with the start time, then `Server   localhost:<port>` and `Sign in  admin · user`, each
+  value an OSC 8 link. The rule is there because the watcher prints the block again on every save.
+  Where links cannot render (`NO_HYPERLINK`, `NO_COLOR`) the full sign-in URLs are printed
+  instead, because a word that cannot be clicked would hide the only way in.
+- **Log lines in a dev terminal are `category  message`**, with `warn` / `error` in front for those
+  levels. Plain — `[INFO] [category] message`, every URL spelled out — is unchanged and remains
+  what production, CI and any captured log get.
+
+## 6.0.0
+
+Billet is light by default and dark when the OS asks for it, on a design system that is written
+down instead of implied. `DESIGN.md` is that system — semantic colour tokens, one type and spacing
+scale, borders before shadows, one restrained accent — following the definitions billet-cms has
+carried since v5.1.0, with the handful of deliberate divergences named where they happen. The
+tokens live in `src/client/base.css`, and the old `--color-*` names survive as aliases onto them,
+which is why no page file had to be rewritten to pick up the new palette. A System/Light/Dark
+toggle in the header stores the choice in `localStorage`, and a one-line inline script applies it
+in `<head>` before the first paint, so a stored theme never flashes the other one.
+
+The marketing site moved to its own repository. `/` is a demo index now — a card per demo surface,
+the same shape `START_PROMPT.md` tells a fork to replace — and the Lottie hero left with the sales
+page, taking `lottie-web`, `bun run build:vendor`, `public/cube.json` and the last vendored
+`<script>` in `layouts.tsx` with it. Every script a page ships now comes from the first-party
+bundle set.
+
+Flash messages are banners. `Flash` takes a `tone` from one shared vocabulary instead of a second
+set of words of its own, draws a 20px line icon per tone so state never rests on colour alone, and
+grew the parts a real message needs: a `title`, a `detail`, links under the text, and a list of
+invalid fields linked to their controls. The × ships hidden and `client/components/flash-dismiss.ts`
+reveals it, so a page without JavaScript still shows the message and simply cannot close it. The
+flash cookie keeps its own words — `error`, not `danger` — because it is a wire format written
+before a deploy and read after one; `components/tone.ts` translates at the single point where a
+message becomes something drawn.
+
+### Breaking changes
+
+- **`Flash` takes `tone`, not `type`, and a message is a `title`.** A fork renders it in its own
+  templates, so every call site changes: `<Flash type="error">{message.text}</Flash>` becomes
+  `<Flash tone={toneForMessage(message.type)} title={message.text} />`, importing
+  `toneForMessage` from `@server/components/tone`. `error` is `danger` now, and `info` is new.
+  Leaving the attribute off throws nothing — the banner renders with no icon and `role="status"` —
+  which is exactly the kind of wrong a fork merging without `bun run typecheck` would not notice.
+- **The palette is semantic tokens, and light is the default.** Rules read `--canvas`, `--surface`,
+  `--surface-subtle`, `--text`, `--text-secondary`, `--text-muted`, `--border`, `--border-control`,
+  `--accent` and the `-soft` / `-hover` pairs beside them. `--color-*` still resolves, but only as
+  an alias *onto* the new tokens, so a fork that rebranded by overriding `--color-bg` or
+  `--color-primary` in its own stylesheet now overrides something upstream no longer reads: the app
+  keeps the default palette, and the fork's brand survives only in the component CSS it owns.
+  Retune the semantic tokens instead, in both themes. `<html>` is `color-scheme: light dark` now,
+  so a fork whose own CSS assumed a dark canvas — white text, black fills — renders light-on-light
+  until it is fixed, with nothing failing.
+- **`lottie-web` and `/assets/lottie.js` are gone.** `build:vendor` no longer exists, and
+  `BUNDLE_FILENAMES` lists `main.js`, `captcha.js` and `main.css` only, so a fork that kept the hero
+  and its `<script async src={getAssetUrl("/assets/lottie.js")} />` requests a URL nothing builds.
+  Re-add the dependency and copy the player yourself if the hero is worth keeping, and put it back
+  in `BUNDLE_FILENAMES` if a missing build should answer 503 rather than 404.
+
+### Added
+
+- **The theme toggle.** System / Light / Dark in the header, the choice remembered in
+  `localStorage["billet-theme"]` and applied before first paint. `components/theme-toggle.tsx`,
+  `client/components/theme-toggle.ts` and the init script in `components/layouts.tsx`;
+  `theme-toggle.test.tsx` pins the storage key in all three places.
+- **`components/tone.ts`** — one vocabulary for badge and banner tones, narrowed per component, so
+  a tone a component has no rule for fails `bun run typecheck` instead of rendering untinted.
+- **`components/page-header.tsx`** and its `.page-header` rules, so a page's title, supporting line
+  and actions are one block rather than three ad-hoc margins.
+
+### Changed
+
+- **The home page is a demo index.** One card per demo surface — todos, forms, stack, admin — with
+  the quick-start link. `client/pages/home.ts` and `public/cube.json` are gone with the hero.
+- **Railway's IaC is no longer vendored.** `.railway/railway.ts` and its test left the tree, along
+  with the `railway` dev dependency, the hosting references in `README.md`, and the `.env.example`
+  note that named one platform; `START_PROMPT.md` gains a step for deleting `REVIEW.md` and `ux/`
+  in a fork. A fork deploying through Railway keeps its own copy of that config.
+- **The dev server's startup line is a link.** `[INFO] [server] Listening on
+  http://localhost:3000` is wrapped in an OSC 8 hyperlink where a terminal can use one, and stays
+  plain text where output is being captured (`CI`, `NO_COLOR`, `NO_HYPERLINK`).
+  (`services/logger.ts`, `main.ts`.)
+- **Docs.** `PRIVACY.md` records the one client-side store now that a theme choice exists,
+  `SECURITY.md`'s nonce plan names both inline scripts, `ACCESSIBILITY.md` stops pointing at
+  deleted files and tokens, and the README's test counts match the suite.
+- **Six dependencies.** preact 11.0.1 → 11.2.0, preact-render-to-string 6.8.1 → 6.8.2, resend
+  6.34.1 → 6.37.0, `@biomejs/biome` 2.5.15 → 2.6.6, `@types/node` 26.6.5 → 26.6.6, `@types/bun`
+  1.4.3 → 1.4.4.
+
+### Fixed
+
+- **A fingerprinted bundle whose name has a hyphen is served.** `HASHED_ASSET_PATTERN` matched
+  `(\w+)`, which excludes `-`, so `cms-form.53b87d59.js` fell through `handleAssetRequest` as
+  `null` and 404'd. It matches `([\w-]+)` now, a strict superset. Billet's own bundles have no
+  hyphen, so this only ever broke a fork. (`services/assets.ts`.)
+- **Link-as-a-button has a box.** The button box lived on `.btn` while templates write
+  `class="btn-ghost"`, so every such control collapsed to the height of its text.
+- **`hidden` buttons are hidden.** `.btn`'s `display: inline-flex` beat the user agent's
+  `[hidden] { display: none }`, so any button shipped `hidden` rendered anyway.
+- **The theme toggle's icons swap.** `SVGElement` has no `hidden` property, so setting it did
+  nothing.
+- **Badges carry their tone.** `Badge` never emitted `data-tone`, leaving its colour rules
+  unreachable.
+- **Badges and banners agree on the destructive tone.** One said `danger`, the other `error`, so
+  copying a tone from one to the other fell through to the default in silence. The shared `Tone`
+  union makes that a typecheck failure.
+
+**Migration, in full: rename the `Flash` attribute, retune the semantic tokens, and drop the Lottie
+script.** Nothing else here asks a fork to change its own code.
+
+## 5.5.0
+
+Signing in can now return you to the page that asked for it. `?next=` on `/login` or `/signup` is
+carried through the password path, through a magic link's trip through an inbox and its confirm
+page, and out the other side as the redirect after sign-in. A visitor who is already signed in and
+opens `/login?next=…` continues to the destination instead of the home page. The CMS's sign-in
+bounce is the case that made the gap visible — an editor sent to the site to sign in landed on `/`
+and had to find their way back — but nothing about the mechanism is CMS-specific.
+
+The value is only ever a same-origin path. `src/server/utils/next-path.ts` refuses absolute URLs,
+`//host`, backslashes and control characters, normalises what it accepts before it reaches a
+`Location:`, and refuses the signed-out pages themselves, because `/login?next=/login` would loop
+once the visitor is signed in.
+
+The rest is small fixes that have been sitting on `main` since 5.4.0:
+
+### Changed
+
+- **A magic link that has been used or has expired says so in plain words, and the sign-in page
+  arrives with the address filled in.** The failure used to hand the reason over in the query
+  string with no email, so the next step was typing it again; when the link can still name its
+  address, the reason now rides the flash cookie with it. (`controllers/auth/callback.tsx`,
+  `services/auth.ts`.)
+- **The todos page's endpoint region is named by its heading** instead of being a bare `region`
+  landmark, so a screen reader announces what the list is. (`templates/todos.tsx`.)
+
+### Fixed
+
+- **A disabled danger button no longer reacts to hover.** `.btn-danger`'s hover and focus fill is
+  scoped to enabled buttons, the same way `.btn-ghost`'s already was; before, the pointer changed
+  a control that could not be pressed. (`client/base.css`.)
+- **`happy-dom` is 21.0.4**, which clears a high-severity audit advisory. Development-only.
+
+### Docs
+
+- `REVIEW.md` — what matters when reviewing Billet — with `CLAUDE.md` pointing at it.
+
+**No migration, and no fork has code to change.** The new template props are optional, and every
+flow behaves identically when no `next` is given.
+
+## 5.4.0
+
+Billet gained a cast. `ux/personas.md` names five people and a guest, `ux/stories/` holds the first
+ten paths they walk, and `bun run fixtures` loads exactly those people into the database — one
+transaction, fixed ids and timestamps, so two loads produce identical rows.
+`scripts/persona-session.ts` prints a session cookie for any of them, the way `qa-session.ts`
+already did for its own accounts. The point is repeatability: an agent walking story 05 twice sees
+the same state both times, which a seed with generated data cannot promise. The commands refuse to
+run against anything but a local database, because loading truncates every app table.
+`runbooks/FIXTURES.md` is the standard.
+
+The rest of the release is edges. Lottie is copied into `dist/assets` at build time instead of
+loaded from unpkg, which lets the CSP `script-src` drop its third-party entry and makes every
+script on the page same-origin. HTML responses now say `Cache-Control: no-store` unless a route
+sets its own, so the back button and the bfcache stop answering a navigation with a page rendered
+for a session that may have ended. Five string-bodied responses — the 405, a CSRF rejection, the
+backstop 500, the asset 404 and the unbuilt-bundle 503 — carry an explicit `text/plain`, because
+Bun answers a bare string with `application/octet-stream` and a browser downloads that rather than
+showing it. And an accessibility pass gave filled primary controls a darker colour pair of their
+own, so the accent can stay legible as link text without dragging button labels under 4.5:1.
+
+### Breaking changes
+
+- **A fork that rebranded by setting `--color-primary` must now set
+  `--color-primary-fill` and `--color-primary-fill-hover` as well.** A single colour cannot be both
+  a fill a white label sits on and link text on a dark surface — the luminance ranges don't
+  overlap — so filled buttons draw their own same-hue pair in `src/client/base.css`.
+  `--color-primary` keeps the link, badge and focus-ring job. A fork that changes only
+  `--color-primary` keeps its brand on links and loses it on every button, with nothing failing.
+  Retune the three together; `runbooks/ACCESSIBILITY.md` has the ratios each has to clear.
+- **A production build must produce `dist/assets/lottie.js`.** `bun run build` now also runs
+  `build:vendor`, which copies `lottie-web` out of `node_modules`. A fork with its own build
+  command has to add that step or `initAssets()` throws at boot. Forks that edited the unpkg
+  `<script>` tag in `src/server/components/layouts.tsx`, or added their own origins to
+  `script-src`, should re-apply on top of the new tag.
+- **HTML responses default to `Cache-Control: no-store`.** `withSecurityHeaders`
+  (`src/server/utils/security-headers.ts`) sets it when the response is `text/html` and carries no
+  `Cache-Control` of its own; a route that sets one keeps it. A fork relying on an HTML page being
+  cached — a marketing page behind a CDN, say — has to set the header on that route explicitly, and
+  will otherwise see cache hit rates drop with no error anywhere.
+
+### Added
+
+- **A deterministic fixture set.** `src/server/fixtures/` builds the Northwind org (Priya owner,
+  Ade admin, Tom member), Jo with no team, Morgan as a platform admin, Zofia's pending invite and
+  four todos chosen for their edges — done, 200 characters, emoji, unowned. `bun run fixtures`
+  loads it, `scripts/persona-session.ts <name>` signs in as one. `src/server/fixtures/guard.ts`
+  refuses both unless `DATABASE_URL` points at localhost and `NODE_ENV` isn't production;
+  `FIXTURES_ALLOW_REMOTE=1` is the explicit override.
+- **Personas and the first ten user stories**, in `ux/`. `personas.test.ts` fails if
+  `personas.ts` and `ux/personas.md` disagree, so the prose can't drift from the rows.
+- **`runbooks/HEADLESS.md`** — a recipe for forking Billet into a JSON API behind a React SPA,
+  deleting the server-rendered layer. Nothing in it is implemented, and `CLAUDE.md` marks it as the
+  one runbook that isn't an operational standard. It records the decision that gates the rest
+  (cookie sessions served same-origin, not bearer tokens) and notes that `/api` is currently
+  unauthenticated.
+- **A "Works well with" card grid on the home page**, listing the optional packages a fork can drop
+  in — analytics, cookie consent, storage, dialog — matching the README section.
+
+### Changed
+
+- **Lottie is self-hosted.** `lottie-web` is a dependency, `build:vendor` copies its light player
+  to `dist/assets/lottie.js`, and `lottie.js` joined `BUNDLE_FILENAMES` so a missing build answers
+  503 rather than 404. `script-src` is `'self' 'unsafe-inline'` with no third-party origin.
+- **Six dependencies bumped**: happy-dom and its global-registrator 20.14.6 → 21.0.3 (the major and
+  its registrator land together on purpose), `@types/bun` 1.4.3, railway 3.16.0,
+  preact-render-to-string 6.8.1, resend 6.34.1.
+
+### Fixed
+
+- **Primary button contrast.** White 14px on `#7c85f0` was 3.25:1, and 2.63:1 hovered.
+  `--color-primary-fill` is 5.46:1 and `--color-primary-fill-hover` 4.94:1; `--color-primary` stays
+  the accent at 5.67:1 on the surface.
+- **Disabled controls look disabled.** Inputs, selects and buttons rendered as enabled in Chromium
+  and WebKit; one `:disabled` rule fades them to 50% with `cursor: not-allowed`.
+- **Field borders clear WCAG 1.4.11.** The `#222224` divider border was 1.16:1 against the surface,
+  under the 3:1 floor for the boundary that identifies a field. Inputs, selects and textareas draw
+  `--color-border-strong` (3.4:1); placeholders move to `--color-text-tertiary` (5.4:1).
+- **String bodies are labelled.** `/health`, the 405 from `createRouteHandler`, CSRF rejections,
+  the backstop 500 in `main.ts`, the asset 404 and the unbuilt-bundle 503 all send
+  `text/plain; charset=utf-8` instead of being downloaded as `application/octet-stream`.
+- **The error page's mobile nav** stopped forcing the auth actions onto a second row; a crowded
+  header wraps them instead. The 404 keeps its no-client-JavaScript posture.
+- **Footer and login-footer links** move from `--color-text-quaternary` to `--color-text-tertiary`
+  (5.81:1).
+
+## 5.3.1
+
+The shared form controls from 5.2.0 got the cases a page can hand them. A disabled `select` looked
+exactly like an enabled one, because `appearance: none` had taken the platform's greyed text with it
+and only the cursor gave it away; its value takes `--color-text-quaternary` now. A list box
+(`[multiple]`, or a `size` above 1) was still styled as a dropdown, taking the pointer cursor and
+reserving room for a chevron it does not draw. The chevron and the padding reserved for it sat on the
+physical right, so a `dir="rtl"` document drew the arrow on top of the option text. And `select` was
+`flex: none`, so a long option in a flex row pushed the control beside it off a 390px screen instead
+of shrinking.
+
+The boundary guard that fails a fork's suite for a per-page `select` rule matched the word `select`
+anywhere in a stylesheet. `:not(select)`, `:has(select)`, `@supports selector(select)` and
+`@keyframes select` all failed a fork that had done nothing wrong, while `}select{` — a real select
+rule — slipped past. It reads each rule's prelude now and asks whether a compound selector starts
+with the select element, so at-rules and anything parenthesised are skipped. It fails a suite, so it
+has a test of its own: thirteen selectors it must catch and fourteen it must not, each of the old
+false positives named.
+
+Two rules in the client stylesheets were copies rather than references, and both are now references.
+The home hero's ghost CTA carried a verbatim copy of `.btn-ghost` and takes the base rule instead,
+keeping only the box its row needs, so a ghost button is drawn in one place. The nav's auth actions
+say where their borderless box comes from: Account and Logout are the header's own controls, not page
+controls. Neither changes what a page looks like.
+
+**No migration, and no fork has code to change.** A fork merges this and its app keeps running. The
+one suite that can go red is `boundaries.test.ts` on a per-page `select` rule that 5.2.0 already
+asked a fork to move into `base.css` — including the `}select{` form the old guard missed, so a fork
+that has done that migration sees nothing.
+
+### Fixed
+
+- **A disabled select mutes its value** (`src/client/base.css`). `appearance: none` took the
+  platform's greyed text with it, so a disabled select was indistinguishable from an enabled one. The
+  value takes `--color-text-quaternary`; the arrow stays, because it is baked into a data URI and
+  dropping it would hide that the control is a select at all. This is Billet's first disabled-control
+  style — inputs are unchanged, and a fork that wants the same treatment has `--color-text-quaternary`
+  to hand.
+- **A list box is a list, not a dropdown.** `[multiple]` and a `size` above 1 no longer take the
+  dropdown's pointer cursor or the space reserved for a chevron. `size="0"` and `size="1"` are
+  dropdowns like an absent size, and `size=""` reads as absent too, so all three stay dropdowns.
+- **A right-to-left document gets the chevron on its inline-end edge.** The arrow is a fixed image
+  placed physically, so `dir="rtl"` drew it over the option text. The chevron, the padding reserved
+  for it, and a left-to-right subtree inside a right-to-left ancestor all follow the writing
+  direction now. It is matched on the `dir` attribute rather than `:dir()`, which the CSS build
+  rewrites to a `:lang()` list that a document-level `dir` does not satisfy. This is the only RTL
+  support in Billet — nothing else in the app knows about writing direction.
+- **A long option no longer pushes the control beside it off a narrow screen.** `select` is
+  `flex: 0 1 auto` with `min-width: 0`, so it shrinks in a flex row — the /team role picker beside its
+  Save button — instead of forcing the row wider than the viewport.
+- **The per-page `select` guard reads selectors, not the word** (`src/client/boundaries.test.ts`). It
+  takes the prelude of every rule and asks whether a compound selector starts with the select
+  element, skipping at-rule preludes and anything parenthesised, where the old regex matched the word
+  anywhere and required a `{` to follow.
+
+### Changed
+
+- **The hero's ghost CTA is the shared ghost button** (`src/client/pages/home.css`). The rule was a
+  verbatim copy of `.btn-ghost`, so a fork fixing a ghost button had two places to fix; the hero keeps
+  the box its row needs and takes the colours from `base.css`.
+- **The nav's auth actions state where their box comes from** (`src/client/components/nav.css`). No
+  visible change: Account and Logout keep one borderless, header-sized box, and the compact phone
+  padding moves into the no-JS fallback branch, the only state that ever read it — the enhanced panel
+  re-pads its rows into full-width ones.
+- **The control docs say what the tokens actually do** (`.claude/rules/client.md`,
+  `runbooks/ACCESSIBILITY.md`). Inline padding is the one part a control sets for itself, so the
+  section and the token comment in `base.css` no longer claim the tokens draw it; the three controls
+  that step off the shared box (the compact todo filters, the nav's auth actions, the hero's CTAs) are
+  named where they do it. The accessibility runbook's forced-colours bullet described the base
+  `select`'s exception and then said Billet did not ship one in the next sentence; it now says what
+  the `select` does and which way round the rest of the responsibility sits.
+- **Dependencies:** `resend` 6.32.0 → 6.32.1, `happy-dom` and `@happy-dom/global-registrator`
+  20.14.5 → 20.14.6, `@types/node` 26.6.4 → 26.6.5, `railway` 3.12.0 → 3.13.1 (dev-only).
+
+### Tests
+
+- **`src/client/boundaries.test.ts` → "the select guard reads selectors, not the word"** pins thirteen
+  selectors the guard must catch (including `}select{`, `.a { select { … } }` and `input, select,
+  textarea`) and fourteen it must not (`::selection`, `.select-all`, `.a:not(select)`,
+  `.form-field:has(select)`, `@supports selector(select)`, `@keyframes select`, a `select` inside a
+  comment or a `content` string).
+- **`scripts/browser-smoke.test.ts`** gains "a select's list-box, disabled and right-to-left cases"
+  (the row, a list box, a disabled select, and RTL and LTR-in-RTL), "the home page's ghost CTA is the
+  shared ghost button in a bigger box" against a bare `.btn-ghost` built in the page, and "the nav's
+  Account link and Logout button take the same box" in the desktop header, the opened phone panel and
+  the no-JS fallback. Each compares computed styles in a real engine rather than asserting literals.
+
+### Upgrade notes
+
+- **The `select` guard catches one more shape.** A fork with a per-page `select` rule that the old
+  regex missed — no whitespace before the brace, as in `}select{` — now sees `boundaries.test.ts` fail
+  and can move that styling into `base.css` as 5.2.0 asked. The narrowed guard is the more likely
+  change: a fork that had worked around a false positive on `:not(select)`, `:has(select)`,
+  `@supports selector(select)` or `@keyframes select` can drop the workaround.
+- **RTL is new, and only on the select.** Nothing else in Billet reads `dir`, so a fork with RTL
+  styles of its own gets a self-consistent `select` and nothing more.
+
+## 5.3.0
+
+The browser smoke tests run in CI. `scripts/browser-smoke.test.ts` reaches a real browser through
+`bun run test:browser`, and `bun run test` globs `src` only, so nothing ran it on a pull request
+and it was free to go stale — a copy in a downstream fork did. It has a `Browser smoke` job of its
+own now, hanging off `Build` beside the unit suite, so a failure there reads as "a browser
+disagreed" rather than as a broken unit test, and it does not lengthen the chained path. The job
+installs Chrome, pins `BUN_CHROME_PATH` to exactly the binary it installed, and runs against the
+same Postgres service as `Tests`.
+
+On that runner the suite drives Chrome where a Mac drives the system WebKit, and three differences
+between the two had been lying in wait: Chrome refuses to click a target below the fold where
+WebKit scrolls to it, a navigation started while a page is still loading is cancelled rather than
+queued, and a desktop scrollbar takes 15px out of the layout viewport that a phone's overlay
+scrollbar does not. Each is handled where it bites rather than papered over.
+
+The /team Remove link also got the box the rest of the page draws. 5.2.0 gave every control one box
+and taught `a.btn-ghost` to draw it; `a.btn-danger` was missed, so a link with that class was a
+bare word — colour and background, no padding, radius or border — next to a `<button>` with the
+same class that was a full 40px control. The transparent 1px border moves onto the `.btn-danger`
+modifier, where the button element rule had been supplying it, and `a.btn-danger` now shares the
+ghost link's box rule.
+
+**No migration, and no fork has code to change.** A fork merges this and gains a workflow job, not
+a change to its app. The check is advisory until it is required, which is a repo setting GitHub
+does not inherit (`runbooks/CI.md` §2), and the job needs no configuring: it installs its own
+Chrome and runs against the Postgres service beside it.
+
+### Added
+
+- **A `Browser smoke` job** (`.github/workflows/ci.yml`) runs `bun run test:browser` on
+  `ubuntu-latest` against a `postgres:16` service with `PGDATA` in `/dev/shm`, beside `Tests` and
+  needing `Build`. `browser-actions/setup-chrome@v2` installs Chrome and pins the **stable**
+  channel — older releases of that action default to a Chromium nightly snapshot, free to break
+  between runs — and `BUN_CHROME_PATH` points at exactly that binary, so which browser runs doesn't
+  depend on a `$PATH` search or on what the runner image happens to ship.
+- **`runbooks/CI.md` §1a** covers the job and the flags it gives Chrome, and §2's required contexts
+  name four checks now. It also spells out the two ways this job can strand a PR: a new check is
+  not required until its name is in that list, and a required check that never reports blocks every
+  PR forever.
+- **`CLAUDE.md`, `README.md`, the `verifying-changes` skill** and the `TEST_PATHS` note in
+  `src/server/test-utils/run-tests.ts` all say where the smoke tests run, so "not in the suite" no
+  longer reads as "not in CI".
+
+### Fixed
+
+- **`a.btn-danger` draws the control box** (`src/client/base.css`). The 1px transparent border
+  moves from the button element rule onto the `.btn-danger` modifier, and `a.btn-danger` joins
+  `a.btn-ghost` on the shared box rule — so the /team Remove link is a 40px control like the Revoke
+  button beside it rather than text sitting against nothing.
+- **A hovered or focused danger link keeps the danger colour.** The global `a:hover, a:focus`
+  colour out-specified a lone `.btn-danger` rule, so the link turned indigo on interaction; the
+  state re-states `var(--color-danger)`.
+
+### Tests
+
+- **`scripts/browser-smoke.test.ts`** gains "a link styled as a button takes the button's box" and
+  "a hovered danger link keeps the danger colour", both comparing computed styles against the
+  matching `<button>` rather than asserting a literal — the only place a real stylesheet and a real
+  `:hover` can be checked at all.
+- **The suite runs on the Chrome backend as well as WebKit.** Chrome treats in-viewport as part of
+  "actionable", so the todo journey scrolls its target into view before clicking it; the login
+  redirect paints its flash before the page finishes loading, so a navigation is retried once on
+  `net::ERR_ABORTED`; and off macOS the Chrome backend launches with `--no-sandbox
+  --disable-dev-shm-usage`, because that Chrome's sandbox helper isn't root-owned and Ubuntu
+  restricts unprivileged user namespaces, so it exits before the first page without them.
+- **The /team phone check measures the layout viewport.** `scrollWidth` against `window.innerWidth`
+  only holds where scrollbars float over the page; the runner's Chrome draws classic ones, and
+  `scrollbar-gutter: stable` on `html` reserves a gutter, so a 390px window lays the page out 375px
+  wide and the check read the 15px scrollbar as a broken layout. It now compares `scrollWidth` with
+  `clientWidth` — the browser's own test for a page that scrolls sideways — and still asserts the
+  viewport is 390, so a pass still means the page fits a phone.
+
+## 5.2.0
+
+Form controls now share one box. Inputs, selects and buttons were each sized by their own
+padding, border and font, so a field, a select and a button placed in one row came out at three
+different heights (36, 38 and 33px on /team in Chromium), and Safari ignored a select's padding
+altogether and drew it at 23px. Pages patched the difference with `min-height` rules, one row at a
+time. The sizes now come from one set of `--control-*` tokens in `base.css`, and every control in
+a row is 40px in Chrome, Safari and Firefox without page rules.
+
+The /team tables also fit a phone. At 390px wide the Members and Pending invitations tables were
+wider than their cards, which made the whole page about 596px wide and scrolled sideways.
+
+**No migration, and nothing a fork must change to keep running.** A fork with its own per-page
+`select` styling will see `boundaries.test.ts` go red until that styling moves into `base.css`, and
+any page that relied on the old button height gets 40px buttons. Both are listed under Upgrade
+notes below.
+
+### Changed
+
+- **Form controls share one box** (`src/client/base.css`). New tokens `--control-border-width`,
+  `--control-padding-y`, `--control-padding-x`, `--control-line-height`, `--control-radius` and a
+  derived `--control-height` size inputs, selects and buttons. The line-height is an absolute 24px,
+  because inputs use 16px text and buttons 14px, and a relative line-height would make them
+  different heights again. Buttons now carry a transparent 1px border instead of `border: none`, so
+  a filled button is the same height as a bordered input.
+- **One select style.** `select` drops the native look and draws an SVG chevron at a fixed 12px
+  inset inside reserved right padding, so the chevron no longer drifts to the edge of a stretched
+  select. It is `flex: none` with `max-width: 100%` in rows. `[multiple]` and `[size]` list boxes
+  opt out, disabled selects use `cursor: default`, and in forced-colours mode the select goes back
+  to `appearance: auto` so the platform draws its arrow in system colours
+  (`runbooks/ACCESSIBILITY.md` notes the exception).
+- **Ghost links get the control box.** One `a.btn-ghost` rule in `base.css` makes a link styled as
+  a ghost button 40px, so the /team Remove and Cancel links line up with Save. It replaces the 32px
+  rules in `team.css` and the nav's own copy in `nav.css`.
+- **Compact buttons opt out.** The todos `.filter-btn` and `.delete-btn` set `line-height: normal`
+  and stay at 25px.
+- **`.claude/rules/client.md`** gains "Form controls share one box": don't restyle `select` per
+  page, use the base rule and the tokens.
+- **Dependencies:** `preact` 10 → 11, `preact-render-to-string` 6.7 → 6.8, `resend`,
+  `@biomejs/biome` and `@types/node`. Billet's own client code needed no changes for Preact 11.
+
+### Fixed
+
+- **The /team tables no longer scroll the page sideways on a phone** (`src/client/pages/team.css`,
+  `src/server/templates/team.tsx`). At `width <= 640px`, each `.team-table` row stacks as a
+  two-column grid: the email first, then the role form or badge, then the date and the action.
+  Long addresses wrap with `overflow-wrap: anywhere`, the header row is visually hidden, and the
+  date cells carry `data-label="Joined"` / `data-label="Invited"` so the date still says what it
+  is. Desktop is unchanged.
+
+### Tests
+
+- **`src/client/boundaries.test.ts` → "select is styled once, in base.css"** fails if any
+  `components/` or `pages/` stylesheet has a `select` rule.
+- **`scripts/browser-smoke.test.ts`** gains "an input, a select, a button and a ghost link in one
+  row line up", which checks equal heights and bottoms, the chevron's computed position, and that a
+  `select multiple` list box keeps no chevron; and "/team fits a phone screen without scrolling
+  sideways", which checks `scrollWidth` at 390×844. The smoke server now runs with
+  `TEAMS_ENABLED=true`.
+
+### Upgrade notes
+
+- **Per-page `select` rules fail `boundaries.test.ts`.** Search your `components/` and `pages/`
+  CSS for `select`, and move that styling into the tokens or the base `select` rule in `base.css`.
+- **Buttons are 40px.** They get a 1px transparent border and a fixed 24px line-height. A fork that
+  sized buttons by padding alone, or drew its own border, should check its buttons; a deliberately
+  compact button opts out with `line-height: normal` and its own padding.
+- **Inputs set `background-color`, not the `background` shorthand.** A fork that relied on the
+  shorthand to reset `background-image` on an input or textarea (to clear an icon, say) needs to
+  reset it explicitly.
+- **Selects no longer stretch in flex rows.** A fork that relied on that needs `width` or `flex`
+  on that select.
+- **Preact 11.** A fork that has written its own client components should read Preact's
+  [upgrade guide](https://preactjs.com/guide/v11/upgrade-guide) before merging.
+- **Screen readers on the stacked /team tables.** At 640px and below the tables are set to
+  `display: block`/`grid`, and some screen readers (historically older Safari with VoiceOver) drop
+  table semantics when that happens. The rows still read in order and the date is labelled.
+
+## 5.1.1
+
+The trailing-slash canonicaliser 308-redirected `//evil.example/` to `//evil.example` — a
+protocol-relative URL, which browsers resolve against the request's own scheme rather than treating
+it as a path, so the redirect left the site. Leading slashes now collapse to one alongside trailing
+ones, so the `Location` header always stays on-origin.
+
+**No migration, and no fork has code to change.**
+
+### Fixed
+
+- **Open redirect in `handleFallback`'s trailing-slash canonicaliser** (`src/server/utils/fallback.ts`)
+  — a request path with multiple leading slashes no longer produces a protocol-relative redirect
+  target.
+
 ## 5.1.0
 
 Billet ships Railway Infrastructure as Code. The six build and deploy settings — builder, build

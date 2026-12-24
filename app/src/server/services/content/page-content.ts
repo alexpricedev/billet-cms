@@ -215,8 +215,7 @@ export interface ValidatePageOptions {
 }
 
 export type ValidatePageResult =
-  | { ok: true; content: PageContent }
-  | { ok: false; issues: FieldIssue[] };
+  { ok: true; content: PageContent } | { ok: false; issues: FieldIssue[] };
 
 /**
  * Validate a page's blocks against the page type and the block schemas.

@@ -11,7 +11,7 @@ description: How to profile CPU, heap, and bundle size in this repo with Bun's m
 > and which tables were renamed to `cms_`. The techniques below still apply;
 > examples naming removed surfaces do not.
 
-Bun 1.4 can emit profiles as Markdown instead of the binary formats that need
+Bun can emit profiles as Markdown instead of the binary formats that need
 Chrome DevTools — which means you can read them directly. Always measure before
 rewriting for performance; this repo has already banked one decision that way
 (sync compression stays: 18–95µs per response at realistic page sizes, three
@@ -52,7 +52,7 @@ bun build ./src/client/main.ts ./src/client/cms-form.ts \
 ```
 
 The module graph and per-module byte counts, as Markdown. Mirror the exact
-flags from `build:client` in `package.json` and build to a scratch dir — never to `dist/assets`, which the dev server serves.
+flags from `scripts/build-assets.ts` and build to a scratch dir — never to `dist/assets`, which the dev server serves.
 
 ## Ground rules
 

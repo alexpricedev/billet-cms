@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { urlProblem, validateEnv } from "./env";
+import {
+  databaseTlsProblem,
+  PEPPER_MIN_LENGTH,
+  pepperProblem,
+  urlProblem,
+  validateEnv,
+} from "./env";
 
 const NODE_ENV = process.env.NODE_ENV;
 
@@ -40,6 +46,60 @@ describe("urlProblem", () => {
 
   test("names the key it was given, so the message points at the fix", () => {
     expect(urlProblem("SITE_URL", "nope")).toContain("SITE_URL");
+  });
+});
+
+describe("pepperProblem", () => {
+  test("accepts a generated pepper", () => {
+    expect(pepperProblem("a".repeat(64))).toBeNull();
+  });
+
+  test("accepts exactly the minimum length", () => {
+    expect(pepperProblem("a".repeat(PEPPER_MIN_LENGTH))).toBeNull();
+  });
+
+  test("rejects a short value and says how to fix it", () => {
+    const problem = pepperProblem("short");
+
+    expect(problem).toContain(`at least ${PEPPER_MIN_LENGTH} characters`);
+    expect(problem).toContain("generate:pepper");
+  });
+
+  test("rejects the .env.example placeholder by name", () => {
+    expect(pepperProblem("something-random")).toContain("placeholder");
+  });
+});
+
+describe("databaseTlsProblem", () => {
+  test("is silent for loopback, where nothing leaves the machine", () => {
+    expect(databaseTlsProblem("postgres://u:p@localhost:5432/app")).toBeNull();
+    expect(databaseTlsProblem("postgres://u:p@127.0.0.1/app")).toBeNull();
+    expect(databaseTlsProblem("postgres://u:p@[::1]/app")).toBeNull();
+  });
+
+  test("is silent for a unix socket, which has no host", () => {
+    expect(databaseTlsProblem("postgres:///app")).toBeNull();
+  });
+
+  test("is silent once sslmode is stated, whatever the value", () => {
+    expect(
+      databaseTlsProblem("postgres://u:p@db.internal/app?sslmode=verify-full"),
+    ).toBeNull();
+    // An explicit disable is a decision, not an oversight.
+    expect(
+      databaseTlsProblem("postgres://u:p@db.internal/app?sslmode=disable"),
+    ).toBeNull();
+  });
+
+  test("names the host when a remote URL has no sslmode", () => {
+    const problem = databaseTlsProblem("postgresql://u:p@db.internal:5432/app");
+
+    expect(problem).toContain("db.internal");
+    expect(problem).toContain("sslmode=verify-full");
+  });
+
+  test("leaves a malformed URL to the driver", () => {
+    expect(databaseTlsProblem("not a url")).toBeNull();
   });
 });
 
@@ -133,6 +193,28 @@ describe("validateEnv", () => {
           line.includes("absolute URL including the scheme"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("a weak CRYPTO_PEPPER", () => {
+  beforeEach(() => {
+    process.env.CRYPTO_PEPPER = "short";
+  });
+
+  test("refuses to boot in production", () => {
+    process.env.NODE_ENV = "production";
+    process.env.APP_URL = "https://cms.example.com";
+    process.env.SITE_APP_URL = "https://example.com";
+    delete process.env.SITE_URL;
+
+    const { code, errors } = runValidateEnv();
+
+    expect(code).toBe(1);
+    expect(errors.some((line) => line.includes("CRYPTO_PEPPER"))).toBe(true);
+  });
+
+  test("still boots outside it", () => {
+    expect(runValidateEnv().code).toBeNull();
   });
 });
 

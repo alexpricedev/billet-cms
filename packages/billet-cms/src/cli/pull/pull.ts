@@ -139,6 +139,9 @@ export const applyExport = async (
     await tx`DELETE FROM cms_files`;
 
     for (const media of document.media) {
+      // Bound as text and cast: an array is only safe to bind where the SQL
+      // itself says one is expected, and a guarded pool refuses it otherwise.
+      const variants = JSON.stringify(media.variants);
       await tx`
         INSERT INTO cms_media
           (id, object_key, content_type, byte_size, width, height, alt,
@@ -146,7 +149,7 @@ export const applyExport = async (
         VALUES (
           ${media.id}, ${media.objectKey}, ${media.contentType},
           ${media.byteSize}, ${media.width}, ${media.height}, ${media.alt},
-          ${media.focalX}, ${media.focalY}, ${media.variants},
+          ${media.focalX}, ${media.focalY}, ${variants}::text::jsonb,
           ${new Date(media.createdAt)}, ${new Date(media.updatedAt)}
         )
       `;

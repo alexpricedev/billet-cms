@@ -13,7 +13,7 @@
 import { randomBytes } from "node:crypto";
 import type { SQL } from "bun";
 import { db } from "../../services/database";
-import { jsonbValue, textArrayLiteral } from "../../utils/sql";
+import { jsonbValue } from "../../utils/sql";
 
 /** The clients' documented callbacks. Keep these exact. */
 const CLAUDE_CALLBACK_PATH = "/api/mcp/auth_callback";
@@ -218,7 +218,7 @@ export const registerClient = async (
     VALUES (
       ${clientId},
       ${clientName},
-      ${textArrayLiteral(redirectUris)}::text[],
+      ${redirectUris}::text[],
       ${jsonbValue(metadata)}
     )
     RETURNING client_id, client_name, redirect_uris, created_at

@@ -5,9 +5,9 @@ import { apiRoutes } from "./routes/api";
 import { appRoutes } from "./routes/app";
 import { mcpRoutes } from "./routes/mcp";
 import { initAssets, warnOnMissingDevBundles } from "./services/assets";
-import { startCleanupSweep } from "./services/cleanup";
 import { closeDatabase } from "./services/database";
-import { log } from "./services/logger";
+import { startJobs } from "./services/jobs";
+import { linksSupported, log, prettyLogs } from "./services/logger";
 import { validateEnv } from "./utils/env";
 import { render500 } from "./utils/errors";
 import { handleFallback } from "./utils/fallback";
@@ -18,6 +18,7 @@ import {
   withSecurityHeaders,
 } from "./utils/security-headers";
 import { registerShutdown } from "./utils/shutdown";
+import { startupLines } from "./utils/startup";
 
 validateEnv();
 await runMigrations();
@@ -29,9 +30,9 @@ await ensureIdentitiesView();
 await initAssets();
 await warnOnMissingDevBundles();
 
-// Not awaited: the first sweep runs alongside the first requests rather than
-// delaying the listen.
-const stopSweep = startCleanupSweep();
+// Not awaited: the boot runs (the cleanup sweep) go alongside the first
+// requests rather than delaying the listen.
+const stopJobs = startJobs();
 
 const server = Bun.serve({
   port: Number(process.env.PORT),
@@ -63,7 +64,10 @@ const server = Bun.serve({
     try {
       return withSecurityHeaders(render500());
     } catch {
-      return new Response("Internal Server Error", { status: 500 });
+      return new Response("Internal Server Error", {
+        status: 500,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     }
   },
 });
@@ -72,6 +76,18 @@ const server = Bun.serve({
 // requestIP, which only exists on the server instance.
 setIpSource(server);
 
-registerShutdown({ stopSweep, server, db: { close: closeDatabase } });
+registerShutdown({ stopJobs, server, db: { close: closeDatabase } });
 
-log.info("server", `Listening on port ${server.port}`);
+// Number(PORT) only when Bun reports no port, which it does for a unix socket.
+const pretty = prettyLogs();
+for (const line of startupLines({
+  port: server.port ?? Number(process.env.PORT),
+  pretty,
+  links: linksSupported(),
+})) {
+  if (pretty) {
+    log.line(line);
+  } else {
+    log.info("server", line);
+  }
+}

@@ -30,11 +30,7 @@ export const CSRF_GRACE_WINDOWS = 8;
  * recover from by re-issuing a token.
  */
 export type CsrfTokenStatus =
-  | "valid"
-  | "expired"
-  | "session-expired"
-  | "invalid"
-  | "rate-limited";
+  "valid" | "expired" | "session-expired" | "invalid" | "rate-limited";
 
 // Rate limiting - simple in-memory counter for failed attempts
 const failureCounters = new Map<string, { count: number; resetAt: number }>();

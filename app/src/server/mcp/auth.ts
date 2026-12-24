@@ -86,8 +86,7 @@ const resolveDevActor = async (): Promise<McpActor | null> => {
 };
 
 export type McpAuthResult =
-  | { ok: true; authInfo: AuthInfo }
-  | { ok: false; response: Response };
+  { ok: true; authInfo: AuthInfo } | { ok: false; response: Response };
 
 /**
  * The 401 every unauthenticated or invalid request gets.

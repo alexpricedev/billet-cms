@@ -49,9 +49,7 @@ export const listSlots = async (): Promise<SlotRecord[]> => {
 };
 
 export type SlotState =
-  | { kind: "live" }
-  | { kind: "draft"; since: Date }
-  | { kind: "never" };
+  { kind: "live" } | { kind: "draft"; since: Date } | { kind: "never" };
 
 interface SlotStateRow {
   id: string;

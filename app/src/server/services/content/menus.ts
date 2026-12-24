@@ -198,8 +198,7 @@ const dropBlankLabels = (items: unknown): unknown => {
 };
 
 export type MenuCheck =
-  | { ok: true; content: MenuContent }
-  | { ok: false; issues: FieldIssue[] };
+  { ok: true; content: MenuContent } | { ok: false; issues: FieldIssue[] };
 
 /**
  * Check a menu's content against its declared depth and item cap.
@@ -485,8 +484,7 @@ export const listMenuHistory = async (
 };
 
 export type RestoreMenuResult =
-  | { ok: true; revision: RevisionRecord }
-  | { ok: false; reason: "not-found" };
+  { ok: true; revision: RevisionRecord } | { ok: false; reason: "not-found" };
 
 /**
  * Restore an old menu revision by copying it into a new draft. Making the copy

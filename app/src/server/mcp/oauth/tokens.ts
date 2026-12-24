@@ -300,8 +300,7 @@ export type ExchangeFailure = {
 };
 
 export type ExchangeCodeResult =
-  | { ok: true; grant: McpGrantRecord; tokens: TokenPair }
-  | ExchangeFailure;
+  { ok: true; grant: McpGrantRecord; tokens: TokenPair } | ExchangeFailure;
 
 interface CodeRow extends GrantRow {
   token_id: string;
@@ -416,8 +415,7 @@ export const exchangeAuthorizationCode = async (input: {
   });
 
 export type RefreshResult =
-  | { ok: true; grant: McpGrantRecord; tokens: TokenPair }
-  | ExchangeFailure;
+  { ok: true; grant: McpGrantRecord; tokens: TokenPair } | ExchangeFailure;
 
 /**
  * Rotate a refresh token, revoking the grant when a spent one comes back.

@@ -7,7 +7,7 @@
 # through `workspace:*`. Published by .github/workflows/image.yml.
 
 # Keep the tag in step with .bun-version.
-ARG BUN_VERSION=1.4.0
+ARG BUN_VERSION=1.5.0
 
 FROM oven/bun:${BUN_VERSION} AS build
 WORKDIR /repo

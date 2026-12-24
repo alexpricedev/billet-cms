@@ -33,9 +33,11 @@ reference them by name in §2.
 `oven-sh/setup-bun` installs the latest release, which means the toolchain under
 CI changes on Bun's release schedule rather than on a commit — and this app is
 built on `Bun.SQL`, `Bun.password`, and Bun's CSS bundler, so a build can go red
-with nothing in the diff to explain it. `.bun-version` and the `engines.bun`
-floor in `package.json` are the same number; bump both together, in a commit
-whose CI run is the evidence the new version works.
+with nothing in the diff to explain it. `.bun-version`, the
+`BUN_VERSION` in the root `Dockerfile` and the `engines.bun` floor in
+`app/package.json` are the same number; bump them together, in a commit whose CI
+run is the evidence the new version works. (`packages/billet-cms` keeps its own,
+lower floor: that one is about the sites that install it.)
 
 > **The `Tests` job env is deliberately generic** — `APP_NAME: CI Test`, with
 > `POSTGRES_DB` / `DATABASE_URL` on `ci-test` — so a fork inherits nothing it has
@@ -127,7 +129,12 @@ either wait for the parent or decide the exposure is acceptable and record why.
 
 Dependabot ([`.github/dependabot.yml`](../.github/dependabot.yml)) opens the
 routine bumps — one grouped PR a week for dependencies, one for pinned Action
-versions — so the audit is the backstop, not the mechanism.
+versions — so the audit is the backstop, not the mechanism. Actions are pinned to
+a commit SHA with the version in a comment, because a tag can be moved.
+
+**New versions wait three days.** `minimumReleaseAge` in `bunfig.toml` refuses a
+package version published more recently than that, and Dependabot's `cooldown`
+matches it: a hijacked package is usually pulled within a day or two.
 
 Before merging a Dependabot PR (or any bump you didn't author), `bun pm diff
 <pkg>@<old> <pkg>@<new>` prints what actually changed between the two published

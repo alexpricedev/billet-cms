@@ -255,16 +255,10 @@ export const placeIssues = (
 };
 
 export type RowActionKind =
-  | "add"
-  | "remove"
-  | "up"
-  | "down"
-  | "indent"
-  | "outdent";
+  "add" | "remove" | "up" | "down" | "indent" | "outdent";
 
 export type RowAction =
-  | { kind: RowActionKind; row: number }
-  | { kind: "append" };
+  { kind: RowActionKind; row: number } | { kind: "append" };
 
 const ACTIONS: readonly RowActionKind[] = [
   "add",

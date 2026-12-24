@@ -27,6 +27,7 @@
  */
 
 import { SQL } from "bun";
+import { isWorkerDatabase, slugFault } from "./workspace-names";
 
 const DEV_ENV = ".env";
 const TEST_ENV = ".env.test";
@@ -145,11 +146,6 @@ async function provision(): Promise<void> {
   }
 
   const slug = slugify(workspace);
-  if (!slug) {
-    throw new Error(
-      `workspace name "${workspace}" has no usable characters for a database name`,
-    );
-  }
 
   // The root checkout's env files are the template. Deriving the base name from
   // *this* workspace's files instead would compound the suffix on a re-run.
@@ -170,8 +166,13 @@ async function provision(): Promise<void> {
   // workspace test database is not derived from the dev one, which would name
   // it `billet_cms-<workspace>-test` and lose the `_test` convention.
   const base = databaseName(rootDevUrl);
+  const testBase = databaseName(rootTestUrl);
+  const fault = slugFault([base, testBase], slug);
+  if (fault) {
+    throw new Error(`can't use the workspace name "${workspace}": ${fault}`);
+  }
   const devDb = `${base}-${slug}`;
-  const testDb = `${databaseName(rootTestUrl)}-${slug}`;
+  const testDb = `${testBase}-${slug}`;
   if (devDb === testDb) {
     throw new Error(
       `dev and test databases would both be "${devDb}" — .env and .env.test name the same database`,
@@ -274,8 +275,10 @@ async function destroy(): Promise<void> {
       names.push(name);
       const workers =
         await admin`SELECT datname FROM pg_database WHERE datname LIKE ${`${name}-w%`}`;
-      for (const row of workers as { datname: string }[]) {
-        names.push(row.datname);
+      // LIKE is only the first cut: it also matches the databases of a
+      // workspace called `<this one>-widget`.
+      for (const { datname } of workers as { datname: string }[]) {
+        if (isWorkerDatabase(datname, name)) names.push(datname);
       }
     }
 

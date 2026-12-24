@@ -90,8 +90,7 @@ export const MAX_PAGE_TITLE_LENGTH = 200;
 export const MAX_SEO_DESCRIPTION_LENGTH = 320;
 
 export type UrlResult =
-  | { ok: true; url: string }
-  | { ok: false; message: string };
+  { ok: true; url: string } | { ok: false; message: string };
 
 /** True for a C0/C1 control character, which a path must never carry. */
 const hasControlCharacters = (value: string): boolean => {
@@ -308,8 +307,7 @@ const pageTypeIssue = async (
     : null;
 
 export type PageResult =
-  | { ok: true; page: PageRecord }
-  | { ok: false; issues: FieldSettingIssue[] };
+  { ok: true; page: PageRecord } | { ok: false; issues: FieldSettingIssue[] };
 
 export const listPages = async (): Promise<PageRecord[]> => {
   const rows = (await db`
@@ -322,9 +320,7 @@ export const listPages = async (): Promise<PageRecord[]> => {
 };
 
 export type PageState =
-  | { kind: "live" }
-  | { kind: "draft"; since: Date }
-  | { kind: "never" };
+  { kind: "live" } | { kind: "draft"; since: Date } | { kind: "never" };
 
 interface PageStateRow {
   id: string;

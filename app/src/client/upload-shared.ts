@@ -27,8 +27,7 @@ export interface MediaOption {
 }
 
 export type UploadResult =
-  | { ok: true; option: MediaOption }
-  | { ok: false; message: string };
+  { ok: true; option: MediaOption } | { ok: false; message: string };
 
 export const isOption = (value: unknown): value is MediaOption => {
   if (typeof value !== "object" || value === null) return false;
