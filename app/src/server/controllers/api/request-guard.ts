@@ -97,8 +97,7 @@ export const readJsonBody = async (
 };
 
 export type IdResult =
-  | { ok: true; id: number }
-  | { ok: false; response: Response };
+  { ok: true; id: number } | { ok: false; response: Response };
 
 // Every id column in the schema is a `serial`, i.e. a Postgres int4. A larger
 // number is not an id that could ever exist, and passing one through would make

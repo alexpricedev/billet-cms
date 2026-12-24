@@ -450,8 +450,7 @@ export const boolean = <O extends FieldOptions = DefaultOptions>(
 
 /** A select choice as declared: a bare value, or a value with its own label. */
 export type SelectChoice<V extends string = string> =
-  | V
-  | { readonly value: V; readonly label: string };
+  V | { readonly value: V; readonly label: string };
 
 export interface SelectOptions<V extends string = string> extends FieldOptions {
   /** The fixed set of choices, in the order the editor sees them. */

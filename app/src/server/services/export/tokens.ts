@@ -130,8 +130,7 @@ export interface CreatedExportToken {
  * because the raw value the first response showed is otherwise lost.
  */
 export type CreateExportTokenResult =
-  | CreatedExportToken
-  | { ok: false; reason: "nonce-missing" | "nonce-used" };
+  CreatedExportToken | { ok: false; reason: "nonce-missing" | "nonce-used" };
 
 /**
  * Whether an insert failed because the create nonce is already spent.
@@ -214,8 +213,7 @@ export const createExportToken = async (input: {
 };
 
 export type RevokeExportTokenResult =
-  | { ok: true; token: ExportTokenRecord }
-  | { ok: false; reason: "not-found" };
+  { ok: true; token: ExportTokenRecord } | { ok: false; reason: "not-found" };
 
 /**
  * Revoke a token. Retires it by setting `revoked_at`, never deleting the row,

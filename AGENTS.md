@@ -2,7 +2,7 @@
 
 Billet CMS, a headless CMS for Billet sites. It is a Bun workspace:
 
-- `app/` — the CMS service. A fork of Billet v5.1.0 that runs on `cms.<domain>`
+- `app/` — the CMS service. A fork of Billet (ported up to v8.0.1) that runs on `cms.<domain>`
   and shares the site's Postgres database.
 - `packages/billet-cms` — the block plugin sites install and the contract both
   sides share (`./contract`).
@@ -311,7 +311,8 @@ repo. This file is only the invariants.
 
 ## Porting Billet upgrades
 
-`app/` was landed as Billet v5.1.0 verbatim and then stripped and renamed.
+`app/` was landed as Billet v5.1.0 verbatim and then stripped and renamed, and
+has since been ported to v8.0.1.
 `app/.billet-version` records which upstream release the tree came from — never
 rename, strip or delete it, and bump it only when porting an upstream release
 (D9).
@@ -337,6 +338,25 @@ never needed, and nothing links to it. `components/form-field.tsx`,
 `utils/form-action.ts`, `utils/form-data.ts` and `form-field.css` stay even
 though nothing imports them: they are unused upstream helpers kept so a future
 port diffs cleanly, not part of the demo page.
+
+**Not taken from v6 to v8.** The v6 design system came *from* this CMS, so in
+`src/client/*.css` and the shared components (`flash`, `page-header`, `nav`) the
+fork's version wins; take only a real bug fix. The CMS keeps its own server-side
+theme (`cms_user_preferences`), so upstream's theme toggle, `THEME_INIT_SCRIPT`
+and its CSP hash are out, and `script-src` stays `'self'`. Also out: dev sign-in
+links (`dev-login`), `next-path`, upstream's fixtures and personas, `DESIGN.md` /
+`REVIEW.md` / `HEADLESS.md` (the root has its own), the git hooks, the `ws`
+worktree commands, the rule that only `base.css` may style a `select`, and the
+removal of `app/.railway`, which this fork still deploys with. `migrate.ts` stays
+the fork's: every pending migration in one advisory-locked transaction, where
+upstream has one transaction each. `services/bundles.ts` and `services/jobs.ts`
+are upstream's modules with the CMS's own entries in the lists.
+
+**Never change the session cookie name.** `SESSION_COOKIE_NAME` defaults to
+`cms_session` in every environment (`services/sessions.ts`). Upstream has used
+`__Host-session_id` in production as of v8 and warns at boot about a name
+without the prefix; take neither. Renaming the cookie signs every editor out on
+deploy. Upstream's tests and docs for it stay out too.
 
 **Moved to the repository root.** `scripts/workspace.ts` and
 `.conductor/settings.toml` arrived inside `app/` with the upstream copy and are

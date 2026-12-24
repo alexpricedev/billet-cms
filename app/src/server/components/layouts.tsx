@@ -1,6 +1,7 @@
 import type { ComponentChildren } from "preact";
 
 import { getAssetUrl } from "../services/assets";
+import { layoutBundles } from "../services/bundles";
 import type { Theme } from "../services/preferences";
 import {
   absolute,
@@ -105,7 +106,13 @@ function HeadMeta({
         href="/favicon-16x16.png"
       />
       <link rel="manifest" href="/site.webmanifest" />
-      <link rel="stylesheet" href={getAssetUrl("/assets/main.css")} />
+      {layoutBundles("css").map(({ name }) => (
+        <link
+          key={name}
+          rel="stylesheet"
+          href={getAssetUrl(`/assets/${name}`)}
+        />
+      ))}
     </>
   );
 }
@@ -185,7 +192,13 @@ export function Layout({
         {/* Signed in, every pixel of height goes to the editor, so the footer
             is left off every screen but Account; signed out it always shows. */}
         {(!user || name === "account") && <SiteFooter />}
-        <script type="module" src={getAssetUrl("/assets/main.js")} />
+        {layoutBundles("js").map(({ name }) => (
+          <script
+            key={name}
+            type="module"
+            src={getAssetUrl(`/assets/${name}`)}
+          />
+        ))}
       </body>
     </html>
   );

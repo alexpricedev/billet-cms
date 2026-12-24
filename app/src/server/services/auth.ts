@@ -85,8 +85,8 @@ export const regenerateSession = async (
  * Not a correctness measure — every read filters `expires_at` — but it keeps
  * spent handoff tokens and guest sessions from accumulating.
  *
- * Called on a timer by `startCleanupSweep`; safe to run concurrently with
- * anything, and safe to run twice.
+ * Called hourly by the cleanup sweep in `services/jobs.ts`; safe to run
+ * concurrently with anything, and safe to run twice.
  */
 export const cleanupExpired = async (): Promise<void> => {
   await db`

@@ -672,8 +672,7 @@ export const sidebarLink = (
 
 /** How a collection is ordered by default, as declared. */
 export type CollectionOrderOption =
-  | "manual"
-  | { field: string; direction?: "asc" | "desc" };
+  "manual" | { field: string; direction?: "asc" | "desc" };
 
 export interface CollectionOptions<F extends BlockFields> {
   /** The human name the CMS shows ("FAQs"). Defaults to the humanised name. */

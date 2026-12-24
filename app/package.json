@@ -4,17 +4,17 @@
   "version": "0.0.0",
   "private": true,
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "build": "bun run build:client && bun run build:css",
-    "build:client": "bun build ./src/client/main.ts ./src/client/cms-form.ts ./src/client/image-picker.ts ./src/client/media-upload.ts --outdir ./dist/assets --minify",
-    "build:css": "bun build ./src/client/style.css --outdir ./dist/assets --entry-naming main.css --minify",
-    "start": "bun --no-env-file run src/server/main.ts",
+    "build:client": "bun run scripts/build-assets.ts --kind=js",
+    "build:css": "bun run scripts/build-assets.ts --kind=css",
+    "start": "bun --no-env-file --disallow-code-generation-from-strings run src/server/main.ts",
     "dev": "bun run build && bun run --parallel --no-orphans dev:client dev:server dev:css",
-    "dev:client": "bun --watch build ./src/client/main.ts ./src/client/cms-form.ts ./src/client/image-picker.ts ./src/client/media-upload.ts --outdir ./dist/assets",
+    "dev:client": "bun run scripts/build-assets.ts --kind=js --watch",
     "dev:server": "bun --watch run src/server/main.ts",
-    "dev:css": "bun build ./src/client/style.css --outdir ./dist/assets --entry-naming main.css --watch",
+    "dev:css": "bun run scripts/build-assets.ts --kind=css --watch",
     "test": "NODE_ENV=test bun run src/server/test-utils/run-tests.ts",
     "test:coverage": "NODE_ENV=test bun run src/server/database/cli.ts up && NODE_ENV=test bun test --isolate src",
     "test:setup": "NODE_ENV=test bun run src/server/test-utils/bootstrap.ts",
@@ -26,7 +26,7 @@
     "bench": "bun run scripts/benchmark.ts",
     "lint": "biome check src",
     "lint:write": "biome check src --write",
-    "typecheck": "bun --bun tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "check": "bun run lint && bun run typecheck",
     "audit": "bun audit --audit-level=high",
     "generate:pepper": "bun -e \"console.log(require('crypto').randomBytes(32).toString('hex'))\"",
@@ -35,22 +35,21 @@
     "migrate:create": "bun run src/server/database/cli.ts create"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@happy-dom/global-registrator": "^21.0.4",
-    "@types/bun": "1.4.5",
-    "@types/node": "^26.6.12",
-    "happy-dom": "^21.0.4",
-    "railway": "^3.22.0",
-    "typescript": "^7.0.2"
+    "@biomejs/biome": "2.6.11",
+    "@happy-dom/global-registrator": "21.0.4",
+    "@types/bun": "1.5.0",
+    "@types/node": "26.6.12",
+    "happy-dom": "21.0.4",
+    "railway": "3.26.0"
   },
   "dependencies": {
     "@alexpricedev/billet-cms": "workspace:*",
-    "@alexpricedev/billet-dialog": "^0.4.1",
-    "@alexpricedev/billet-storage": "^0.1.0",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "preact": "^11.3.0",
-    "preact-render-to-string": "^6.8.4",
+    "@alexpricedev/billet-dialog": "0.4.1",
+    "@alexpricedev/billet-storage": "0.1.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "preact": "11.3.0",
+    "preact-render-to-string": "6.8.4",
     "sharp": "0.35.6",
-    "zod": "^4.6.7"
+    "zod": "4.6.7"
   }
 }

@@ -35,9 +35,17 @@ what you're adding:
 Both end the same way: add the co-located test (see the `writing-tests` skill) and run
 `bun run check` and `bun run test` (see `verifying-changes`).
 
+## Client bundles
+
+A page's client code goes in the existing `main.js` bundle (`src/client/`). A separate bundle —
+something only some pages load, or a package's browser code — is one entry in `BUNDLES`
+(`src/server/services/bundles.ts`): its `source`, its output `name`, and an `inLayout` check if the
+layouts should render its tag. That one entry is what the build, the dev watchers, serving,
+fingerprinting and the layouts read; don't add a `bun build` to `package.json`.
+
 ## Migrations
 
 New tables go in `src/server/database/migrations/` as `NNN_snake_case.ts`. Create one with
 `bun run migrate:create`. They apply automatically on server start and at the top of the test
-run — a failed migration means the server won't boot. Add any new table to `cleanupTestData` in
+run — a failed migration means the server won't boot. Every pending migration runs in one transaction, so a failure leaves nothing behind; a statement Postgres refuses inside a transaction (`CREATE INDEX CONCURRENTLY`, `VACUUM`) can't go in a migration. Add any new table to `cleanupTestData` in
 `src/server/test-utils/helpers.ts` or tests will bleed into each other.

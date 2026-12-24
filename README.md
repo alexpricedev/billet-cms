@@ -14,7 +14,7 @@ Three things live here:
 
 | Path | What it is |
 |---|---|
-| `app/` | The CMS service — its own web app on `cms.<domain>`, connected to the site's Postgres. A fork of Billet v5.1.0. |
+| `app/` | The CMS service — its own web app on `cms.<domain>`, connected to the site's Postgres. A fork of Billet, ported up to v8.0.1. |
 | `packages/billet-cms` | `@alexpricedev/billet-cms`, the block plugin sites install. Holds the field vocabulary, the site-side read helpers and the contract both sides share. |
 | `e2e/` | A small Bun site (also the sandbox's Northwind Studio) and the end-to-end suite that proves the whole thing works. |
 | `fixtures/`, `scripts/` | The fixture data, loader and sandbox commands. See `runbooks/SANDBOX.md`. |

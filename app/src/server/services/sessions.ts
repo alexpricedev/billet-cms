@@ -27,6 +27,21 @@ export interface SessionContext {
 const GUEST_EXPIRY_MS = 24 * 60 * 60 * 1000;
 const AUTH_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
 
+// A signed-in session also ends after this long with no request. The absolute
+// limit above bounds how long a stolen cookie works for someone who keeps
+// using it; this bounds how long one works for someone who found it on a
+// device its owner put down. Every authenticated request touches
+// `last_activity_at` (renewSession, from the auth middleware), so anyone
+// still using the CMS never sees it. Guest sessions are exempt: they last a
+// day in total and carry no account.
+export const AUTH_IDLE_MS = 14 * 24 * 60 * 60 * 1000;
+
+const idleCutoff = (): string =>
+  new Date(Date.now() - AUTH_IDLE_MS).toISOString();
+
+// The same name in every environment. Upstream Billet defaults to a `__Host-`
+// name in production; the CMS deliberately doesn't, because renaming the cookie
+// signs every editor out. See "Porting Billet upgrades" in AGENTS.md.
 export const SESSION_COOKIE_NAME =
   process.env.SESSION_COOKIE_NAME ?? "cms_session";
 export const SESSION_COOKIE_OPTIONS = {
@@ -141,6 +156,7 @@ export const getSessionContextFromDB = async (
       FROM cms_sessions
       WHERE id_hash = ${sessionIdHash}
         AND expires_at > CURRENT_TIMESTAMP
+        AND (session_type <> 'authenticated' OR last_activity_at > ${idleCutoff()})
     `;
 
     if (result.length === 0) return null;
@@ -216,6 +232,7 @@ export const renewSession = async (rawSessionId: string): Promise<boolean> => {
       SET last_activity_at = CURRENT_TIMESTAMP
       WHERE id_hash = ${sessionIdHash}
         AND expires_at > CURRENT_TIMESTAMP
+        AND last_activity_at > ${idleCutoff()}
     `;
 
     return hasAffectedRows(result as DatabaseMutationResult);

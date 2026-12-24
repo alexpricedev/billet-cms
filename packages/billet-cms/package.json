@@ -51,7 +51,7 @@
   "scripts": {
     "lint": "biome check src",
     "lint:write": "biome check src --write",
-    "typecheck": "bun --bun tsc --noEmit",
+    "typecheck": "bun check --no-script",
     "test": "bun test src",
     "check": "bun run lint && bun run typecheck"
   },
@@ -59,9 +59,8 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/bun": "1.4.5",
-    "typescript": "^7.0.2",
-    "zod": "^4.6.7"
+    "@biomejs/biome": "2.6.11",
+    "@types/bun": "1.5.0",
+    "zod": "4.6.7"
   }
 }

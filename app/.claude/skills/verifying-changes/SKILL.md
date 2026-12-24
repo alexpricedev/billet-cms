@@ -17,7 +17,7 @@ raw `bun` commands do not.
 ## The two commands
 
 ```bash
-bun run check    # biome lint + tsc --noEmit
+bun run check    # biome lint + bun check (types)
 bun run test     # migrations, then every *.test.ts / *.test.tsx file
 ```
 
@@ -56,7 +56,7 @@ the database.
    first test in a file carries its temp database's migrations, and one worker per core can push that
    past Bun's 5s default.
 4. Writes per-file durations to `.timings.json` (`--update-timings`) and prints the ten slowest.
-5. Runs the files across worker processes (`--parallel`, one per core), each with its own database
+5. Runs the files across worker processes (`--parallel`, one per core, fewer when the Postgres server is short of connections), each with its own database
    — created and migrated before the run. `TEST_WORKERS=1` runs serially in one process, which is
    worth doing when a failure needs a readable, ordered log rather than four interleaved ones.
 

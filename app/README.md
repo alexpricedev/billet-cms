@@ -45,7 +45,7 @@ commented list.
 | Variable | What |
 |---|---|
 | `DATABASE_URL` | The shared Postgres — the same database the site uses. |
-| `CRYPTO_PEPPER` | Secret key for session and CSRF tokens. |
+| `CRYPTO_PEPPER` | Secret key for session and CSRF tokens. At least 32 characters: production refuses to boot on less. |
 | `APP_URL` | The CMS's own origin, including the port. CSRF origin validation compares the request `Origin` against it exactly. |
 | `SITE_APP_URL` | The site's own Billet app, where sign-in happens. Required: the CMS cannot sign anyone in without it. |
 | `APP_NAME` | Display name. |

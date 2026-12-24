@@ -112,8 +112,9 @@ makes the mock take effect. Don't tidy it.
 `bun run test` runs `src/server/test-utils/run-tests.ts` for the two things `bun test` won't do
 itself: apply migrations first, and set `NODE_ENV=test` (Bun picks its `.env` file from it before
 any preload runs). Isolation is `bun test --isolate`'s job — fresh globals and module registries
-per file, one shared transpile cache — and `--parallel` runs one worker per core, each with its
-own database derived from `BUN_TEST_WORKER_ID` (slot 1 keeps the base name, so single-worker runs
+per file, one shared transpile cache — and `--parallel` runs one worker per core (fewer when other
+suites on the same Postgres have taken its connections, `worker-budget.ts`), each with its own
+database derived from `BUN_TEST_WORKER_ID` (slot 1 keeps the base name, so single-worker runs
 and `test:file` use the database they always did). `TEST_WORKERS=1` when a failure needs a
 readable, ordered log. Full mechanics: the `verifying-changes` skill.
 
@@ -152,13 +153,12 @@ connections.
 ### The pool is guarded, and it is the only tag
 
 `db` from `src/server/services/database.ts` is the single tag every query in the codebase uses, and
-it is a guarded `Proxy` over the pool — an array or an undeclared plain object bound as a parameter
-throws at the call site, in production as much as in tests. It has to be a throw: an array arrives
-as `"a,b"` and an object as `"[object Object]"`, both legal SQL with no error at any layer. Write
-`inList`, `textArrayLiteral` or `jsonbValue` from `src/server/utils/sql.ts` instead, and
-`expectQueryToReject` from `test-utils/helpers.ts` when asserting a query fails — `.rejects` on a
-tagged template hangs rather than failing. `src/server/database/driver-safety.test.ts` fails the
-suite on the ones the guard can't see. Detail and reasoning: `.claude/rules/database.md`.
+it is a guarded `Proxy` over the pool, its transactions included — an array bound where the SQL
+doesn't say array throws at the call site, in production as much as in tests. It has to be a throw:
+where Postgres expects text the array arrives as `"a,b"`, legal SQL with no error at any layer.
+Write `= ANY(${ids})`, `${tags}::text[]`, or `inList` / `jsonbValue` from `src/server/utils/sql.ts`,
+and `expectQueryToReject` from `test-utils/helpers.ts` when asserting a query fails.
+`src/server/database/driver-safety.test.ts` fails the suite on the ones the guard can't see. Detail and reasoning: `.claude/rules/database.md`.
 
 ### One preload sets the test environment
 
@@ -275,7 +275,7 @@ the whole file into memory, answers an empty read with a 503 + `Retry-After`, an
 throughout — so a mid-rebuild request costs one reload, never a cached blank.
 
 A bundle that is *absent* rather than empty gets the same 503, not a 404: `handleFallback` checks
-the name against `BUNDLE_FILENAMES` (`src/server/services/assets.ts`), so `/assets/main.css` with
+the name against the `BUNDLES` list (`src/server/services/bundles.ts`), so `/assets/main.css` with
 no build behind it reads as build state the next `bun run build` fixes, while `/assets/typo.js`
 stays a 404. `warnOnMissingDevBundles()` says the same thing at boot, and `bun run dev` builds once
 before starting the watchers.

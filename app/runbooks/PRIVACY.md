@@ -228,8 +228,8 @@ keep it out of logs. Billet's request path already logs no PII — preserve that
 - **Redact secrets and personal data** before logging; separate identifiers from
   behavioural data; set and enforce retention windows on anything you do store.
 - **Expired rows are swept hourly**, not left to accumulate.
-  [`services/cleanup.ts`](../src/server/services/cleanup.ts) starts a timer from
-  `main.ts` that deletes expired `cms_user_tokens`, `cms_handoff_tokens`,
+  [`services/jobs.ts`](../src/server/services/jobs.ts) schedules the sweep in
+  [`services/cleanup.ts`](../src/server/services/cleanup.ts), which deletes expired `cms_user_tokens`, `cms_handoff_tokens`,
   `cms_preview_tokens` and `cms_sessions` rows. Nothing reads an expired row
   either way (every query filters `expires_at`), so this is purely a retention
   measure: a spent handoff or preview token keeps a live-looking hash until the

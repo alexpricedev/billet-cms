@@ -394,8 +394,7 @@ export const listSlotHistory = async (
 };
 
 export type RestoreSlotResult =
-  | { ok: true; revision: RevisionRecord }
-  | { ok: false; reason: "not-found" };
+  { ok: true; revision: RevisionRecord } | { ok: false; reason: "not-found" };
 
 export interface RestoreSlotInput {
   slotId: string;

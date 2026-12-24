@@ -42,11 +42,7 @@ export interface RichTextHardBreak {
 export type RichTextInline = RichTextText | RichTextHardBreak;
 
 export type RichTextNodeType =
-  | "paragraph"
-  | "heading"
-  | "bulletList"
-  | "orderedList"
-  | "listItem";
+  "paragraph" | "heading" | "bulletList" | "orderedList" | "listItem";
 
 export interface RichTextNode {
   type: RichTextNodeType;

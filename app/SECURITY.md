@@ -107,7 +107,8 @@ CSRF protection applies to: POST, PUT, PATCH, DELETE
 
 ## Additional Security
 
-- **Session Management**: HMAC-protected IDs, secure cookies, 30-day expiration.
+- **Session Management**: HMAC-protected IDs, secure cookies, 30-day expiration,
+  or 14 days with no request.
   A session stores the site user's id and re-reads `cms_identities` on every
   request, so a site that removes an account ends the session at the next
   request. There is no CMS account to provision or reset.

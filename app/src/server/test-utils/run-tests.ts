@@ -20,12 +20,16 @@
 
 import { cpus } from "node:os";
 import { SQL } from "bun";
+import { CONNECTIONS_PER_WORKER, reserveWorkers } from "./worker-budget";
 import {
   quoteIdent,
   withDatabase,
   workerDatabaseName,
   workerSlots,
 } from "./worker-database";
+
+// `services/database.ts`'s pool cap, which every `cli.ts` process opens.
+const MIGRATION_POOL_MAX = 10;
 
 const TIMINGS_FILE = process.env.TEST_TIMINGS_FILE ?? ".timings.json";
 
@@ -61,20 +65,35 @@ const SLOWEST_TO_REPORT = 10;
 // never matches inside a dot-directory.
 const TEST_PATHS = ["src", "./.railway/railway.test.ts"];
 
-// One worker per core by default. `TEST_WORKERS=1` runs the suite in a single
-// process — no extra databases, no parallelism — which is the right setting when
-// a failure needs a readable, ordered log.
-const WORKERS = Math.max(
-  1,
-  Number.parseInt(process.env.TEST_WORKERS ?? String(cpus().length), 10) || 1,
-);
-
 const baseUrl = process.env.DATABASE_URL;
 if (!baseUrl) {
   console.error(
     "DATABASE_URL is required for tests — set it in .env.test (see .env.example)",
   );
   process.exit(1);
+}
+
+// One worker per core by default, fewer when the Postgres server hasn't the
+// connections for that many: suites running in other worktrees share it, and a
+// run that overcommits fails with `too many clients` in whichever file was
+// connecting (see worker-budget.ts). `TEST_WORKERS=1` runs the suite in a single
+// process — no extra databases, no parallelism — which is the right setting when
+// a failure needs a readable, ordered log. An explicit TEST_WORKERS is used as
+// given, and still reserved so a run started alongside it leaves it room.
+const requestedWorkers = process.env.TEST_WORKERS
+  ? Math.max(1, Number.parseInt(process.env.TEST_WORKERS, 10) || 1)
+  : undefined;
+const cores = cpus().length;
+const reservation = await reserveWorkers(baseUrl, cores, requestedWorkers);
+const WORKERS = reservation.workers;
+if (requestedWorkers === undefined && WORKERS < cores) {
+  const { maxConnections, inUse, othersWorkers } = reservation.budget;
+  console.log(
+    `[test] ${WORKERS} workers, not ${cores}: ${inUse} of ${maxConnections} connections in use` +
+      (othersWorkers > 0
+        ? `, ${othersWorkers} workers reserved by other runs`
+        : ""),
+  );
 }
 
 /**
@@ -109,26 +128,36 @@ const migrateAll = async (): Promise<void> => {
     }
   }
 
-  // In parallel: N migration processes rather than N sequential ones, since
-  // after the first run they all no-op and the cost is process startup.
-  const results = await Promise.all(
-    names.map(async (name) => {
-      const databaseUrl = withDatabase(baseUrl, name);
-      const migrated = await runScript(
-        "src/server/database/cli.ts",
-        ["up"],
-        databaseUrl,
-      );
-      if (!migrated) return false;
-      // Then the site-side fixture: a `users` table and the `cms_identities`
-      // view over it, which the CMS's sign-in reads but does not own.
-      return await runScript(
-        "src/server/test-utils/prepare-databases.ts",
-        [],
-        databaseUrl,
-      );
-    }),
+  // Several at once rather than N sequential ones, since after the first run
+  // they all no-op and the cost is process startup. Not all N at once: each is
+  // a `cli.ts` process on the app pool, up to MIGRATION_POOL_MAX connections, so
+  // the batch is sized to fit inside what this run reserved for its workers.
+  const batch = Math.max(
+    1,
+    Math.floor((WORKERS * CONNECTIONS_PER_WORKER) / MIGRATION_POOL_MAX),
   );
+  const prepare = async (name: string): Promise<boolean> => {
+    const databaseUrl = withDatabase(baseUrl, name);
+    const migrated = await runScript(
+      "src/server/database/cli.ts",
+      ["up"],
+      databaseUrl,
+    );
+    if (!migrated) return false;
+    // Then the site-side fixture: a `users` table and the `cms_identities`
+    // view over it, which the CMS's sign-in reads but does not own.
+    return await runScript(
+      "src/server/test-utils/prepare-databases.ts",
+      [],
+      databaseUrl,
+    );
+  };
+  const results: boolean[] = [];
+  for (let i = 0; i < names.length; i += batch) {
+    results.push(
+      ...(await Promise.all(names.slice(i, i + batch).map(prepare))),
+    );
+  }
 
   if (results.some((ok) => !ok)) {
     console.error("Migration failed");
@@ -192,6 +221,7 @@ const timer = setTimeout(() => {
 
 const exitCode = await tests.exited;
 clearTimeout(timer);
+await reservation.release();
 
 if (timedOut) {
   console.error(
