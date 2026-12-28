@@ -323,10 +323,16 @@ const LINK_TYPE_PATHS: Record<LinkType, JSX.Element> = {
  * Decorative: the switch option's own text names it, and the input has a
  * visually hidden label, so every icon is `aria-hidden`.
  */
-export const LinkTypeIcon = ({ kind }: { kind: LinkType }): JSX.Element => (
+export const LinkTypeIcon = ({
+  kind,
+  size = 14,
+}: {
+  kind: LinkType;
+  size?: number;
+}): JSX.Element => (
   <svg
-    width="14"
-    height="14"
+    width={size}
+    height={size}
     viewBox="0 0 16 16"
     fill="none"
     stroke="currentColor"

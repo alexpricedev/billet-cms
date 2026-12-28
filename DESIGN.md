@@ -216,6 +216,31 @@ button is hidden when no type is left. There is no disabled item and no "off"
 sentence: a limit is expressed by absence. The empty state, "This page has no
 blocks yet. Add one below.", is muted 13px directly above the button.
 
+### Menu editor
+
+A menu is one bordered card with a line per item: the type's icon, the item's
+words, where it goes in `--text-muted`, and a chevron. A line is 48px (56px and
+two rows of text on a phone) and is indented one step per level. It is a native
+`<details>`: opening it shows the item's fields on `--canvas` underneath, with
+Text beside the destination, and the item's own buttons (up, down, out, in, Add
+below, Remove) in one row at the end. A closed item's fields still submit.
+Items stay closed on arrival. One opens by itself when it needs fixing, or when
+the last button pressed left the editor at it.
+
+### Save bar
+
+Every editor ends in the same sticky bar (`SaveBar`): the state on the left,
+the quieter actions (History, Discard draft, Preview) next, Save draft and
+Publish last. The state is a few words ("Draft saved, not live yet"), with the
+times under it in `--text-muted`, and is what a disabled Publish or Preview
+points at. On a phone the times go, and Save draft and Publish split a row of
+their own.
+
+**Decision (2026-12-28).** From the first edit the state reads "Unsaved
+changes", Save draft becomes the primary button and Publish is off. Publish
+sends the last saved draft, so leaving it on would publish something other than
+what is on screen.
+
 ### Image picker
 
 A field that holds one library image: a bordered `--surface` row with a 75×56

@@ -41,12 +41,10 @@ export const init = (): (() => void) => {
   // draft is already the live revision: from a clean page there is nothing
   // unpublished to preview. Unsaved edits *are* an unpublished change, and
   // Preview is a save followed by a preview, so the first edit opens the
-  // button and drops the server's reason; a submit puts both back. Off, the
-  // button stays disabled and the reason stays as rendered.
-  const reason = document.querySelector<HTMLElement>("[data-preview-reason]");
+  // button; a submit puts it back. While it is off it points at the save bar's
+  // status, which says why.
   const wasDisabled = preview.disabled;
   const describedBy = preview.getAttribute("aria-describedby");
-  const reasonText = reason?.textContent ?? "";
 
   let dirty = false;
   const markDirty = () => {
@@ -55,7 +53,6 @@ export const init = (): (() => void) => {
     if (!wasDisabled) return;
     preview.disabled = false;
     preview.removeAttribute("aria-describedby");
-    if (reason) reason.textContent = "";
   };
   // The save is what makes the form clean again, and this page is on its way
   // out — but a validation failure re-renders it, so the flag has to reset.
@@ -64,7 +61,6 @@ export const init = (): (() => void) => {
     if (!wasDisabled) return;
     preview.disabled = true;
     if (describedBy) preview.setAttribute("aria-describedby", describedBy);
-    if (reason) reason.textContent = reasonText;
   };
 
   const onClick = (event: Event) => {

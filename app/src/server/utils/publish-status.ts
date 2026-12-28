@@ -11,58 +11,38 @@ export interface PublishStatusInput {
   publishedRevisionAt: Date | null;
 }
 
+export interface PublishStatus {
+  /** The state in a few words. */
+  label: string;
+  /** When the draft and the live version were saved; null when neither exists. */
+  detail: string | null;
+}
+
+/** What the bar says while the form holds changes no revision has. */
+export const UNSAVED_LABEL = "Unsaved changes";
+
 /**
- * What is live and what is draft, in one sentence.
+ * What is live and what is draft.
  *
- * Both halves are stated, because "Published." left an editor unable to tell
- * whether the words on screen were the ones the site was serving. Times come
- * from the revisions themselves and are labelled UTC, as History labels them:
- * the CMS has no per-editor timezone to render them in.
+ * The label is short enough to share a phone's row with a button or two, and
+ * it is also why Publish and Preview are greyed out when they are: a disabled
+ * button points at it. The detail has the times, which come from the revisions
+ * themselves and are labelled UTC, as History labels them: the CMS has no
+ * per-editor timezone to render them in.
  */
-export const publishStatusLine = ({
+export const publishStatus = ({
   latestRevisionAt,
   upToDate,
   published,
   publishedRevisionAt,
-}: PublishStatusInput): string => {
-  if (!latestRevisionAt) return "No draft saved yet.";
+}: PublishStatusInput): PublishStatus => {
+  if (!latestRevisionAt) return { label: "Nothing saved yet", detail: null };
+  const saved = `Saved ${formatWhen(latestRevisionAt)} UTC.`;
   if (!published || !publishedRevisionAt) {
-    return `Not published yet. Draft saved ${formatWhen(latestRevisionAt)} UTC.`;
+    return { label: "Draft saved, never published", detail: saved };
   }
-  if (upToDate) {
-    return `Live since ${formatWhen(publishedRevisionAt)} UTC. No unpublished changes.`;
-  }
-  return `Live since ${formatWhen(publishedRevisionAt)} UTC. Draft saved ${formatWhen(latestRevisionAt)} UTC, not published yet.`;
-};
-
-/**
- * Why Publish is greyed out, or null when it is enabled.
- *
- * A disabled button with no explanation reads as a broken one: the editor has
- * no way to tell "nothing to publish" from "this failed to load".
- */
-export const publishReason = (
-  hasDraft: boolean,
-  upToDate: boolean,
-): string | null => {
-  if (!hasDraft) return "Nothing to publish: no draft saved yet.";
-  if (upToDate) return "Nothing to publish: no unpublished changes.";
-  return null;
-};
-
-/**
- * Why Preview draft is greyed out, or null when it is enabled.
- *
- * This is the clean-page state. The preview guard enables the button and
- * drops this line as soon as the form is dirty, because unsaved edits are an
- * unpublished change and its click saves them before opening the preview.
- * With JavaScript off the server's disabled state and reason are what stays.
- */
-export const previewReason = (
-  hasDraft: boolean,
-  upToDate: boolean,
-): string | null => {
-  if (!hasDraft) return "No draft to preview.";
-  if (upToDate) return "Nothing to preview: no unpublished changes.";
-  return null;
+  const live = `Live since ${formatWhen(publishedRevisionAt)} UTC.`;
+  return upToDate
+    ? { label: "Live, no changes", detail: live }
+    : { label: "Draft saved, not live yet", detail: `${saved} ${live}` };
 };

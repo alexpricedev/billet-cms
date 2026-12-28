@@ -995,6 +995,10 @@ describe("Pages controller", () => {
     const statusOf = (html: string): string =>
       html.match(/class="cms-publish-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
 
+    /** The times beside the state. */
+    const detailOf = (html: string): string =>
+      html.match(/class="cms-publish-detail"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+
     const publishButton = (html: string): string =>
       html.match(
         /<button[^>]*class="[^"]*cms-publish-button[^"]*"[^>]*>/,
@@ -1028,10 +1032,11 @@ describe("Pages controller", () => {
       const pageId = await create();
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toBe("No draft saved yet.");
-      expect(html).toContain("Nothing to publish: no draft saved yet.");
-      expect(html).toContain("No draft to preview.");
+      expect(statusOf(html)).toBe("Nothing saved yet");
       expect(publishButton(html)).toContain("disabled");
+      expect(publishButton(html)).toContain(
+        'aria-describedby="publish-status"',
+      );
       expect(publishButton(html)).toContain("btn-secondary");
       expect(saveButton(html)).toContain("btn-primary");
     });
@@ -1048,8 +1053,9 @@ describe("Pages controller", () => {
 
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toMatch(
-        /^Not published yet\. Draft saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
+      expect(statusOf(html)).toBe("Draft saved, never published");
+      expect(detailOf(html)).toMatch(
+        /^Saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
       expect(publishButton(html)).toContain("btn-primary");
       expect(publishButton(html)).not.toContain("disabled");
@@ -1069,11 +1075,10 @@ describe("Pages controller", () => {
 
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toMatch(
-        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. No unpublished changes\.$/,
+      expect(statusOf(html)).toBe("Live, no changes");
+      expect(detailOf(html)).toMatch(
+        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
-      expect(html).toContain("Nothing to publish: no unpublished changes.");
-      expect(html).toContain("Nothing to preview: no unpublished changes.");
       expect(publishButton(html)).toContain("disabled");
     });
 

@@ -632,27 +632,28 @@ describe("browser smoke", () => {
     const list = await until(bodyText, (text) => text.includes("Header"));
     expect(list).toContain("Live");
     await goto(`${CMS_BASE}/cms/menus/${menuId}`);
-    const editor = await until(bodyText, (text) => text.includes("Item 3"));
-    expect(editor).toContain("Level 2");
+    const editor = await until(bodyText, (text) => text.includes("Blog"));
+    expect(editor).toContain("Select an item to change it.");
   });
 
-  // The menu editor has no script: a row button posts the whole form and the
-  // server answers with the rows rearranged. A real browser proves the button
+  // A row button posts the whole form and the server answers with the rows
+  // rearranged. A real browser proves the button
   // submits its own value and that the nested row is drawn indented.
   test("a menu row action posts back and re-renders the outline", async () => {
     await goto(`${CMS_BASE}/cms/menus/${menuId}`);
-    await until(bodyText, (text) => text.includes("Item 3"));
+    await until(bodyText, (text) => text.includes("Blog"));
 
     const indent = await view.evaluate<number>(
       `(() => {
-        const top = document.querySelector("#menu-item-1").getBoundingClientRect().left;
-        const nested = document.querySelector("#menu-item-2").getBoundingClientRect().left;
+        const top = document.querySelector("#menu-item-1 [data-fold-title]").getBoundingClientRect().left;
+        const nested = document.querySelector("#menu-item-2 [data-fold-title]").getBoundingClientRect().left;
         return Math.round(nested - top);
       })()`,
     );
     expect(indent).toBeGreaterThan(0);
 
     // Move Blog above Studio. Nothing is saved: the rows come back reordered.
+    await view.click("#menu-item-3 summary");
     await view.scrollTo("button[value='up:2']", { block: "center" });
     await clickThrough("button[value='up:2']");
     const moved = await until(
@@ -663,7 +664,7 @@ describe("browser smoke", () => {
       (value) => value === "Blog",
     );
     expect(moved).toBe("Blog");
-    expect(await bodyText()).toContain("No unpublished changes");
+    expect(await bodyText()).toContain("Unsaved changes");
   });
 
   // The tap target is a `@media (pointer: coarse)` rule, so it can only be

@@ -95,7 +95,10 @@ repo. This file is only the invariants.
   hidden input and a `requestSubmit` — and with JavaScript off Preview posts
   exactly as it always did. It lives outside `cms-form.ts` because that bundle
   has a byte budget (`client/boundaries.test.ts`) and this is page chrome, not
-  content serialisation.
+  content serialisation. Two more pieces of page chrome are presentation only
+  and not exceptions: `unsaved-status.ts` says "Unsaved changes" in the save
+  bar and turns Publish off, because Publish sends the last saved revision, and
+  `fold-rows.ts` keeps a folded row's one line in step with its fields.
 
   The larger one: **the generated CMS form.**
   `src/client/cms-form.ts` is shipped for the block editor and
@@ -250,7 +253,8 @@ repo. This file is only the invariants.
   plain form: it posts the tree as a flat list of rows with a level, and the
   row buttons (add, remove, move, indent, outdent) post back and re-render
   without saving (`services/content/menu-rows.ts`), so it needs no client
-  script and is not a fourth exception. The site's `getMenu` resolves page
+  script and is not a fourth exception. Each row is a `<details>`: a closed
+  row's fields still post, so folding never changes a save. The site's `getMenu` resolves page
   links on read and drops a dead one with its children; it validates against
   `MAX_MENU_DEPTH` rather than the declared depth, so a deploy that tightens a
   limit never takes a published menu off the site. Export and pull carry

@@ -65,6 +65,14 @@ const form = (
 const button = (html: string, value: string): string =>
   html.match(new RegExp(`<button[^>]*value="${value}"[^>]*>`))?.[0] ?? "";
 
+/** What each row's closed line says: "words | where it goes". */
+const lines = (html: string): string[] =>
+  [
+    ...html.matchAll(
+      /data-fold-title[^>]*>([^<]*)<\/span><span[^>]*data-fold-meta[^>]*>([^<]*)</g,
+    ),
+  ].map((match) => `${match[1]} | ${match[2]}`);
+
 describe("MenusList", () => {
   test("lists menus in the order given, each linked to its editor", () => {
     const html = renderToString(
@@ -105,17 +113,50 @@ describe("MenuForm", () => {
     { ...blankRow(1), kind: "url", url: "/blog", label: "Blog" },
   ];
 
-  test("draws each row as an item card, indented by its level", () => {
+  test("draws each row as one closed line, indented by its level", () => {
     const html = form(rows);
 
     expect(html).toContain('data-level="2" id="menu-item-2"');
-    expect(html).toContain('Item 2<span class="cms-menu-level"> · Level 2');
+    expect(html).toContain("(level 2)");
+    expect(html).not.toMatch(/<details[^>]* open/);
+    // A page link without words reads as the page's title, as on the site.
+    expect(lines(html)).toEqual([
+      "Studio | Heading, no link",
+      "About us | /about",
+      "Blog | /blog",
+    ]);
     expect(html).toMatch(/name="rows\.1\.level" value="2"/);
     // The page picker offers every page, with the row's chosen.
     expect(html).toMatch(
-      /<option value="30000000[^"]*" selected>About us \(\/about\)/,
+      /<option value="30000000[^"]*"[^>]* selected>About us \(\/about\)/,
     );
     expect(html).toContain('placeholder="About us"');
+  });
+
+  test("says a new tab, a missing destination and a deleted page on the line", () => {
+    expect(
+      lines(
+        form([
+          { ...rows[2], newTab: true },
+          blankRow(1),
+          { ...blankRow(1), pageId: "deleted-page" },
+        ]),
+      ),
+    ).toEqual([
+      "Blog | /blog, new tab",
+      "New item | Choose where this goes",
+      "A page that no longer exists | A page that no longer exists",
+    ]);
+  });
+
+  test("says how many items Remove takes and how many are used", () => {
+    const html = form(rows, {
+      menu: menu("m1", "header", "Header", { maxItems: 8 }),
+    });
+
+    expect(html).toContain("Remove with 1 under it");
+    expect(html).toContain("3 of 8 items");
+    expect(form(rows)).toContain("3 items");
   });
 
   test("offers a Description box only on a menu whose items have one", () => {
@@ -186,7 +227,11 @@ describe("MenuForm", () => {
     expect(html).toContain('href="#menu-item-3"');
     expect(html).toContain("Too many items");
     expect(html).toContain('id="menu-3-label-error"><li>Needs words</li>');
-    expect(html).toContain("cms-block cms-menu-item cms-block-alert");
+    // The row with the problem opens; the others stay closed. The banner names
+    // it by its words.
+    expect(html.match(/<details[^>]* open/g)).toHaveLength(1);
+    expect(html).toMatch(/<details class="cms-menu-item cms-menu-item-alert"/);
+    expect(html).toContain('<a href="#menu-item-3">Blog</a>');
   });
 
   test("offers Discard draft only over a live version with a draft on top", () => {
@@ -247,7 +292,7 @@ describe("MenuForm file rows", () => {
     expect(html).toContain('name="rows.0.file"');
     expect(html).toMatch(
       new RegExp(
-        `<option value="${FILE}" selected[^>]*>Price list \\(price-list.pdf\\)`,
+        `<option value="${FILE}"[^>]* selected>Price list \\(price-list.pdf\\)`,
       ),
     );
     // An empty label reads as the file's name on the site, so the box shows it.

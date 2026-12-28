@@ -331,15 +331,14 @@ describe("cms.css action bar", () => {
     }
   });
 
-  test("stacks the bar into two columns on a phone", () => {
+  test("splits Save draft and Publish across a row of their own on a phone", () => {
     const mobile = /@media\s*\(width <= 640px\)\s*\{([\s\S]*?)\n\}/.exec(
       css,
     )?.[1];
-    expect(mobile).toContain(
-      "grid-template-columns: repeat(2, minmax(0, 1fr))",
-    );
-    // The status line spans both columns so it is not squeezed into half of one.
-    expect(mobile).toContain("grid-column: 1 / -1");
+    const main = /\.cms-save-bar-main\s*\{([^}]*)\}/.exec(mobile ?? "")?.[1];
+    expect(main).toContain("flex: 1 1 100%");
+    // Equal halves, whatever the two labels are; Save alone takes the row.
+    expect(main).toContain("grid-auto-columns: minmax(0, 1fr)");
     // The bar's last row clears a phone's home indicator.
     expect(mobile).toContain("env(safe-area-inset-bottom, 0px)");
   });

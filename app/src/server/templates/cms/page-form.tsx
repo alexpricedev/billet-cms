@@ -6,6 +6,7 @@ import {
   ImagePicker,
   type PickerImage,
 } from "../../components/cms/image-picker";
+import { SaveBar } from "../../components/cms/save-bar";
 import { Flash, type FlashField } from "../../components/flash";
 import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
@@ -29,11 +30,7 @@ import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { blockLabel } from "../../utils/block-title";
 import { formatWhen } from "../../utils/format";
-import {
-  previewReason,
-  publishReason,
-  publishStatusLine,
-} from "../../utils/publish-status";
+import { publishStatus } from "../../utils/publish-status";
 import { PageBlocks } from "./page-blocks";
 
 export interface PageFormProps {
@@ -310,14 +307,17 @@ export const PageForm = ({
   const upToDate =
     latestRevisionId !== null && latestRevisionId === publishedRevisionId;
   const canPublish = hasDraft && !upToDate;
-  const status = publishStatusLine({
+  const status = publishStatus({
     latestRevisionAt,
     upToDate,
     published: publishedRevisionId !== null,
     publishedRevisionAt,
   });
-  const publishWhy = publishReason(hasDraft, upToDate);
-  const previewWhy = previewReason(hasDraft, upToDate);
+  // A refused save shows what was typed, which no revision holds.
+  const unsavedForm =
+    Boolean(conflict) ||
+    (!refusedPublish &&
+      ((settingsErrors?.size ?? 0) > 0 || (contentIssues?.length ?? 0) > 0));
 
   // Only a saved draft URL that differs from the live one will redirect on
   // Publish. Earlier moves' redirects are already live and are not mentioned.
@@ -342,6 +342,11 @@ export const PageForm = ({
     : settings.url.trim() !== storedUrl;
 
   const uneditable = pageType === null;
+  const saveLabel = uneditable
+    ? null
+    : conflict
+      ? "Overwrite and save"
+      : "Save draft";
 
   // A site that predates labels has `label = ''` on every block type until it
   // republishes (migration 021). The editor falls back to the humanised name
@@ -709,102 +714,61 @@ export const PageForm = ({
         </form>
       )}
 
-      {/* The status line and the disabled-button reasons are the bar's own
-          persistent state and help text, not event notices: they render on
-          every load and are never dismissible, so they stay out of Flash. */}
-      <section className="cms-actions" aria-label="Publishing">
-        <p className="cms-publish-status" role="status">
-          {status}
-        </p>
-        <div className="cms-action-buttons">
-          {/* Outside the save form so the bar can be sticky and hold every
-              action, but still a submit of it: `form` is what keeps Enter in a
-              field saving, and the preview guard's `requestSubmit` working. */}
-          {!uneditable && (
-            <button
-              type="submit"
-              form="cms-page-form"
-              className={`cms-save btn ${canPublish ? "btn-secondary" : "btn-primary"}`}
-            >
-              {conflict ? "Overwrite and save" : "Save draft"}
-            </button>
-          )}
-          <form
-            method="POST"
-            action={`/cms/pages/${page.id}/publish`}
-            data-confirm={publishMessage}
-            data-confirm-title={`Publish '${page.title}'?`}
-            data-confirm-label="Publish"
-            data-confirm-danger="false"
-          >
-            <input type="hidden" name="_csrf" value={publishCsrfToken} />
-            <input
-              type="hidden"
-              name="revision"
-              value={latestRevisionId ?? ""}
+      <SaveBar
+        formId="cms-page-form"
+        status={status}
+        unsaved={unsavedForm}
+        canPublish={canPublish}
+        saveLabel={saveLabel}
+        publish={{
+          action: `/cms/pages/${page.id}/publish`,
+          csrfToken: publishCsrfToken,
+          revisionId: latestRevisionId,
+          title: `Publish '${page.title}'?`,
+          message: publishMessage,
+        }}
+      >
+        <a
+          className="cms-history-link btn btn-ghost"
+          href={`/cms/pages/${page.id}/history`}
+        >
+          History
+        </a>
+        {discardCsrfToken &&
+          publishedRevisionId &&
+          (canPublish || draftPending) && (
+            <DiscardDraft
+              action={`/cms/pages/${page.id}/discard`}
+              csrfToken={discardCsrfToken}
+              title={page.title}
             />
-            <button
-              type="submit"
-              className={`cms-publish-button btn ${canPublish ? "btn-primary" : "btn-secondary"}`}
-              disabled={!canPublish}
-              aria-describedby={publishWhy ? "publish-reason" : undefined}
-            >
-              Publish
-            </button>
-          </form>
-          {/* Preview mints a short-lived token and opens the site in a new tab
+          )}
+        {/* Preview mints a short-lived token and opens the site in a new tab
               with it, so the editor sees the draft without leaving the CMS.
               Disabled with no draft, and when the draft is already the live
               revision: from a clean page there is no unpublished change to
               preview. The preview guard enables it on the first edit — unsaved
               edits are an unpublished change — and that click saves first.
               Publish stays disabled in the same two cases. */}
-          <form
-            method="POST"
-            action={`/cms/pages/${page.id}/preview`}
-            target="_blank"
-            rel="noopener"
+        <form
+          method="POST"
+          action={`/cms/pages/${page.id}/preview`}
+          target="_blank"
+          rel="noopener"
+        >
+          <input type="hidden" name="_csrf" value={previewCsrfToken} />
+          <button
+            type="submit"
+            className="cms-preview-button btn btn-secondary"
+            disabled={!canPublish}
+            aria-describedby={canPublish ? undefined : "publish-status"}
+            data-preview-submit
           >
-            <input type="hidden" name="_csrf" value={previewCsrfToken} />
-            <button
-              type="submit"
-              className="cms-preview-button btn btn-secondary"
-              disabled={!canPublish}
-              aria-describedby={previewWhy ? "preview-reason" : undefined}
-              data-preview-submit
-            >
-              Preview draft <Icon name="external-link" size={14} />
-              <span className="sr-only">(opens in a new tab)</span>
-            </button>
-          </form>
-          {discardCsrfToken &&
-            publishedRevisionId &&
-            (canPublish || draftPending) && (
-              <DiscardDraft
-                action={`/cms/pages/${page.id}/discard`}
-                csrfToken={discardCsrfToken}
-                title={page.title}
-              />
-            )}
-          <a
-            className="cms-history-link btn btn-ghost"
-            href={`/cms/pages/${page.id}/history`}
-          >
-            History
-          </a>
-        </div>
-        {(publishWhy || previewWhy) && (
-          <p className="cms-action-reason">
-            {publishWhy && <span id="publish-reason">{publishWhy}</span>}
-            {publishWhy && previewWhy && " "}
-            {previewWhy && (
-              <span id="preview-reason" data-preview-reason>
-                {previewWhy}
-              </span>
-            )}
-          </p>
-        )}
-      </section>
+            Preview <Icon name="external-link" size={14} />
+            <span className="sr-only">(opens in a new tab)</span>
+          </button>
+        </form>
+      </SaveBar>
 
       {!uneditable && (
         <>

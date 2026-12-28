@@ -360,6 +360,10 @@ describe("Slot form controller", () => {
     const statusOf = (html: string): string =>
       html.match(/class="cms-publish-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
 
+    /** The times beside the state. */
+    const detailOf = (html: string): string =>
+      html.match(/class="cms-publish-detail"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+
     const publishButton = (html: string): string =>
       html.match(
         /<button[^>]*class="[^"]*cms-publish-button[^"]*"[^>]*>/,
@@ -371,11 +375,10 @@ describe("Slot form controller", () => {
     test("says no draft is saved and why Publish is off", async () => {
       const html = await (await slotForm.index(get())).text();
 
-      expect(statusOf(html)).toBe("No draft saved yet.");
-      expect(html).toContain("Nothing to publish: no draft saved yet.");
+      expect(statusOf(html)).toBe("Nothing saved yet");
       expect(publishButton(html)).toContain("disabled");
       expect(publishButton(html)).toContain(
-        'aria-describedby="publish-reason"',
+        'aria-describedby="publish-status"',
       );
       // A slot has no page of its own to open, so there is nothing to preview.
       expect(html).not.toContain("cms-preview-button");
@@ -392,15 +395,15 @@ describe("Slot form controller", () => {
 
       const html = await (await slotForm.index(get())).text();
 
-      expect(statusOf(html)).toMatch(
-        /^Not published yet\. Draft saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
+      expect(statusOf(html)).toBe("Draft saved, never published");
+      expect(detailOf(html)).toMatch(
+        /^Saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
       // Unpublished changes: Publish is the filled action, Save draft the quiet
       // one beside it.
       expect(publishButton(html)).toContain("btn-primary");
       expect(publishButton(html)).not.toContain("disabled");
       expect(saveButton(html)).toContain("btn-secondary");
-      expect(html).not.toContain("Nothing to publish");
     });
 
     test("says what is live once the draft is published", async () => {
@@ -415,10 +418,10 @@ describe("Slot form controller", () => {
 
       const html = await (await slotForm.index(get())).text();
 
-      expect(statusOf(html)).toMatch(
-        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. No unpublished changes\.$/,
+      expect(statusOf(html)).toBe("Live, no changes");
+      expect(detailOf(html)).toMatch(
+        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
-      expect(html).toContain("Nothing to publish: no unpublished changes.");
       expect(publishButton(html)).toContain("disabled");
       expect(publishButton(html)).toContain("btn-secondary");
       // With nothing to publish, saving is the action that does something.
@@ -444,8 +447,9 @@ describe("Slot form controller", () => {
 
       const html = await (await slotForm.index(get())).text();
 
-      expect(statusOf(html)).toMatch(
-        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. Draft saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC, not published yet\.$/,
+      expect(statusOf(html)).toBe("Draft saved, not live yet");
+      expect(detailOf(html)).toMatch(
+        /^Saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
       expect(publishButton(html)).toContain("btn-primary");
     });
