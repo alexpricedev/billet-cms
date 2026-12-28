@@ -666,11 +666,13 @@ export const discardRecordDraft = (input: {
   collection: CollectionRecord;
   recordId: string;
   actorId: string | null;
+  expectedRevisionId?: string;
 }): Promise<DiscardDraftResult> =>
   discardDraft({
     targetType: "record",
     targetId: input.recordId,
     actorId: input.actorId,
+    expectedRevisionId: input.expectedRevisionId,
     also: async (tx, published) => {
       await tx`
         UPDATE cms_records

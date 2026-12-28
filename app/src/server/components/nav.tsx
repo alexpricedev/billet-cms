@@ -30,6 +30,14 @@ interface NavItem {
   screen?: keyof DeclaredScreens;
 }
 
+// Above the groups: what is waiting for Publish, from every screen below it.
+const DRAFTS_ITEM: NavItem = {
+  href: "/cms/drafts",
+  label: "Drafts",
+  match: "/cms/drafts",
+  icon: "inbox",
+};
+
 // The Content group: the screens an editor writes in.
 const CONTENT_ITEMS: readonly NavItem[] = [
   {
@@ -107,7 +115,8 @@ const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
 
 /**
  * Where `/cms` lands: the first item the sidebar shows, so a site with no page
- * types opens on its collections rather than an empty Pages screen.
+ * types opens on its collections rather than an empty Pages screen. Drafts
+ * comes first in the sidebar but is not where work starts, so it is passed over.
  */
 export const firstScreenPath = (screens: DeclaredScreens): string =>
   [...shownItems(screens), EXPORT_ITEM][0].href;
@@ -183,7 +192,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
   const tools = [EXPORT_ITEM, ...(isMcpEnabled() ? [APPS_ITEM] : [])];
   const site = siteLinks(user?.sidebarLinks ?? []);
 
-  const cmsItem = (item: NavItem) => {
+  const cmsItem = (item: NavItem, count = 0) => {
     const current =
       isCurrent(item, canonicalPath) ||
       (canonicalPath === undefined &&
@@ -198,6 +207,7 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
         >
           <Icon name={item.icon} size={18} className="nav-icon" />
           {item.label}
+          {count > 0 && <span className="nav-count">{count}</span>}
         </a>
       </li>
     );
@@ -231,14 +241,17 @@ export const Nav = ({ page, user, csrfToken, canonicalPath }: NavProps) => {
       <div id="nav-menu" className="nav-panel">
         {user && (
           <>
+            <ul className="nav-list nav-first" aria-label="Waiting to publish">
+              {cmsItem(DRAFTS_ITEM, user.draftCount)}
+            </ul>
             {content.length > 0 && (
               <NavGroup id="nav-content-label" label="Content">
-                {content.map(cmsItem)}
+                {content.map((item) => cmsItem(item))}
               </NavGroup>
             )}
             {tools.length > 0 && (
               <NavGroup id="nav-tools-label" label="Tools">
-                {tools.map(cmsItem)}
+                {tools.map((item) => cmsItem(item))}
               </NavGroup>
             )}
             {/* The site itself and the site's own screens, each in a new tab

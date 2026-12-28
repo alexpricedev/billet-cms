@@ -1,0 +1,321 @@
+/* The Drafts page: rows that open to show what changed, and the bar
+   that publishes the ticked ones. The bar is the editors' `.cms-actions`. */
+
+/* ---- Groups and rows ---------------------------------------------------- */
+
+.drafts-group {
+  margin-bottom: var(--space-8);
+}
+
+.drafts-group-head {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  min-height: 28px;
+
+  h2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    color: var(--text-muted);
+    flex: 1;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+}
+
+.drafts-rows {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The tick box and the row's summary are two controls side by side: a box
+   inside a <summary> would open the row when ticked. */
+.drafts-row {
+  --drafts-pick-width: 44px;
+
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  position: relative;
+
+  &:has(details[open]) {
+    border-color: var(--border-strong);
+  }
+}
+
+.drafts-pick {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  height: 52px;
+  justify-content: center;
+  left: 0;
+  margin: 0;
+  position: absolute;
+  top: 0;
+  width: var(--drafts-pick-width);
+
+  input {
+    accent-color: var(--accent);
+    height: 16px;
+    margin: 0;
+    width: 16px;
+  }
+}
+
+.drafts-review > summary {
+  align-items: center;
+  border-radius: var(--radius);
+  cursor: pointer;
+  display: grid;
+  gap: var(--space-1) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  list-style: none;
+  margin-left: var(--drafts-pick-width);
+  min-height: 52px;
+  padding: 10px var(--space-3) 10px 0;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+}
+
+.drafts-what {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.drafts-title {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.drafts-meta {
+  align-items: center;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: var(--space-1) var(--space-2);
+}
+
+.drafts-meta code,
+.drafts-confirm code {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  padding: 1px 5px;
+}
+
+.drafts-review[open] .drafts-when-closed,
+.drafts-review:not([open]) .drafts-when-open {
+  display: none;
+}
+
+/* ---- What changed ------------------------------------------------------- */
+
+/* Content of a <details> inherits from the browser's own wrapper, not the page,
+   so the page's border-box is set again here. */
+.drafts-panel {
+  border-top: 1px solid var(--border);
+  box-sizing: border-box;
+  padding: var(--space-4);
+}
+
+.drafts-changes {
+  margin: 0;
+
+  > div {
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    gap: var(--space-2) var(--space-4);
+    grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr);
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+  }
+
+  dt {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  dd {
+    font-size: 13.5px;
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .drafts-live {
+    color: var(--text-secondary);
+  }
+
+  .drafts-whole {
+    grid-column: 2 / -1;
+  }
+}
+
+.drafts-side {
+  color: var(--text-muted);
+  display: block;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.drafts-same {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  margin: 0 0 var(--space-4);
+}
+
+.drafts-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+
+  form {
+    margin: 0;
+  }
+
+  .drafts-publish {
+    margin-left: auto;
+  }
+}
+
+.drafts-refusal {
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  color: var(--danger);
+  font-size: 13px;
+  margin: 0 var(--space-3) var(--space-3) var(--drafts-pick-width);
+  overflow-wrap: anywhere;
+  padding: var(--space-2) 10px;
+}
+
+/* ---- Publishing several ------------------------------------------------- */
+
+.drafts-confirm {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: grid;
+  gap: var(--space-4);
+  max-width: 40rem;
+  padding: var(--space-5);
+
+  p {
+    color: var(--text-secondary);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  ul {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    justify-content: space-between;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.cms-actions.drafts-bar {
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+
+  p {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0;
+  }
+}
+
+.drafts-move {
+  color: var(--text-muted);
+  flex-basis: 100%;
+  font-size: 12px;
+}
+
+.drafts-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- Narrow ------------------------------------------------------------- */
+
+@media (width <= 640px) {
+  .drafts-review > summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .cms-slot-state {
+      grid-column: 1;
+      grid-row: 2;
+      justify-self: start;
+    }
+
+    .drafts-toggle {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
+  }
+
+  .drafts-changes > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drafts-changes .drafts-whole {
+    grid-column: auto;
+  }
+
+  .drafts-actions {
+    > * {
+      flex: 1 1 40%;
+    }
+
+    .btn {
+      width: 100%;
+    }
+
+    .drafts-publish {
+      flex-basis: 100%;
+      margin-left: 0;
+      order: -1;
+    }
+  }
+
+  .drafts-refusal {
+    margin-left: var(--space-3);
+  }
+}

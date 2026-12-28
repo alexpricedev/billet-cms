@@ -692,14 +692,15 @@ const readPageBlocks = (
     const type = block.getAttribute("data-block-type");
     if (!type) continue;
     const fields = readFieldsIn(block, false);
-    if (
-      Object.values(fields).every(
-        (value) =>
-          isEmptyValue(value) ||
-          isEmptyLinkValue(value) ||
-          isEmptyVideoValue(value),
-      )
-    ) {
+    const empty = Object.values(fields).every(
+      (value) =>
+        isEmptyValue(value) ||
+        isEmptyLinkValue(value) ||
+        isEmptyVideoValue(value),
+    );
+    // `page-editor.ts` counts the blocks a save keeps.
+    block.toggleAttribute("data-block-empty", empty);
+    if (empty) {
       dropped.push(type);
       continue;
     }
@@ -779,6 +780,15 @@ const slideFrom = (els: Element[], change: () => void): void => {
       );
     }
   });
+};
+
+/**
+ * Adding, moving or removing a row changes what a save would send but fires no
+ * event of its own, so say so as a control would. The save bar, the preview
+ * guard and a block's "Changed" badge listen for it.
+ */
+const announce = (el: Element | null | undefined): void => {
+  el?.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
 /**
@@ -1143,6 +1153,7 @@ const wireControls = (form: HTMLFormElement): void => {
       if (!canAddRow(list, items)) return;
       items.append(template.content.cloneNode(true));
       syncListAdd(list, items);
+      announce(list);
       const addedRow = items.lastElementChild;
       rescopeLinkRadios(addedRow);
       // A list nested inside the new row was cloned from an empty template, so
@@ -1186,6 +1197,7 @@ const wireControls = (form: HTMLFormElement): void => {
 
       list.append(template.content.cloneNode(true));
       const added = list.lastElementChild;
+      announce(list);
       rescopeLinkRadios(added);
       // Lists inside the cloned block were rendered against an empty value; a
       // nested list already holding the template's one row, at max one, arrives
@@ -1197,7 +1209,6 @@ const wireControls = (form: HTMLFormElement): void => {
       const area = addBlock.closest("[data-block-add-area]");
       if (area) closeBlockAddMenu(area);
       syncBlockAdds(container);
-      // `:scope >` so a nested control (a list row) is not what gets focused.
       firstControl(added)?.focus();
       return;
     }
@@ -1218,49 +1229,33 @@ const wireControls = (form: HTMLFormElement): void => {
         }
       });
       syncBlockAdds(pageContent);
+      announce(pageContent);
       return;
     }
 
-    const moveUp = target.closest("[data-block-up]");
-    if (moveUp) {
-      event.preventDefault();
-      const block = moveUp.closest("[data-cms-block]");
-      const previous = block?.previousElementSibling;
-      if (block && previous) {
-        slideFrom([block, previous], () => block.after(previous));
-        firstControl(block)?.focus();
-      }
-      return;
-    }
-
-    const moveDown = target.closest("[data-block-down]");
-    if (moveDown) {
-      event.preventDefault();
-      const block = moveDown.closest("[data-cms-block]");
-      const next = block?.nextElementSibling;
-      if (block && next) {
-        slideFrom([block, next], () => block.before(next));
-        firstControl(block)?.focus();
-      }
-      return;
-    }
-
-    // A list row moves by moving its neighbour around it, so the row — and
-    // the button the editor pressed — never leaves the document and keeps
+    // A block or a list row moves by moving its neighbour around it, so it —
+    // and the button the editor pressed — never leaves the document and keeps
     // focus for the next press.
-    const rowMove = target.closest("[data-list-up], [data-list-down]");
-    if (rowMove) {
+    const move = target.closest(
+      "[data-block-up], [data-block-down], [data-list-up], [data-list-down]",
+    );
+    if (move) {
       event.preventDefault();
-      const item = rowMove.closest("[data-list-item]");
-      if (rowMove.hasAttribute("data-list-up")) {
-        const previous = item?.previousElementSibling;
-        if (item && previous) {
-          slideFrom([item, previous], () => item.after(previous));
-        }
-      } else {
-        const next = item?.nextElementSibling;
-        if (item && next) slideFrom([item, next], () => item.before(next));
-      }
+      const up = move.matches("[data-block-up], [data-list-up]");
+      const isRow = move.matches("[data-list-up], [data-list-down]");
+      const item = move.closest(
+        isRow ? "[data-list-item]" : "[data-cms-block]",
+      );
+      const other = up
+        ? item?.previousElementSibling
+        : item?.nextElementSibling;
+      if (!item || !other) return;
+      slideFrom([item, other], () =>
+        up ? item.after(other) : item.before(other),
+      );
+      // A block isn't marked changed for having moved, so its list says it.
+      announce(item.parentElement);
+      if (!isRow) move.scrollIntoView({ block: "nearest" });
       return;
     }
 
@@ -1280,6 +1275,7 @@ const wireControls = (form: HTMLFormElement): void => {
     const previous = item.previousElementSibling;
     removeWithFade(item, () => item.remove());
     if (list) syncListAdd(list);
+    announce(list);
 
     const nextFocus: HTMLElement | null | undefined =
       firstControl(next) ??

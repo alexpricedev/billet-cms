@@ -197,6 +197,13 @@ const IMAGE_PICKER_BUNDLE_BUDGET_BYTES = 10_000;
 // `media-upload.test.ts` for what the client is expected to do.
 const MEDIA_UPLOAD_BUNDLE_BUDGET_BYTES = 10_000;
 
+// Minified bytes for the page editor's presentation, `page-editor.ts`: the
+// folded blocks' lines, Open all, the search preview, and opening whatever hides
+// a control the editor is sent to. It is presentation over server-rendered rows
+// like `main.ts`, and has its own file because only this page needs it. It is
+// 2,730 bytes at the time of writing.
+const PAGE_EDITOR_BUNDLE_BUDGET_BYTES = 3_500;
+
 const sources = (root: string): string[] =>
   Array.from(new Glob("**/*.{ts,tsx}").scanSync(root))
     .filter((file) => !file.includes(".test.") && !file.includes("test-utils"))
@@ -405,5 +412,21 @@ describe("client boundaries", () => {
       bundle?.size ?? Number.POSITIVE_INFINITY,
       "media-upload.js is over budget — the Media page's tiles stage one shared upload, not a second application.",
     ).toBeLessThan(MEDIA_UPLOAD_BUNDLE_BUDGET_BYTES);
+  });
+
+  test("the page editor bundle stays under its byte budget", async () => {
+    const result = await Bun.build({
+      entrypoints: [`${CLIENT}/page-editor.ts`],
+      minify: true,
+      target: "browser",
+    });
+    expect(result.success).toBe(true);
+    const bundle = result.outputs.find(
+      (output) => output.kind === "entry-point",
+    );
+    expect(
+      bundle?.size ?? Number.POSITIVE_INFINITY,
+      "page-editor.js is over budget — is this presentation over server-rendered rows, or a client application?",
+    ).toBeLessThan(PAGE_EDITOR_BUNDLE_BUDGET_BYTES);
   });
 });

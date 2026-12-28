@@ -23,12 +23,11 @@ const rules = (source: string): [string, string][] =>
   ].map((match) => [match[1] ?? "", match[2] ?? ""]);
 
 describe("cms.css layout", () => {
-  // A long slot name or page type name is one unbroken token; without this it
-  // pushes the layout wider than a phone's viewport.
-  test("lets a long slot or page-type name wrap", () => {
+  // A long slot name is one unbroken token; without this it pushes
+  // the layout wider than a phone's viewport.
+  test("lets a long slot name wrap", () => {
     const rule = /([^{}]*)\{[^{}]*overflow-wrap:\s*anywhere;[^{}]*\}/.exec(css);
     expect(rule?.[1]).toContain(".cms-slot-meta code");
-    expect(rule?.[1]).toContain(".cms-page-type-list code");
   });
 
   // A paragraph inside a list item is the item's text, so the block margin it
@@ -331,15 +330,14 @@ describe("cms.css action bar", () => {
     }
   });
 
-  test("stacks the bar into two columns on a phone", () => {
+  test("splits Save draft and Publish across a row of their own on a phone", () => {
     const mobile = /@media\s*\(width <= 640px\)\s*\{([\s\S]*?)\n\}/.exec(
       css,
     )?.[1];
-    expect(mobile).toContain(
-      "grid-template-columns: repeat(2, minmax(0, 1fr))",
-    );
-    // The status line spans both columns so it is not squeezed into half of one.
-    expect(mobile).toContain("grid-column: 1 / -1");
+    const main = /\.cms-save-bar-main\s*\{([^}]*)\}/.exec(mobile ?? "")?.[1];
+    expect(main).toContain("flex: 1 1 100%");
+    // Equal halves, whatever the two labels are; Save alone takes the row.
+    expect(main).toContain("grid-auto-columns: minmax(0, 1fr)");
     // The bar's last row clears a phone's home indicator.
     expect(mobile).toContain("env(safe-area-inset-bottom, 0px)");
   });
@@ -425,8 +423,8 @@ describe("cms.css media layout", () => {
   });
 });
 
-describe("cms.css block headers", () => {
-  // "Block N" has to follow the block's place in the list, not an index the
+describe("cms.css blocks", () => {
+  // A block's number has to follow its place in the list, not an index the
   // server wrote: a CSS counter over the rendered cards renumbers them after an
   // add, a move or a remove, with no script and nothing to go stale. The reset
   // sits on the list so a second page content area counts from one again.
@@ -434,30 +432,32 @@ describe("cms.css block headers", () => {
     expect(css).toMatch(/\.cms-blocks\s*\{[^}]*counter-reset:\s*cms-block/);
     expect(css).toMatch(/\.cms-block\s*\{[^}]*counter-increment:\s*cms-block/);
 
-    const prefix = /\.cms-block-legend::before\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(prefix).toContain('content: "Block " counter(cms-block) " · "');
+    const prefix = /\.cms-block-title::before\s*\{([^}]*)\}/.exec(css)?.[1];
+    expect(prefix).toContain("content: counter(cms-block)");
   });
 
-  // Variant A: the card keeps its stronger border and tinted header band, and
-  // has no left rail. The band is what makes the number readable at a glance;
-  // losing either would be a design change, not a tidy-up.
-  test("keeps the stronger border and header band, with no left rail", () => {
-    const block = /\.cms-block\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(block).toContain("border: 1px solid var(--border-strong)");
-    expect(block).not.toContain("border-left");
+  // Folded, a block is one line however long its first words are; open, the
+  // words are in the fields and the edge is the stronger one.
+  test("keeps a folded block to one line and marks the open one", () => {
+    const words = /\.cms-block \.cms-fold-meta\s*\{([^}]*)\}/.exec(css)?.[1];
+    expect(words).toContain("text-overflow: ellipsis");
+    expect(words).toContain("white-space: nowrap");
 
-    const legend = /\.cms-block-legend\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(legend).toContain("background: var(--surface-subtle)");
-    expect(legend).toContain("border-bottom: 1px solid var(--border)");
+    const open = /\.cms-block:has\(> details\[open\]\)\s*\{([^}]*)\}/.exec(
+      css,
+    )?.[1];
+    expect(open).toContain("border-color: var(--border-strong)");
   });
 
-  // "Block 6 · Banner" is one heading: the number and the name share a type
-  // family and size, rather than a sans prefix followed by a monospace name.
-  test("sets Block N and the block name in the same type", () => {
-    const code = /\.cms-block-legend code\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(code).toContain("font-family: inherit");
-    expect(code).toContain("font-size: inherit");
-    expect(code).not.toContain("--font-mono");
+  // Hiding half the editor is only right where the switch that brings it back
+  // is on screen, so both live in the stacked layout's media query.
+  test("shows one half of the editor at a time only where it stacks", () => {
+    const stacked = /@media \(width <= 1024px\) \{([\s\S]*?)\n\}/.exec(css);
+    expect(stacked?.[1]).toMatch(/\.cms-panel-switch \{\s*display: grid/);
+    expect(stacked?.[1]).toContain('[value="settings"]:checked');
+    expect(css.replace(stacked?.[0] ?? "", "")).not.toContain(
+      '[value="settings"]:checked',
+    );
   });
 });
 
@@ -884,95 +884,5 @@ describe("cms.css tap targets", () => {
         coarse,
       )?.[1] ?? "";
     expect(rule).toContain("min-width: var(--tap-target)");
-  });
-});
-
-describe("cms.css block header on touch", () => {
-  // The block's controls ride in a 44px header band, and base.css lifts every
-  // button to the 44px tap target on a coarse pointer. The button's own box is
-  // therefore the target an audit measures; the smaller pill the editor sees
-  // is drawn inside it. These tests pin the stylesheet's side of that split;
-  // `scripts/browser-smoke.test.ts` measures the laid-out box and the pill.
-  const coarse =
-    /@media\s*\(pointer:\s*coarse\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-
-  test("makes the block controls' own box the tap target", () => {
-    const rule =
-      /\.cms-block-move,\s*\n\s*\.cms-block-remove\s*\{([^}]*)\}/.exec(
-        coarse,
-      )?.[1] ?? "";
-    expect(rule).toContain("height: var(--tap-target)");
-    // The transparent button is what lets the pill show through it.
-    expect(rule).toContain("background: transparent");
-    expect(rule).toContain("border-color: transparent");
-    expect(rule).toContain("position: relative");
-  });
-
-  // The editor sees a shorter control than they press: a 36px pill centred
-  // behind the button's label, with the button's own 44px box around it.
-  test("draws a smaller pill inside the block controls", () => {
-    const rule =
-      /\.cms-block-move::before,\s*\n\s*\.cms-block-remove::before\s*\{([^}]*)\}/.exec(
-        coarse,
-      )?.[1] ?? "";
-    expect(rule).toContain('content: ""');
-    expect(rule).toContain("position: absolute");
-    expect(rule).toContain("height: var(--cms-block-control-height)");
-    expect(rule).toContain("top: 50%");
-    expect(rule).toContain("transform: translateY(-50%)");
-    expect(rule).toContain("z-index: -1");
-
-    // The button is transparent, so hover and focus must paint the pill
-    // rather than fill the whole target.
-    const hover =
-      /\.cms-block-move:hover::before,\s*\n\s*\.cms-block-move:focus::before\s*\{([^}]*)\}/.exec(
-        coarse,
-      )?.[1] ?? "";
-    expect(hover).toContain("background: var(--surface-hover)");
-  });
-
-  // The band is the target's height, so the controls sit flush at its top.
-  // The centring is written as the difference between the two heights, so a
-  // change to either moves the actions with it. The desktop offset
-  // (`--space-2`, 8px) is what used to hang them below the band.
-  test("centres the block controls in the band", () => {
-    const rule =
-      /\.cms-block > \.cms-block-actions\s*\{([^}]*)\}/.exec(coarse)?.[1] ?? "";
-    expect(rule).toContain(
-      "top: calc((var(--cms-block-band-height) - var(--tap-target)) / 2)",
-    );
-  });
-
-  // The band was 44px before the fix and the ticket asked for it not to
-  // stretch, so pin both the band and the space the card reserves for it: the
-  // legend is out of flow, and a change to one without the other clips it.
-  // The two control heights are tokens so the rules above can derive from
-  // them rather than repeating the literals.
-  test("keeps the header band at its own height", () => {
-    const block = /\.cms-block\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(block).toContain("--cms-block-band-height: 44px");
-    expect(block).toContain("--cms-block-control-height: 36px");
-    expect(block).toContain(
-      "padding: calc(var(--cms-block-band-height) + var(--space-4))",
-    );
-
-    const legend = /\.cms-block-legend\s*\{([^}]*)\}/.exec(css)?.[1];
-    expect(legend).toContain("min-height: var(--cms-block-band-height)");
-  });
-
-  // The compact height is a coarse-pointer rule: a mouse keeps the 28px
-  // controls and the actions' 8px offset, so desktop is untouched.
-  test("leaves the desktop controls alone", () => {
-    const desktop =
-      /^\.cms-block-move,\s*\n\.cms-block-remove,\s*\n\.cms-delete-button\s*\{([^}]*)\}/m.exec(
-        css,
-      )?.[1] ?? "";
-    expect(desktop).toContain("height: 28px");
-    expect(desktop).not.toContain("min-height");
-
-    const actions = /\.cms-block > \.cms-block-actions\s*\{([^}]*)\}/.exec(
-      css,
-    )?.[1];
-    expect(actions).toContain("top: var(--space-2)");
   });
 });

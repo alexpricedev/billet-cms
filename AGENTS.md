@@ -95,7 +95,13 @@ repo. This file is only the invariants.
   hidden input and a `requestSubmit` — and with JavaScript off Preview posts
   exactly as it always did. It lives outside `cms-form.ts` because that bundle
   has a byte budget (`client/boundaries.test.ts`) and this is page chrome, not
-  content serialisation.
+  content serialisation. Two more pieces of page chrome are presentation only
+  and not exceptions: `unsaved-status.ts` says "Unsaved changes" in the save
+  bar and turns Publish off, because Publish sends the last saved revision, and
+  `fold-rows.ts` keeps a folded menu item's line in step with its fields.
+  `src/client/page-editor.ts` does the same for a page's blocks and its search
+  preview, and opens a folded block that hides a control the editor is sent to;
+  it is a bundle of its own because only the page editor needs it.
 
   The larger one: **the generated CMS form.**
   `src/client/cms-form.ts` is shipped for the block editor and
@@ -250,7 +256,8 @@ repo. This file is only the invariants.
   plain form: it posts the tree as a flat list of rows with a level, and the
   row buttons (add, remove, move, indent, outdent) post back and re-render
   without saving (`services/content/menu-rows.ts`), so it needs no client
-  script and is not a fourth exception. The site's `getMenu` resolves page
+  script and is not a fourth exception. Each row is a `<details>`: a closed
+  row's fields still post, so folding never changes a save. The site's `getMenu` resolves page
   links on read and drops a dead one with its children; it validates against
   `MAX_MENU_DEPTH` rather than the declared depth, so a deploy that tightens a
   limit never takes a published menu off the site. Export and pull carry
@@ -280,6 +287,13 @@ repo. This file is only the invariants.
   or the next save drops what was drafted. A revision from before 0.26.0 has no
   `settings` and leaves the columns as they are. The URL's draft is
   `cms_pages.draft_url`.
+- **A draft waits for Publish when its newest revision isn't the live one**, or
+  when a page has a `draft_url` (an address change alone writes no revision).
+  `services/content/pending-targets.ts` holds that rule for every kind, for the
+  Drafts page and its sidebar count; a target with no revision, or one the site
+  no longer declares (for a page, its type), isn't waiting. The count is read on every signed-in
+  request, so keep that query to index lookups. An unpublished record has no
+  published revision either, so it can't be told from one that was never live.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

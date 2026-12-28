@@ -632,27 +632,28 @@ describe("browser smoke", () => {
     const list = await until(bodyText, (text) => text.includes("Header"));
     expect(list).toContain("Live");
     await goto(`${CMS_BASE}/cms/menus/${menuId}`);
-    const editor = await until(bodyText, (text) => text.includes("Item 3"));
-    expect(editor).toContain("Level 2");
+    const editor = await until(bodyText, (text) => text.includes("Blog"));
+    expect(editor).toContain("Select an item to change it.");
   });
 
-  // The menu editor has no script: a row button posts the whole form and the
-  // server answers with the rows rearranged. A real browser proves the button
+  // A row button posts the whole form and the server answers with the rows
+  // rearranged. A real browser proves the button
   // submits its own value and that the nested row is drawn indented.
   test("a menu row action posts back and re-renders the outline", async () => {
     await goto(`${CMS_BASE}/cms/menus/${menuId}`);
-    await until(bodyText, (text) => text.includes("Item 3"));
+    await until(bodyText, (text) => text.includes("Blog"));
 
     const indent = await view.evaluate<number>(
       `(() => {
-        const top = document.querySelector("#menu-item-1").getBoundingClientRect().left;
-        const nested = document.querySelector("#menu-item-2").getBoundingClientRect().left;
+        const top = document.querySelector("#menu-item-1 [data-fold-title]").getBoundingClientRect().left;
+        const nested = document.querySelector("#menu-item-2 [data-fold-title]").getBoundingClientRect().left;
         return Math.round(nested - top);
       })()`,
     );
     expect(indent).toBeGreaterThan(0);
 
     // Move Blog above Studio. Nothing is saved: the rows come back reordered.
+    await view.click("#menu-item-3 summary");
     await view.scrollTo("button[value='up:2']", { block: "center" });
     await clickThrough("button[value='up:2']");
     const moved = await until(
@@ -663,7 +664,7 @@ describe("browser smoke", () => {
       (value) => value === "Blog",
     );
     expect(moved).toBe("Blog");
-    expect(await bodyText()).toContain("No unpublished changes");
+    expect(await bodyText()).toContain("Unsaved changes");
   });
 
   // The tap target is a `@media (pointer: coarse)` rule, so it can only be
@@ -944,7 +945,7 @@ describe("browser smoke", () => {
         ),
       (present) => present,
     );
-    expect(await fieldGaps(".cms-page-settings")).toEqual([16, 16, 16, 16]);
+    expect(await fieldGaps(".cms-page-settings")).toEqual([16, 16, 16, 16, 16]);
   });
 
   // A phone's editor ends in the sticky action bar, so a warning that opens
@@ -1032,6 +1033,32 @@ describe("browser smoke", () => {
     await view.resize(1280, 900);
   });
 
+  // A block that matches the live page carries its "Changed" badge hidden, for
+  // the script to show on the first edit. `.badge` and `.btn` set `display`,
+  // which beats the browser's own `[hidden]` rule, so only a real engine can
+  // tell whether the attribute hides anything.
+  test("the page editor's hidden badges and buttons stay out of sight", async () => {
+    await goto(`${CMS_BASE}/cms/pages/${pageId}`);
+    const shown = await until(
+      () =>
+        view.evaluate<string[] | null>(
+          `(() => {
+            const head = document.querySelector(".cms-blocks-head");
+            if (!head) return null;
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.hidden = true;
+            document.querySelector(".cms-page-content-section").append(badge);
+            return [...document.querySelectorAll(".cms-page-form [hidden]")]
+              .filter((el) => getComputedStyle(el).display !== "none")
+              .map((el) => el.outerHTML.slice(0, 80));
+          })()`,
+        ),
+      (value) => value !== null,
+    );
+    expect(shown).toEqual([]);
+  });
+
   // The Add block menu opens upward by default. On a phone with Add block near
   // the top of the screen, upward would put its first items behind the sticky
   // nav, where a real tap hits the nav's logo link instead (PR #129). The
@@ -1051,10 +1078,11 @@ describe("browser smoke", () => {
     );
 
     // Put Add block 60px from the top, with the 56px nav over the page above
-    // it — the position the bug was reported at. The page's settings run well
-    // below the button, so there is room to scroll it up there.
+    // it — the position the bug was reported at. This page has no blocks and its
+    // settings are behind the switch, so give it the length to scroll there.
     await view.evaluate(
       `(() => {
+        document.querySelector(".cms-page-form").style.paddingBottom = "100vh";
         const toggle = document.querySelector("[data-block-add-toggle]");
         const top = toggle.getBoundingClientRect().top + window.scrollY;
         window.scrollTo(
@@ -1120,14 +1148,12 @@ describe("browser smoke", () => {
     await view.resize(1280, 900);
   });
 
-  // The block header's controls change shape only on a coarse pointer. The
-  // button's own box must stay the 44px target (an audit measures that box),
-  // while the pill drawn inside it is smaller, and the whole control must sit
-  // inside the 44px header band rather than overhang its bottom border.
-  // happy-dom has no media queries and the CSS unit test reads the source;
-  // only a real engine gives the laid-out boxes and the pseudo-element.
+  // A block's controls sit under its fields when it is open. Each must be a
+  // 44px target on a coarse pointer and stay inside the card, and the fields
+  // must fit it: inside <details> the browser's own wrapper would otherwise
+  // give them `content-box`. happy-dom has no layout; only a real engine does.
   test.skipIf(process.platform === "darwin")(
-    "the block header's controls fit the band on a phone",
+    "an open block's fields and controls fit its card on a phone",
     async () => {
       // Navigate before resizing: the CDP target a fresh WebView resizes does
       // not exist yet when this test runs alone.
@@ -1162,76 +1188,37 @@ describe("browser smoke", () => {
       const measured = await until(
         () =>
           view.evaluate<{
-            bandTop: number;
-            bandBottom: number;
-            bandHeight: number;
-            actionsTop: number;
-            moves: number;
-            removes: number;
-            controls: {
-              height: number;
-              top: number;
-              bottom: number;
-              pillHeight: number;
-            }[];
+            open: boolean;
+            controls: number[];
+            overhang: number;
           } | null>(
             `(() => {
               const block = document.querySelector("[data-cms-block]");
-              const legend = block?.querySelector(".cms-block-legend");
               const actions = block?.querySelector(".cms-block-actions");
-              if (!block || !legend || !actions) return null;
-              const band = legend.getBoundingClientRect();
-              const controls = Array.from(
-                actions.querySelectorAll(
-                  ".cms-block-move, .cms-block-remove",
-                ),
-              ).map((control) => {
-                const box = control.getBoundingClientRect();
-                return {
-                  height: Math.round(box.height),
-                  top: Math.round(box.top),
-                  bottom: Math.round(box.bottom),
-                  pillHeight: Math.round(
-                    Number.parseFloat(
-                      getComputedStyle(control, "::before").height,
-                    ),
-                  ),
-                };
-              });
+              if (!block || !actions) return null;
+              const edge = block.getBoundingClientRect().right;
+              const boxes = Array.from(
+                block.querySelectorAll(".cms-field, input, button"),
+                (box) => box.getBoundingClientRect(),
+              ).filter((box) => box.width > 0);
               return {
-                bandTop: Math.round(band.top),
-                bandBottom: Math.round(band.bottom),
-                bandHeight: Math.round(band.height),
-                actionsTop: Math.round(actions.getBoundingClientRect().top),
-                moves: actions.querySelectorAll(".cms-block-move").length,
-                removes: actions.querySelectorAll(".cms-block-remove").length,
-                controls,
+                open: block.querySelector("details").open,
+                controls: Array.from(
+                  actions.querySelectorAll("button"),
+                  (button) =>
+                    Math.round(button.getBoundingClientRect().height),
+                ),
+                overhang: Math.max(...boxes.map((box) => box.right)) - edge,
               };
             })()`,
           ),
-        (value) =>
-          value !== null &&
-          value.controls.length >= 3 &&
-          value.controls.every((control) => control.height === 44),
+        (value) => value?.controls.every((height) => height === 44) === true,
         5_000,
       );
 
-      expect(measured).not.toBeNull();
-      // The ticket asked for the header not to stretch: the band keeps its
-      // height and the controls fit inside it.
-      expect(measured?.bandHeight).toBe(44);
-      expect(measured?.actionsTop).toBe(measured?.bandTop);
-      expect(measured?.moves).toBe(2);
-      expect(measured?.removes).toBe(1);
-      for (const control of measured?.controls ?? []) {
-        // The element's own box is the target, so an audit measuring the
-        // button reads 44px rather than the pill's smaller height.
-        expect(control.height).toBeGreaterThanOrEqual(44);
-        expect(control.pillHeight).toBe(36);
-        // Nothing overhangs the band's top or bottom border.
-        expect(control.top).toBeGreaterThanOrEqual(measured?.bandTop ?? 0);
-        expect(control.bottom).toBeLessThanOrEqual(measured?.bandBottom ?? 0);
-      }
+      expect(measured?.open).toBe(true);
+      expect(measured?.controls).toEqual([44, 44, 44]);
+      expect(measured?.overhang).toBeLessThan(0);
 
       // The view is shared by every test in the file: put it back.
       await view.cdp("Emulation.setEmitTouchEventsForMouse", {

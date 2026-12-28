@@ -1,3 +1,4 @@
+import { descriptionNote, descriptionPreview } from "@shared/search-preview";
 import type { JSX } from "preact";
 import { ContentFields } from "../../components/cms/content-fields";
 import { DiscardDraft } from "../../components/cms/discard-draft";
@@ -6,6 +7,8 @@ import {
   ImagePicker,
   type PickerImage,
 } from "../../components/cms/image-picker";
+import { SaveBar } from "../../components/cms/save-bar";
+import { StateBadge } from "../../components/cms/state-badge";
 import { Flash, type FlashField } from "../../components/flash";
 import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
@@ -23,17 +26,14 @@ import type {
   RevisionConflict,
   UnavailableBlock,
 } from "../../services/content";
+import type { BlockState } from "../../services/content/draft-changes";
 import { normalisePageUrl } from "../../services/content/pages";
 import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { blockLabel } from "../../utils/block-title";
 import { formatWhen } from "../../utils/format";
-import {
-  previewReason,
-  publishReason,
-  publishStatusLine,
-} from "../../utils/publish-status";
+import { publishStatus } from "../../utils/publish-status";
 import { PageBlocks } from "./page-blocks";
 
 export interface PageFormProps {
@@ -116,7 +116,18 @@ export interface PageFormProps {
    * a failed save passes what the editor typed so their input isn't discarded.
    */
   values?: PageSettingsInput & { pageType: string };
+  /** How each block differs from the live page; absent when nothing is live. */
+  blockStates?: BlockState[];
+  /** The blocks to show open; the first one when absent. */
+  openBlocks?: number[];
+  /** Which half a phone shows first; both are on screen on a wide one. */
+  panel?: EditorPanel;
+  /** The site's address without its protocol, for the search preview. */
+  siteHost?: string;
 }
+
+/** The page editor's two halves, which take turns on a narrow screen. */
+export type EditorPanel = "content" | "settings";
 
 /**
  * One line in the error banner's list.
@@ -297,6 +308,10 @@ export const PageForm = ({
   refusedPublish,
   notice,
   values,
+  blockStates,
+  openBlocks,
+  panel = "content",
+  siteHost = "",
 }: PageFormProps) => {
   const settings = values ?? {
     pageType: page.pageType,
@@ -310,14 +325,17 @@ export const PageForm = ({
   const upToDate =
     latestRevisionId !== null && latestRevisionId === publishedRevisionId;
   const canPublish = hasDraft && !upToDate;
-  const status = publishStatusLine({
+  const status = publishStatus({
     latestRevisionAt,
     upToDate,
     published: publishedRevisionId !== null,
     publishedRevisionAt,
   });
-  const publishWhy = publishReason(hasDraft, upToDate);
-  const previewWhy = previewReason(hasDraft, upToDate);
+  // A refused save shows what was typed, which no revision holds.
+  const unsavedForm =
+    Boolean(conflict) ||
+    (!refusedPublish &&
+      ((settingsErrors?.size ?? 0) > 0 || (contentIssues?.length ?? 0) > 0));
 
   // Only a saved draft URL that differs from the live one will redirect on
   // Publish. Earlier moves' redirects are already live and are not mentioned.
@@ -342,6 +360,11 @@ export const PageForm = ({
     : settings.url.trim() !== storedUrl;
 
   const uneditable = pageType === null;
+  const saveLabel = uneditable
+    ? null
+    : conflict
+      ? "Overwrite and save"
+      : "Save draft";
 
   // A site that predates labels has `label = ''` on every block type until it
   // republishes (migration 021). The editor falls back to the humanised name
@@ -415,6 +438,18 @@ export const PageForm = ({
           </>
         }
         title={page.title}
+        badge={
+          <StateBadge
+            short
+            state={
+              publishedRevisionId === null
+                ? { kind: "never" }
+                : canPublish
+                  ? { kind: "draft", since: latestRevisionAt ?? new Date() }
+                  : { kind: "live" }
+            }
+          />
+        }
       />
 
       {notice && (
@@ -477,6 +512,37 @@ export const PageForm = ({
         />
       )}
 
+      {/* Radios rather than buttons, so the switch works without JavaScript.
+          They sit outside the form, where a change isn't an edit, and belong
+          to it by id, so a save comes back to the same half. */}
+      {!uneditable && (
+        <fieldset className="cms-panel-switch" data-panel-switch>
+          <legend className="sr-only">Show</legend>
+          <label>
+            <input
+              type="radio"
+              className="cms-panel-radio"
+              name="panel"
+              value="content"
+              form="cms-page-form"
+              checked={panel === "content"}
+            />
+            Content
+          </label>
+          <label>
+            <input
+              type="radio"
+              className="cms-panel-radio"
+              name="panel"
+              value="settings"
+              form="cms-page-form"
+              checked={panel === "settings"}
+            />
+            Settings and SEO
+          </label>
+        </fieldset>
+      )}
+
       {!uneditable && (
         <form
           id="cms-page-form"
@@ -525,9 +591,13 @@ export const PageForm = ({
             data-cms-dropped
           />
 
+          {/* Which blocks are open, set by the editor on submit, so a save
+              comes back to them. Without JavaScript the first one opens. */}
+          <input type="hidden" name="open_blocks" value="" data-open-blocks />
+
           <div className="editor-layout">
             {/* One grid column: the page's own fields above its blocks. */}
-            <div className="cms-page-main">
+            <div className="cms-page-main" data-panel="content">
               {pageType && pageType.fields.length > 0 && (
                 // The page type's own fields. Their container is outside the
                 // block list, so `cms-form.ts` reads them into `fields` and
@@ -552,7 +622,17 @@ export const PageForm = ({
                 </section>
               )}
               <section className="cms-page-content-section" aria-label="Blocks">
-                <h2>Blocks</h2>
+                <div className="cms-blocks-head">
+                  <h2>Blocks</h2>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    data-fold-all
+                    hidden
+                  >
+                    Open all
+                  </button>
+                </div>
                 <noscript>
                   <p className="cms-noscript">
                     Editing rich text, lists and blocks needs JavaScript. You
@@ -572,6 +652,8 @@ export const PageForm = ({
                     pickerImages={pickerImages}
                     refOptions={refOptions}
                     uploadCsrfToken={uploadCsrfToken}
+                    states={blockStates}
+                    openBlocks={openBlocks}
                   />
                 ) : (
                   <p className="cms-blocks-empty">
@@ -582,8 +664,86 @@ export const PageForm = ({
               </section>
             </div>
 
-            <section className="cms-page-settings" aria-label="Page settings">
-              <h2>Settings</h2>
+            <section
+              className="cms-page-settings"
+              aria-label="Settings and SEO"
+              data-panel="settings"
+            >
+              <h2>Settings and SEO</h2>
+              <SettingsControl
+                name="title"
+                label="Title"
+                value={settings.title}
+                errors={settingsErrors?.get("title")}
+                required
+              />
+              <SettingsControl
+                name="seoDescription"
+                label="SEO description"
+                help={descriptionNote(settings.seoDescription ?? "")}
+                value={settings.seoDescription ?? ""}
+                errors={settingsErrors?.get("seoDescription")}
+                textarea
+              />
+              <div className="cms-field">
+                <span className="cms-field-label">In search results</span>
+                <div className="cms-search-preview" data-search-preview>
+                  <small>
+                    {siteHost}
+                    <span data-search-url>{settings.url}</span>
+                  </small>
+                  <b data-search-title>{settings.title}</b>
+                  <span data-search-description>
+                    {descriptionPreview(settings.seoDescription ?? "")}
+                  </span>
+                </div>
+              </div>
+              <SettingsControl
+                name="url"
+                label="URL"
+                help="The path the page is served at, e.g. /company."
+                value={settings.url}
+                errors={settingsErrors?.get("url")}
+                required
+                live={page.url}
+                extra={{
+                  id: "url-move",
+                  node: (
+                    <p
+                      className="cms-field-help cms-url-move"
+                      id="url-move"
+                      data-url-move
+                      hidden={!moving}
+                    >
+                      <span aria-hidden="true">⚠ </span>
+                      {publishedRevisionId !== null ? (
+                        <>
+                          Publishing moves this page: <code>{page.url}</code>{" "}
+                          will redirect to{" "}
+                          <code data-url-move-to>{movingTo}</code>.
+                        </>
+                      ) : (
+                        // A page that has never been published has nothing live
+                        // to protect, so its address moves on Save — no
+                        // redirect, and no waiting for Publish.
+                        <>
+                          Saving moves this page to{" "}
+                          <code data-url-move-to>{movingTo}</code>.
+                        </>
+                      )}
+                    </p>
+                  ),
+                }}
+              />
+              <ImagePicker
+                name="socialImageId"
+                label="Social image"
+                help="Shown when this page is shared on social media. Choose an upload, or drop in a new one."
+                value={settings.socialImageId ?? null}
+                image={socialImage}
+                errors={settingsErrors?.get("socialImageId")}
+                uploadCsrfToken={uploadCsrfToken}
+              />
               <div className="cms-field" data-field-kind="setting">
                 <label className="cms-field-label" htmlFor="pageType">
                   Page type
@@ -633,67 +793,6 @@ export const PageForm = ({
                   </ul>
                 )}
               </div>
-              <SettingsControl
-                name="url"
-                label="URL"
-                help="The path the page is served at, e.g. /company."
-                value={settings.url}
-                errors={settingsErrors?.get("url")}
-                required
-                live={page.url}
-                extra={{
-                  id: "url-move",
-                  node: (
-                    <p
-                      className="cms-field-help cms-url-move"
-                      id="url-move"
-                      data-url-move
-                      hidden={!moving}
-                    >
-                      <span aria-hidden="true">⚠ </span>
-                      {publishedRevisionId !== null ? (
-                        <>
-                          Publishing moves this page: <code>{page.url}</code>{" "}
-                          will redirect to{" "}
-                          <code data-url-move-to>{movingTo}</code>.
-                        </>
-                      ) : (
-                        // A page that has never been published has nothing live
-                        // to protect, so its address moves on Save — no
-                        // redirect, and no waiting for Publish.
-                        <>
-                          Saving moves this page to{" "}
-                          <code data-url-move-to>{movingTo}</code>.
-                        </>
-                      )}
-                    </p>
-                  ),
-                }}
-              />
-              <SettingsControl
-                name="title"
-                label="Title"
-                value={settings.title}
-                errors={settingsErrors?.get("title")}
-                required
-              />
-              <SettingsControl
-                name="seoDescription"
-                label="SEO description"
-                help="Used for the meta description and social cards."
-                value={settings.seoDescription ?? ""}
-                errors={settingsErrors?.get("seoDescription")}
-                textarea
-              />
-              <ImagePicker
-                name="socialImageId"
-                label="Social image"
-                help="Shown when this page is shared on social media. Choose an upload, or drop in a new one."
-                value={settings.socialImageId ?? null}
-                image={socialImage}
-                errors={settingsErrors?.get("socialImageId")}
-                uploadCsrfToken={uploadCsrfToken}
-              />
               {/* Deleting goes through a confirm step that names the page, its
                   redirects and the pages linking to it, rather than deleting
                   on one click. It is a link, not a submit: the save payload
@@ -709,106 +808,66 @@ export const PageForm = ({
         </form>
       )}
 
-      {/* The status line and the disabled-button reasons are the bar's own
-          persistent state and help text, not event notices: they render on
-          every load and are never dismissible, so they stay out of Flash. */}
-      <section className="cms-actions" aria-label="Publishing">
-        <p className="cms-publish-status" role="status">
-          {status}
-        </p>
-        <div className="cms-action-buttons">
-          {/* Outside the save form so the bar can be sticky and hold every
-              action, but still a submit of it: `form` is what keeps Enter in a
-              field saving, and the preview guard's `requestSubmit` working. */}
-          {!uneditable && (
-            <button
-              type="submit"
-              form="cms-page-form"
-              className={`cms-save btn ${canPublish ? "btn-secondary" : "btn-primary"}`}
-            >
-              {conflict ? "Overwrite and save" : "Save draft"}
-            </button>
-          )}
-          <form
-            method="POST"
-            action={`/cms/pages/${page.id}/publish`}
-            data-confirm={publishMessage}
-            data-confirm-title={`Publish '${page.title}'?`}
-            data-confirm-label="Publish"
-            data-confirm-danger="false"
-          >
-            <input type="hidden" name="_csrf" value={publishCsrfToken} />
-            <input
-              type="hidden"
-              name="revision"
-              value={latestRevisionId ?? ""}
+      <SaveBar
+        formId="cms-page-form"
+        status={status}
+        unsaved={unsavedForm}
+        canPublish={canPublish}
+        saveLabel={saveLabel}
+        publish={{
+          action: `/cms/pages/${page.id}/publish`,
+          csrfToken: publishCsrfToken,
+          revisionId: latestRevisionId,
+          title: `Publish '${page.title}'?`,
+          message: publishMessage,
+        }}
+      >
+        <a
+          className="cms-history-link btn btn-ghost"
+          href={`/cms/pages/${page.id}/history`}
+        >
+          History
+        </a>
+        {discardCsrfToken &&
+          publishedRevisionId &&
+          (canPublish || draftPending) && (
+            <DiscardDraft
+              action={`/cms/pages/${page.id}/discard`}
+              csrfToken={discardCsrfToken}
+              title={page.title}
             />
-            <button
-              type="submit"
-              className={`cms-publish-button btn ${canPublish ? "btn-primary" : "btn-secondary"}`}
-              disabled={!canPublish}
-              aria-describedby={publishWhy ? "publish-reason" : undefined}
-            >
-              Publish
-            </button>
-          </form>
-          {/* Preview mints a short-lived token and opens the site in a new tab
+          )}
+        {/* Preview mints a short-lived token and opens the site in a new tab
               with it, so the editor sees the draft without leaving the CMS.
               Disabled with no draft, and when the draft is already the live
               revision: from a clean page there is no unpublished change to
               preview. The preview guard enables it on the first edit — unsaved
               edits are an unpublished change — and that click saves first.
               Publish stays disabled in the same two cases. */}
-          <form
-            method="POST"
-            action={`/cms/pages/${page.id}/preview`}
-            target="_blank"
-            rel="noopener"
+        <form
+          method="POST"
+          action={`/cms/pages/${page.id}/preview`}
+          target="_blank"
+          rel="noopener"
+        >
+          <input type="hidden" name="_csrf" value={previewCsrfToken} />
+          <button
+            type="submit"
+            className="cms-preview-button btn btn-secondary"
+            disabled={!canPublish}
+            aria-describedby={canPublish ? undefined : "publish-status"}
+            data-preview-submit
           >
-            <input type="hidden" name="_csrf" value={previewCsrfToken} />
-            <button
-              type="submit"
-              className="cms-preview-button btn btn-secondary"
-              disabled={!canPublish}
-              aria-describedby={previewWhy ? "preview-reason" : undefined}
-              data-preview-submit
-            >
-              Preview draft <Icon name="external-link" size={14} />
-              <span className="sr-only">(opens in a new tab)</span>
-            </button>
-          </form>
-          {discardCsrfToken &&
-            publishedRevisionId &&
-            (canPublish || draftPending) && (
-              <DiscardDraft
-                action={`/cms/pages/${page.id}/discard`}
-                csrfToken={discardCsrfToken}
-                title={page.title}
-              />
-            )}
-          <a
-            className="cms-history-link btn btn-ghost"
-            href={`/cms/pages/${page.id}/history`}
-          >
-            History
-          </a>
-        </div>
-        {(publishWhy || previewWhy) && (
-          <p className="cms-action-reason">
-            {publishWhy && <span id="publish-reason">{publishWhy}</span>}
-            {publishWhy && previewWhy && " "}
-            {previewWhy && (
-              <span id="preview-reason" data-preview-reason>
-                {previewWhy}
-              </span>
-            )}
-          </p>
-        )}
-      </section>
+            Preview <Icon name="external-link" size={14} />
+            <span className="sr-only">(opens in a new tab)</span>
+          </button>
+        </form>
+      </SaveBar>
 
       {!uneditable && (
         <>
           <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
+          <script type="module" src={getAssetUrl("/assets/page-editor.js")} />
           <script type="module" src={getAssetUrl("/assets/image-picker.js")} />
         </>
       )}

@@ -103,6 +103,19 @@
   color: var(--text);
 }
 
+/* How many drafts are waiting, at the end of the row. */
+[data-component="nav"] .nav-count {
+  background: var(--warning);
+  border-radius: 999px;
+  color: var(--canvas);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.4;
+  margin-left: auto;
+  padding: 1px 7px;
+}
+
 /* A Site group link: its words take the row, the new-tab mark sits right. */
 [data-component="nav"] .nav-link-label {
   flex: 1;

@@ -77,7 +77,7 @@ with `Geist` first for a host that installs it. Mono is the system mono stack.
 |---|---|---|---|
 | Page title | 24px / 1.25 | 600 | `letter-spacing: -0.02em`, one per page |
 | Section heading | 16px / 1.4 | 600 | `h2`, groups and panels |
-| Component heading | 14px / 1.4 | 600 | block legend, field group |
+| Component heading | 14px / 1.4 | 600 | field group |
 | Body | 14px / 1.6 | 400 | interface copy |
 | Reading body | 15px / 1.65 | 400 | rich-text editing surface |
 | Rich-text headings | 24 / 16 / 15px | 600 | `h2` / `h3` / `h4` inside the editing surface, so levels read apart |
@@ -191,11 +191,24 @@ control, help and error stay 6px apart.
 
 ### Page editor blocks
 
-A block is a bordered card. Its 44px legend band is `--surface-subtle` across
-the top, a hairline `--border` below, carrying "Block N · " in `--text-muted`
-and the block type's **label** in `--text` at 13.5/500 — one heading, never the
-developer slug and never a second type scale. The move and remove controls ride
-at the right of the band.
+A block is a bordered card that folds to one line: a chevron, its place in the
+page in `--text-muted`, the block type's **label** at 13.5/500 (never the
+developer slug), its first words in `--text-muted` cut to fit, and how it
+differs from the live page ("Changed", "Added" or "Moved", in the warning
+badge). The first block arrives open, and so does any block with an error; a save
+comes back to the blocks that were open. **Open all** sits beside the heading.
+
+An open block has the stronger border and a `--surface-subtle` line. Move up,
+Move down and Remove sit under its fields, over a hairline, so a folded page is
+a list to read and not a wall of buttons. The arrows keep focus, for the next
+press.
+
+**Settings and SEO** is the aside: the title, the SEO description with a
+character count, a preview of the page as a search result, then the address,
+the social image and the page type. Where the two columns stack (1024px and
+under) a two-part switch, Content or Settings and SEO, shows one at a time. It
+is a pair of radios, so it works without JavaScript, and a refused save opens
+the half that needs fixing.
 
 **Add block** is the one action under the last block: full width of the blocks
 column at `--field-height` (44px), on `--surface` with a dashed
@@ -215,6 +228,31 @@ A type the page already holds at its `max` is left out of the menu, and the
 button is hidden when no type is left. There is no disabled item and no "off"
 sentence: a limit is expressed by absence. The empty state, "This page has no
 blocks yet. Add one below.", is muted 13px directly above the button.
+
+### Menu editor
+
+A menu is one bordered card with a line per item: the type's icon, the item's
+words, where it goes in `--text-muted`, and a chevron. A line is 48px (56px and
+two rows of text on a phone) and is indented one step per level. It is a native
+`<details>`: opening it shows the item's fields on `--canvas` underneath, with
+Text beside the destination, and the item's own buttons (up, down, out, in, Add
+below, Remove) in one row at the end. A closed item's fields still submit.
+Items stay closed on arrival. One opens by itself when it needs fixing, or when
+the last button pressed left the editor at it.
+
+### Save bar
+
+Every editor ends in the same sticky bar (`SaveBar`): the state on the left,
+the quieter actions (History, Discard draft, Preview) next, Save draft and
+Publish last. The state is a few words ("Draft saved, not live yet"), with the
+times under it in `--text-muted`, and is what a disabled Publish or Preview
+points at. On a phone the times go, and Save draft and Publish split a row of
+their own.
+
+**Decision (2026-12-28).** From the first edit the state reads "Unsaved
+changes", Save draft becomes the primary button and Publish is off. Publish
+sends the last saved draft, so leaving it on would publish something other than
+what is on screen.
 
 ### Image picker
 
@@ -252,6 +290,18 @@ Collection pages use a compact table (`data-table`) or, where the markup is a
 list with per-row actions, a row that reads as a table row: hairline separators,
 40px height, title on the left, metadata and status on the right. Header cells
 are muted sentence case. Numbers are tabular.
+
+A list an editor searches starts with `ListTools`: filter tabs with a count
+each, and a search box by title or URL. They are links and a GET form, so a
+filtered list has an address. On a phone the search box comes first and the
+tabs scroll sideways in one row.
+
+**Pages** is one card per section with a line per page, stepped in under its
+parent (24px, 16px on a phone). The chevron at the line's start opens the pages
+below it, and a folded branch says how many drafts are inside. "Live" is quiet
+text and only what is waiting gets a badge. Move up and Move down show only
+after the section's **Reorder** link, so they are out of the way when reading.
+A search or a filter swaps the tree for a flat list of what matched.
 
 ### Badges
 
@@ -317,8 +367,13 @@ column. The rail holds the brand, grouped destinations, and the account actions
 pinned to the bottom. It has a hairline right border and the canvas colour, so
 the surface-coloured content reads as the page.
 
-The destinations are three groups, each a group label over a list, one after
-another with the normal group spacing:
+**Drafts** comes first, on its own above the groups, because it gathers what is
+waiting for Publish from every screen below it. The number waiting sits at the
+end of its row in a filled warning-coloured pill, and is left off at zero. It is
+not where `/cms` lands.
+
+The other destinations are three groups, each a group label over a list, one
+after another with the normal group spacing:
 
 - **Content**: Pages, Shared content, Menus, Collections, Media, Files and Tags,
   each shown only when the site's published schema gives it something to do.
@@ -346,7 +401,7 @@ Every page has the same content hierarchy:
 
 Content is capped at 1120px and left-aligned inside the column; forms cap at
 720px so lines do not run long. The page editor is the one two-column layout:
-blocks in the main column, settings in a 320px aside, stacking below 1024px.
+blocks in the main column, settings in a 320px aside, one at a time below 1024px.
 
 ## Interaction patterns
 

@@ -133,6 +133,8 @@ const ICONS = {
   // Nest a menu item under the one above it, or lift it back out
   "indent-increase": ["M21 5H11", "M21 12H11", "M21 19H11", "m3 8 4 4-4 4"],
   "indent-decrease": ["M21 5H11", "M21 12H11", "M21 19H11", "m7 8-4 4 4 4"],
+  // A row that opens in place
+  "chevron-right": ["m9 18 6-6-6-6"],
   // Add a menu item
   plus: ["M5 12h14", "M12 5v14"],
   // The site this CMS edits

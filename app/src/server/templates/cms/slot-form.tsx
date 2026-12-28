@@ -2,6 +2,7 @@ import { ContentFields } from "../../components/cms/content-fields";
 import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
+import { SaveBar } from "../../components/cms/save-bar";
 import { Flash, type FlashField } from "../../components/flash";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
@@ -17,7 +18,7 @@ import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
-import { publishReason, publishStatusLine } from "../../utils/publish-status";
+import { publishStatus } from "../../utils/publish-status";
 import { slotTitle } from "../../utils/slot-title";
 
 export interface SlotFormProps {
@@ -108,13 +109,15 @@ export const SlotForm = ({
   // Publish is the committing action only when it would actually do something;
   // otherwise it is a greyed secondary button with a reason beside it.
   const canPublish = hasDraft && !upToDate;
-  const status = publishStatusLine({
+  const status = publishStatus({
     latestRevisionAt,
     upToDate,
     published: publishedRevisionId !== null,
     publishedRevisionAt,
   });
-  const publishWhy = publishReason(hasDraft, upToDate);
+  // A refused save shows what was typed, which no revision holds.
+  const unsaved =
+    Boolean(conflict) || (!refusedPublish && (errors?.length ?? 0) > 0);
 
   const errorsByField = new Map<string, FieldError[]>();
   for (const issue of errors ?? []) {
@@ -274,70 +277,34 @@ export const SlotForm = ({
         />
       </form>
 
-      {/* The status line and the disabled-button reasons are the bar's own
-          persistent state and help text, not event notices: they render on
-          every load and are never dismissible, so they stay out of Flash. */}
-      <section className="cms-actions" aria-label="Publishing">
-        <p className="cms-publish-status" role="status">
-          {status}
-        </p>
-        <div className="cms-action-buttons">
-          {/* Outside the save form so the bar can be sticky and hold every
-              action, but still a submit of it: `form` is what keeps Enter in a
-              field saving. */}
-          <button
-            type="submit"
-            form="cms-slot-form"
-            className={`cms-save btn ${canPublish ? "btn-secondary" : "btn-primary"}`}
-          >
-            {conflict ? "Overwrite and save" : "Save draft"}
-          </button>
-          <form
-            method="POST"
-            action={`/cms/slots/${slot.id}/publish`}
-            data-confirm="The site picks it up within seconds."
-            data-confirm-title={`Publish '${slotTitle(slot)}'?`}
-            data-confirm-label="Publish"
-            data-confirm-danger="false"
-          >
-            <input type="hidden" name="_csrf" value={publishCsrfToken} />
-            {/* The revision this form rendered. Publishing it — rather than the
-                newest at submit time — is what makes a stale click a warning
-                instead of someone else's draft going live unseen. */}
-            <input
-              type="hidden"
-              name="revision"
-              value={latestRevisionId ?? ""}
-            />
-            <button
-              type="submit"
-              className={`cms-publish-button btn ${canPublish ? "btn-primary" : "btn-secondary"}`}
-              disabled={!canPublish}
-              aria-describedby={publishWhy ? "publish-reason" : undefined}
-            >
-              Publish
-            </button>
-          </form>
-          {discardCsrfToken && canPublish && publishedRevisionId && (
-            <DiscardDraft
-              action={`/cms/slots/${slot.id}/discard`}
-              csrfToken={discardCsrfToken}
-              title={slotTitle(slot)}
-            />
-          )}
-          <a
-            className="cms-history-link btn btn-ghost"
-            href={`/cms/slots/${slot.id}/history`}
-          >
-            History
-          </a>
-        </div>
-        {publishWhy && (
-          <p className="cms-action-reason">
-            <span id="publish-reason">{publishWhy}</span>
-          </p>
+      <SaveBar
+        formId="cms-slot-form"
+        status={status}
+        unsaved={unsaved}
+        canPublish={canPublish}
+        saveLabel={conflict ? "Overwrite and save" : "Save draft"}
+        publish={{
+          action: `/cms/slots/${slot.id}/publish`,
+          csrfToken: publishCsrfToken,
+          revisionId: latestRevisionId,
+          title: `Publish '${slotTitle(slot)}'?`,
+          message: "The site picks it up within seconds.",
+        }}
+      >
+        <a
+          className="cms-history-link btn btn-ghost"
+          href={`/cms/slots/${slot.id}/history`}
+        >
+          History
+        </a>
+        {discardCsrfToken && canPublish && publishedRevisionId && (
+          <DiscardDraft
+            action={`/cms/slots/${slot.id}/discard`}
+            csrfToken={discardCsrfToken}
+            title={slotTitle(slot)}
+          />
         )}
-      </section>
+      </SaveBar>
 
       <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
       <script type="module" src={getAssetUrl("/assets/image-picker.js")} />

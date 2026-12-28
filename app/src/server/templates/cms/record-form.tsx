@@ -2,6 +2,7 @@ import { ContentFields } from "../../components/cms/content-fields";
 import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
+import { SaveBar } from "../../components/cms/save-bar";
 import { Flash, type FlashField } from "../../components/flash";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
@@ -16,7 +17,7 @@ import type { FileOption } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
 import { formatWhen } from "../../utils/format";
-import { publishReason, publishStatusLine } from "../../utils/publish-status";
+import { publishStatus } from "../../utils/publish-status";
 
 export interface RecordFormProps {
   user: User;
@@ -93,13 +94,15 @@ export const RecordForm = ({
   const upToDate =
     latestRevisionId !== null && latestRevisionId === publishedRevisionId;
   const canPublish = hasDraft && !upToDate;
-  const status = publishStatusLine({
+  const status = publishStatus({
     latestRevisionAt,
     upToDate,
     published: publishedRevisionId !== null,
     publishedRevisionAt,
   });
-  const publishWhy = record ? publishReason(hasDraft, upToDate) : null;
+  // A refused save shows what was typed, which no revision holds.
+  const unsaved =
+    Boolean(conflict) || (!refusedPublish && (errors?.length ?? 0) > 0);
 
   const errorsByField = new Map<string, FieldError[]>();
   const issueFields: FlashField[] = [];
@@ -234,105 +237,78 @@ export const RecordForm = ({
         />
       </form>
 
-      <section className="cms-actions" aria-label="Publishing">
-        {record && (
-          <p className="cms-publish-status" role="status">
-            {status}
-          </p>
+      <SaveBar
+        formId="cms-record-form"
+        status={record ? status : null}
+        unsaved={unsaved}
+        canPublish={canPublish}
+        saveLabel={conflict ? "Overwrite and save" : "Save draft"}
+        publish={
+          record && tokens.publish
+            ? {
+                action: `/cms/records/${record.id}/publish`,
+                csrfToken: tokens.publish,
+                revisionId: latestRevisionId,
+                title: `Publish '${title}'?`,
+                message: "The site picks it up within seconds.",
+              }
+            : null
+        }
+      >
+        {record && tokens.discard && canPublish && publishedRevisionId && (
+          <DiscardDraft
+            action={`/cms/records/${record.id}/discard`}
+            csrfToken={tokens.discard}
+            title={title}
+            history={false}
+          />
         )}
-        <div className="cms-action-buttons">
-          <button
-            type="submit"
-            form="cms-record-form"
-            className={`cms-save btn ${canPublish ? "btn-secondary" : "btn-primary"}`}
+        {record && tokens.unpublish && publishedRevisionId && (
+          <form
+            method="POST"
+            action={`/cms/records/${record.id}/unpublish`}
+            data-confirm="The site stops showing it within seconds, everywhere it appears. Its drafts are kept."
+            data-confirm-title={`Unpublish '${title}'?`}
+            data-confirm-label="Unpublish"
+            data-confirm-danger="true"
           >
-            {conflict ? "Overwrite and save" : "Save draft"}
-          </button>
-          {record && tokens.publish && (
-            <form
-              method="POST"
-              action={`/cms/records/${record.id}/publish`}
-              data-confirm="The site picks it up within seconds."
-              data-confirm-title={`Publish '${title}'?`}
-              data-confirm-label="Publish"
-              data-confirm-danger="false"
-            >
-              <input type="hidden" name="_csrf" value={tokens.publish} />
-              <input
-                type="hidden"
-                name="revision"
-                value={latestRevisionId ?? ""}
-              />
-              <button
-                type="submit"
-                className={`cms-publish-button btn ${canPublish ? "btn-primary" : "btn-secondary"}`}
-                disabled={!canPublish}
-                aria-describedby={publishWhy ? "publish-reason" : undefined}
-              >
-                Publish
-              </button>
-            </form>
-          )}
-          {record && tokens.discard && canPublish && publishedRevisionId && (
-            <DiscardDraft
-              action={`/cms/records/${record.id}/discard`}
-              csrfToken={tokens.discard}
-              title={title}
-              history={false}
-            />
-          )}
-          {record && tokens.unpublish && publishedRevisionId && (
-            <form
-              method="POST"
-              action={`/cms/records/${record.id}/unpublish`}
-              data-confirm="The site stops showing it within seconds, everywhere it appears. Its drafts are kept."
-              data-confirm-title={`Unpublish '${title}'?`}
-              data-confirm-label="Unpublish"
-              data-confirm-danger="true"
-            >
-              <input type="hidden" name="_csrf" value={tokens.unpublish} />
-              <button type="submit" className="btn btn-ghost">
-                Unpublish
-              </button>
-            </form>
-          )}
-          {record && tokens.duplicate && (
-            <form
-              method="POST"
-              action={`/cms/records/${record.id}/duplicate`}
-              data-confirm="The copy is a new, unpublished draft of the last saved version. Changes on this page that you haven't saved aren't copied."
-              data-confirm-title={`Duplicate '${title}'?`}
-              data-confirm-label="Duplicate"
-              data-confirm-danger="false"
-            >
-              <input type="hidden" name="_csrf" value={tokens.duplicate} />
-              <button type="submit" className="btn btn-ghost">
-                Duplicate
-              </button>
-            </form>
-          )}
-          {record && tokens.delete && (
-            <form
-              method="POST"
-              action={`/cms/records/${record.id}/delete`}
-              data-confirm="Pages that show it lose it at once. This can't be undone."
-              data-confirm-title={`Delete '${title}'?`}
-              data-confirm-label="Delete"
-              data-confirm-danger="true"
-            >
-              <input type="hidden" name="_csrf" value={tokens.delete} />
-              <button type="submit" className="cms-delete-button btn btn-ghost">
-                Delete
-              </button>
-            </form>
-          )}
-        </div>
-        {publishWhy && (
-          <p className="cms-action-reason">
-            <span id="publish-reason">{publishWhy}</span>
-          </p>
+            <input type="hidden" name="_csrf" value={tokens.unpublish} />
+            <button type="submit" className="btn btn-ghost">
+              Unpublish
+            </button>
+          </form>
         )}
-      </section>
+        {record && tokens.duplicate && (
+          <form
+            method="POST"
+            action={`/cms/records/${record.id}/duplicate`}
+            data-confirm="The copy is a new, unpublished draft of the last saved version. Changes on this page that you haven't saved aren't copied."
+            data-confirm-title={`Duplicate '${title}'?`}
+            data-confirm-label="Duplicate"
+            data-confirm-danger="false"
+          >
+            <input type="hidden" name="_csrf" value={tokens.duplicate} />
+            <button type="submit" className="btn btn-ghost">
+              Duplicate
+            </button>
+          </form>
+        )}
+        {record && tokens.delete && (
+          <form
+            method="POST"
+            action={`/cms/records/${record.id}/delete`}
+            data-confirm="Pages that show it lose it at once. This can't be undone."
+            data-confirm-title={`Delete '${title}'?`}
+            data-confirm-label="Delete"
+            data-confirm-danger="true"
+          >
+            <input type="hidden" name="_csrf" value={tokens.delete} />
+            <button type="submit" className="cms-delete-button btn btn-ghost">
+              Delete
+            </button>
+          </form>
+        )}
+      </SaveBar>
 
       <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
       <script type="module" src={getAssetUrl("/assets/image-picker.js")} />

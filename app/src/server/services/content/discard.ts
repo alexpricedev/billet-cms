@@ -27,7 +27,9 @@ export type DiscardDraftResult =
   /** Nothing is live, so there is nothing to go back to. */
   | { ok: false; reason: "never-published" }
   /** The newest revision is already the live one. */
-  | { ok: false; reason: "no-draft" };
+  | { ok: false; reason: "no-draft" }
+  /** Someone saved after the revision the caller named. */
+  | { ok: false; reason: "stale" };
 
 const TABLES: Record<RevisionTargetType, string> = {
   page: "cms_pages",
@@ -41,6 +43,11 @@ export interface DiscardDraftInput {
   targetId: string;
   /** The identity discarding, for the copy's `created_by`. */
   actorId: string | null;
+  /**
+   * The draft the editor was shown. A newer one is refused as stale; compared
+   * under the row lock, so a save landing at the same moment isn't thrown away.
+   */
+  expectedRevisionId?: string;
   /**
    * What else the target keeps outside its revisions and has to put back (a
    * page's queued address, a record's title), run under the same row lock
@@ -72,6 +79,16 @@ export const discardDraft = async (
       throw new Error(`${input.targetType} ${input.targetId} not found`);
     }
 
+    const latest = await getLatestRevision(
+      input.targetType,
+      input.targetId,
+      tx,
+    );
+    const expected = input.expectedRevisionId;
+    if (expected && latest?.id !== expected) {
+      return { ok: false as const, reason: "stale" as const };
+    }
+
     const publishedId = locked[0].published_revision_id;
     const published = publishedId
       ? await getRevisionById(publishedId, tx)
@@ -80,11 +97,6 @@ export const discardDraft = async (
       return { ok: false as const, reason: "never-published" as const };
     }
 
-    const latest = await getLatestRevision(
-      input.targetType,
-      input.targetId,
-      tx,
-    );
     if (latest?.id === published.id) {
       return (await input.pending?.(tx))
         ? { ok: true as const, revision: published }
@@ -116,21 +128,25 @@ export const discardDraft = async (
 export const discardSlotDraft = (input: {
   slotId: string;
   actorId: string | null;
+  expectedRevisionId?: string;
 }): Promise<DiscardDraftResult> =>
   discardDraft({
     targetType: "slot",
     targetId: input.slotId,
     actorId: input.actorId,
+    expectedRevisionId: input.expectedRevisionId,
   });
 
 export const discardMenuDraft = (input: {
   menuId: string;
   actorId: string | null;
+  expectedRevisionId?: string;
 }): Promise<DiscardDraftResult> =>
   discardDraft({
     targetType: "menu",
     targetId: input.menuId,
     actorId: input.actorId,
+    expectedRevisionId: input.expectedRevisionId,
   });
 
 /**
@@ -142,6 +158,7 @@ export const discardMenuDraft = (input: {
 export const discardPageDraft = (input: {
   pageId: string;
   actorId: string | null;
+  expectedRevisionId?: string;
 }): Promise<DiscardDraftResult> => {
   const dropDraftUrl = async (tx: SQL): Promise<boolean> => {
     const rows = await tx`
@@ -155,6 +172,7 @@ export const discardPageDraft = (input: {
     targetType: "page",
     targetId: input.pageId,
     actorId: input.actorId,
+    expectedRevisionId: input.expectedRevisionId,
     also: async (tx) => {
       await dropDraftUrl(tx);
     },

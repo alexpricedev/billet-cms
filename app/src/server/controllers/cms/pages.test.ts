@@ -676,7 +676,7 @@ describe("Pages controller", () => {
         { type: "quote", body: document },
       ]);
       expect(menuLabels(html)).toEqual(["Quote"]);
-      expect(html).toContain("<code>Quote</code>");
+      expect(html).toContain('cms-block-title">Quote<');
       expect(html).not.toContain("<code></code>");
       expect(html).toContain('aria-label="Move the Quote block up"');
       expect(html).toContain('aria-label="Remove the Quote block"');
@@ -741,9 +741,9 @@ describe("Pages controller", () => {
       const html = await withBlocks("article", [
         { type: "quote", body: document },
       ]);
-      expect(html).toContain("<code>Pull quote</code>");
-      expect(html).not.toContain("<code>Quote</code>");
-      expect(html).not.toContain("<code>quote</code>");
+      expect(html).toContain('cms-block-title">Pull quote<');
+      expect(html).not.toContain('cms-block-title">Quote<');
+      expect(html).not.toContain('cms-block-title">quote<');
       // The block's own controls name it the same way: a screen-reader user
       // hears the label, never the slug.
       expect(html).toContain('aria-label="Move the Pull quote block up"');
@@ -771,8 +771,8 @@ describe("Pages controller", () => {
       if (!saved.ok) throw new Error("save failed");
 
       const html = await formHtml(created.page.id);
-      expect(html).toContain("<code>Unavailable block</code>");
-      expect(html).not.toContain("<code>Hero</code>");
+      expect(html).toContain('cms-block-title">Unavailable block<');
+      expect(html).not.toContain('cms-block-title">Hero<');
       expect(html).not.toContain("<code>hero</code>");
       expect(html).toContain('aria-label="Remove the unavailable block"');
     });
@@ -995,6 +995,10 @@ describe("Pages controller", () => {
     const statusOf = (html: string): string =>
       html.match(/class="cms-publish-status"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
 
+    /** The times beside the state. */
+    const detailOf = (html: string): string =>
+      html.match(/class="cms-publish-detail"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "";
+
     const publishButton = (html: string): string =>
       html.match(
         /<button[^>]*class="[^"]*cms-publish-button[^"]*"[^>]*>/,
@@ -1028,10 +1032,11 @@ describe("Pages controller", () => {
       const pageId = await create();
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toBe("No draft saved yet.");
-      expect(html).toContain("Nothing to publish: no draft saved yet.");
-      expect(html).toContain("No draft to preview.");
+      expect(statusOf(html)).toBe("Nothing saved yet");
       expect(publishButton(html)).toContain("disabled");
+      expect(publishButton(html)).toContain(
+        'aria-describedby="publish-status"',
+      );
       expect(publishButton(html)).toContain("btn-secondary");
       expect(saveButton(html)).toContain("btn-primary");
     });
@@ -1048,8 +1053,9 @@ describe("Pages controller", () => {
 
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toMatch(
-        /^Not published yet\. Draft saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
+      expect(statusOf(html)).toBe("Draft saved, never published");
+      expect(detailOf(html)).toMatch(
+        /^Saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
       expect(publishButton(html)).toContain("btn-primary");
       expect(publishButton(html)).not.toContain("disabled");
@@ -1069,11 +1075,10 @@ describe("Pages controller", () => {
 
       const html = await formHtml(pageId);
 
-      expect(statusOf(html)).toMatch(
-        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\. No unpublished changes\.$/,
+      expect(statusOf(html)).toBe("Live, no changes");
+      expect(detailOf(html)).toMatch(
+        /^Live since \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );
-      expect(html).toContain("Nothing to publish: no unpublished changes.");
-      expect(html).toContain("Nothing to preview: no unpublished changes.");
       expect(publishButton(html)).toContain("disabled");
     });
 
@@ -1638,6 +1643,89 @@ describe("Pages controller", () => {
     expect(html).not.toMatch(
       /id="block-1"[\s\S]{0,200}cms-block-alert-message/,
     );
+  });
+
+  test("a save comes back to the same open blocks, each marked against the live page", async () => {
+    await seedBlockType(db, prose);
+    await seedPageType(db, pageType("mixed", { allowedBlocks: [hero, prose] }));
+    const created = await createPage({
+      pageType: "mixed",
+      url: "/open",
+      title: "Open",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const { id } = created.page;
+    const first = { type: "hero", heading: "Hello", body: document };
+    const saved = await savePageDraft({
+      pageId: id,
+      content: { blocks: [first, { type: "prose", body: document }] },
+      baseRevisionId: null,
+      actorId: editorId,
+    });
+    if (!saved.ok) throw new Error("save failed");
+    await db`UPDATE cms_pages SET published_revision_id = ${saved.revision.id} WHERE id = ${id}`;
+
+    const res = await pages.save(
+      await post(
+        `/cms/pages/${id}`,
+        {
+          pageType: "mixed",
+          url: "/open",
+          title: "Open",
+          content: JSON.stringify({
+            blocks: [
+              { ...first, heading: "Hello again" },
+              { type: "prose", body: document },
+              { ...first, heading: "A third" },
+            ],
+          }),
+          base_revision: saved.revision.id,
+          open_blocks: "2,x",
+          panel: "settings",
+        },
+        `/cms/pages/${id}`,
+        { id },
+      ),
+    );
+    const location = res.headers.get("location") ?? "";
+    expect(location).toBe(`/cms/pages/${id}?saved=1&open=2&panel=settings`);
+
+    /** Each block's line, starred when it is open. */
+    const lines = async (search: string): Promise<string[]> => {
+      const page = await pages.form(
+        createBunRequest(
+          `${ORIGIN}/cms/pages/${id}${search}`,
+          { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
+          { id },
+        ),
+      );
+      window.document.body.innerHTML = await page.text();
+      return Array.from(
+        window.document.querySelectorAll(
+          "[data-cms-blocks] > [data-cms-block]",
+        ),
+        (card) =>
+          [
+            card.querySelector("details")?.open ? "*" : "",
+            card.querySelector("[data-fold-meta]")?.textContent,
+            card.querySelector("[data-fold-badge]:not([hidden])")?.textContent,
+          ]
+            .filter(Boolean)
+            .join(" "),
+      );
+    };
+    expect(await lines(new URL(location, ORIGIN).search)).toEqual([
+      "Hello again Changed",
+      "Body",
+      "* A third Added",
+    ]);
+    expect(
+      window.document.querySelector<HTMLInputElement>('[name="panel"]:checked')
+        ?.value,
+    ).toBe("settings");
+    // Every block folded is a choice; no list at all opens the first.
+    expect((await lines("?open=none")).join()).not.toContain("*");
+    expect((await lines(""))[0]).toStartWith("*");
   });
 
   test("an over-size content save says so and keeps the base revision", async () => {

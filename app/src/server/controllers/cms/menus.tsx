@@ -43,6 +43,10 @@ interface MenuFormExtras {
   conflict?: RevisionConflict | null;
   refusedPublish?: boolean;
   notice?: Notice | null;
+  /** The row a row action left the editor at. */
+  openRow?: number | null;
+  /** The rows came from a row action, so no revision holds them. */
+  unsavedRows?: boolean;
 }
 
 /**
@@ -103,6 +107,8 @@ const renderMenuForm = async (
       conflict={extras.conflict ?? null}
       refusedPublish={extras.refusedPublish ?? false}
       notice={extras.notice ?? null}
+      openRow={extras.openRow ?? null}
+      unsavedRows={extras.unsavedRows ?? false}
     />,
   );
 };
@@ -227,8 +233,12 @@ export const menuForm = {
 
     const action = parseRowAction(formData.get("row_action"));
     if (action) {
-      const { rows } = applyRowAction(posted, action, menu);
-      return renderMenuForm(ctx, menu, rows, baseRevisionId);
+      const { rows, focus } = applyRowAction(posted, action, menu);
+      return renderMenuForm(ctx, menu, rows, baseRevisionId, {
+        // What is left after a removal is a neighbour nobody asked to edit.
+        openRow: action.kind === "remove" ? null : focus,
+        unsavedRows: true,
+      });
     }
 
     const built = itemsFromRows(posted, menu.depth);

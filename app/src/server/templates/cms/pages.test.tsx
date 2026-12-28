@@ -8,7 +8,7 @@ import {
   type PageTypeRecord,
 } from "../../services/content";
 import type { User } from "../../services/users";
-import { PagesList } from "./pages";
+import { PagesList, pagesHref, pagesView } from "./pages";
 
 const user = { id: "u1", email: "priya@example.com" } as unknown as User;
 
@@ -89,6 +89,27 @@ const render = (
     />,
   );
 
+const states = new Map<string, PageState>([
+  ["p0", { kind: "live" }],
+  ["p1", { kind: "draft", since: new Date("2026-01-12T00:00:00Z") }],
+  ["p2", { kind: "live" }],
+  ["p3", { kind: "never" }],
+]);
+
+const reordering = { state: null, search: "", reorder: "rest:" };
+
+/** The page titles listed, in order. */
+const titles = (html: string): string[] =>
+  [...html.matchAll(/class="cms-page-link"[^>]*>([^<]*)</g)].map((m) => m[1]);
+
+/** The filter tabs: "label count", the open one starred. */
+const tabs = (html: string): string[] =>
+  [
+    ...html.matchAll(
+      /<a href="[^"]*"( aria-current="true")?>([^<]*)<span>(\d+)<\/span>/g,
+    ),
+  ].map((m) => `${m[1] ? "*" : ""}${m[2]}${m[3]}`);
+
 describe("PagesList", () => {
   test("lists the home page first and nests a page under its parent", () => {
     const html = render([post, about, blog, home]);
@@ -101,21 +122,22 @@ describe("PagesList", () => {
     expect(blogItem).toContain(">Launch<");
   });
 
-  test("names each page's type by its label", () => {
-    const html = render([post, blog]);
-
-    expect(html).toContain('<span class="cms-page-type">Blog post</span>');
-  });
-
-  test("offers Add page here on a page that takes children", () => {
+  test("offers to add a page under one that takes children", () => {
     const html = render([about, blog]);
 
     expect(html).toContain('href="/cms/pages/new?parent=p2"');
     expect(html).not.toContain('href="/cms/pages/new?parent=p1"');
   });
 
-  test("shows Move up and down in a manual order, never on the home page", () => {
-    const html = render([home, about, blog]);
+  test("shows Move up and down only while a group is being reordered", () => {
+    const resting = render([home, about, blog]);
+    expect(resting).not.toContain("Move About us");
+    expect(resting).toContain('href="/cms/pages?reorder=rest%3A#pages-rest-"');
+
+    const html = render([home, about, blog], { view: reordering });
+    expect(html).toContain('<a class="btn btn-ghost btn-sm" href="/cms/pages#');
+    // A move comes back to the same view.
+    expect(html).toContain('name="reorder" value="rest:"');
 
     expect(html).toContain('aria-label="Move About us up"');
     expect(html).toContain('aria-label="Move Blog down"');
@@ -132,9 +154,11 @@ describe("PagesList", () => {
       url: "/blog/recap",
       pageType: "post",
     });
-    const html = render([blog, post, second]);
+    const html = render([blog, post, second], { view: reordering });
 
     expect(html).not.toContain('aria-label="Move Launch');
+    // One top-level page and a branch that orders itself: nothing to reorder.
+    expect(render([blog, post, second])).not.toContain("Reorder");
   });
 
   test("folds a long branch and leaves a short one open", () => {
@@ -154,6 +178,56 @@ describe("PagesList", () => {
     expect(open).toMatch(/<details class="cms-tree-children" open/);
   });
 
+  test("counts the drafts inside a branch, for when it is folded", () => {
+    const html = render([blog, post], { pageStates: states });
+
+    expect(html).toContain("1 draft inside");
+  });
+
+  test("counts the pages in each state, and lists the matches flat", () => {
+    const all = [home, about, blog, post];
+    expect(tabs(render(all, { pageStates: states }))).toEqual([
+      "*All 4",
+      "Draft changes 1",
+      "Never published 1",
+      "Live 2",
+    ]);
+
+    // The post is found on its own: its parent is live.
+    const never = render(all, {
+      pageStates: states,
+      view: { state: "never", search: "", reorder: null },
+    });
+    expect(titles(never)).toEqual(["Launch"]);
+    expect(tabs(never)).toContain("*Never published 1");
+    expect(never).not.toContain("<details class");
+    expect(never).not.toContain("Reorder");
+  });
+
+  test("searches titles and URLs, inside the open tab", () => {
+    const search = (text: string, state: PageState["kind"] | null = null) =>
+      render([home, about, blog, post], {
+        pageStates: states,
+        view: { state, search: text, reorder: null },
+      });
+
+    expect(titles(search("LAUNCH"))).toEqual(["Launch"]);
+    expect(titles(search("/blog"))).toEqual(["Blog", "Launch"]);
+    expect(titles(search("/blog", "live"))).toEqual(["Blog"]);
+    expect(search("/blog", "live")).toContain(
+      '<input type="hidden" name="state" value="live"',
+    );
+    expect(search("nowhere")).toContain("No pages match.");
+  });
+
+  test("escapes what was searched for", () => {
+    const html = render([about], {
+      view: { state: null, search: '"><script>x', reorder: null },
+    });
+
+    expect(html).not.toContain("<script>x");
+  });
+
   test("says whether each page is live", () => {
     const html = render([about], {
       pageStates: new Map([["p1", { kind: "live" }]]),
@@ -170,18 +244,37 @@ describe("PagesList", () => {
     expect(html).not.toContain('href="/cms/slots/');
   });
 
-  test("keeps the redirects and page types sections after the tree", () => {
+  test("keeps the redirects after the tree", () => {
     const html = render([about]);
 
     expect(html.indexOf("cms-page-groups")).toBeLessThan(
       html.indexOf("<h2>Redirects</h2>"),
     );
-    expect(html).toContain("<h2>Page types</h2>");
   });
 
   test("shows the empty state when there are no pages", () => {
     const html = render([]);
 
     expect(html).toContain("No pages yet.");
+  });
+});
+
+describe("pagesView", () => {
+  const view = (query: string) => pagesView(new URLSearchParams(query));
+
+  test("reads the query, and shows everything for a state it doesn't know", () => {
+    expect(view("state=draft&q=%20kent%20")).toEqual({
+      state: "draft",
+      search: "kent",
+      reorder: null,
+    });
+    expect(view("state=deleted").state).toBeNull();
+  });
+
+  test("round-trips through the list's address", () => {
+    expect(pagesHref({ state: "draft", search: "a&b" })).toBe(
+      "/cms/pages?state=draft&q=a%26b",
+    );
+    expect(pagesHref({})).toBe("/cms/pages");
   });
 });

@@ -627,6 +627,9 @@ describe("cms form editor", () => {
 
     expect(count()).toBe(2);
     expect(add.getAttribute("aria-disabled")).toBeNull();
+    // Each real change is announced, and a press that did nothing is not.
+    let changes = 0;
+    form().addEventListener("change", () => changes++);
     add.click();
     expect(count()).toBe(3);
     // At the maximum the Add button is marked disabled, so the editor is told
@@ -634,6 +637,7 @@ describe("cms form editor", () => {
     expect(add.getAttribute("aria-disabled")).toBe("true");
     add.click();
     expect(count()).toBe(3);
+    expect(changes).toBe(1);
 
     const remove = list.querySelector(
       "[data-list-remove]",

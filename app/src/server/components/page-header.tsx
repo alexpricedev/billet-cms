@@ -4,6 +4,8 @@ interface PageHeaderProps {
   /** The breadcrumb trail, without the wrapping <p>. */
   breadcrumb?: ComponentChildren;
   title: ComponentChildren;
+  /** A state badge beside the title. */
+  badge?: ComponentChildren;
   /** The one-sentence description under the title. */
   description?: ComponentChildren;
   /** Extra status or metadata under the description (e.g. a slot's key). */
@@ -22,6 +24,7 @@ interface PageHeaderProps {
 export const PageHeader = ({
   breadcrumb,
   title,
+  badge,
   description,
   after,
   actions,
@@ -29,7 +32,14 @@ export const PageHeader = ({
   <header className={breadcrumb ? "page-header has-breadcrumb" : "page-header"}>
     <div className="page-header-text">
       {breadcrumb && <p className="cms-breadcrumb">{breadcrumb}</p>}
-      <h1 className="page-title">{title}</h1>
+      {badge ? (
+        <div className="page-title-row">
+          <h1 className="page-title">{title}</h1>
+          {badge}
+        </div>
+      ) : (
+        <h1 className="page-title">{title}</h1>
+      )}
       {description && <p className="cms-intro">{description}</p>}
       {after}
     </div>

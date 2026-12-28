@@ -45,6 +45,12 @@ const inputValue = (html: string, name: string): string | undefined =>
   )?.[1];
 
 /** Every row's level and words, in the order the editor shows them. */
+/** The ids of the rows that render open. */
+const openRows = (html: string): string[] =>
+  [...html.matchAll(/id="(menu-item-\d+)"><details[^>]*? open/g)].map(
+    (match) => match[1],
+  );
+
 const outline = (html: string): string[] =>
   [...html.matchAll(/name="rows\.(\d+)\.level" value="(\d)"/g)].map(
     ([, index, level]) =>
@@ -167,9 +173,8 @@ describe("menu controllers", () => {
       expect(html).toContain(
         '<a href="/cms/menus">Menus</a> / <span>Header</span>',
       );
-      expect(html).toContain(
-        "<code>header</code> · up to 2 levels deep, 6 items at most",
-      );
+      expect(html).toContain("Items can sit up to 2 levels deep.");
+      expect(html).toContain("of 6 items");
       // The page link with no words shows its page's title as the placeholder.
       expect(html).toContain('placeholder="About us"');
       expect(html).toMatch(/name="rows\.0\.kind" value="label" checked/);
@@ -217,8 +222,12 @@ describe("menu controllers", () => {
       const html = await res.text();
       expect(outline(html)).toEqual(["1:Studio", "2:Blog"]);
       expect(inputValue(html, "rows.1.url")).toBe("/blog");
-      // The moved row's buttons post back to its own card.
+      // The moved row opens, and its buttons post back to it.
+      expect(openRows(html)).toEqual(["menu-item-2"]);
       expect(html).toContain(`formaction="/cms/menus/${menuId}#menu-item-2"`);
+      // Publish would send the saved menu, not these rows, so it is off.
+      expect(html).toContain("Unsaved changes");
+      expect(html).toMatch(/<button[^>]*cms-publish-button[^>]*disabled/);
       expect(await getLatestRevision("menu", menuId)).toBeNull();
 
       const added = await (
@@ -230,6 +239,7 @@ describe("menu controllers", () => {
         )
       ).text();
       expect(outline(added)).toEqual(["1:Studio", "1:"]);
+      expect(openRows(added)).toEqual(["menu-item-2"]);
     });
 
     test("saves the rows as a tree and redirects", async () => {

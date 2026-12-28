@@ -1,4 +1,5 @@
 export { dashboard } from "./dashboard";
+export { drafts } from "./drafts";
 export { exportTokens } from "./export";
 export { files } from "./files";
 export { slotHistory } from "./history";

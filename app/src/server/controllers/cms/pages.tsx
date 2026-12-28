@@ -37,18 +37,21 @@ import {
   savePage,
   withDraftSettings,
 } from "../../services/content";
+import { blockStates } from "../../services/content/draft-changes";
 import { createCsrfToken } from "../../services/csrf";
 import { listFileOptions } from "../../services/files";
 import { getMediaById, listPickerImages } from "../../services/media";
 import type { SessionContext } from "../../services/sessions";
+import { siteOrigin } from "../../services/sign-in";
 import { pickerOptionJson } from "../../templates/cms/media";
 import { PageDeleteConfirm } from "../../templates/cms/page-delete";
 import {
+  type EditorPanel,
   NewPageForm,
   PageForm,
   PageUnavailable,
 } from "../../templates/cms/page-form";
-import { PagesList } from "../../templates/cms/pages";
+import { PagesList, pagesHref, pagesView } from "../../templates/cms/pages";
 import { render404 } from "../../utils/errors";
 import { redirect, render } from "../../utils/response";
 import {
@@ -100,6 +103,28 @@ export const savedNotice = async (
   const dropped = droppedSentence(droppedBlocksFrom(params.get("dropped")));
   return dropped ? { ...notice, detail: dropped } : notice;
 };
+
+/** Which half of the editor a phone was showing, from the form or the URL. */
+const panelFrom = (value: FormDataEntryValue | null): EditorPanel =>
+  value === "settings" ? "settings" : "content";
+
+const MAX_OPEN = 200;
+
+/**
+ * The blocks the editor had open, from a comma list. It makes the same trip as
+ * the dropped blocks below, so both ends read it strictly. "none" means every
+ * block was folded; no list at all leaves the choice to the template.
+ */
+const openBlocksFrom = (
+  value: FormDataEntryValue | null,
+): number[] | undefined =>
+  typeof value === "string" && value !== ""
+    ? value
+        .split(",")
+        .filter((index) => /^\d{1,4}$/.test(index))
+        .slice(0, MAX_OPEN)
+        .map(Number)
+    : undefined;
 
 const BLOCK_TYPE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_DROPPED = 50;
@@ -303,6 +328,10 @@ interface FormExtras {
    * round 2).
    */
   removed?: number[];
+  /** The blocks the editor had open, so a save comes back to them. */
+  openBlocks?: number[];
+  /** The half of the editor a phone was showing. */
+  panel?: EditorPanel;
   /** True when the errors came from a refused publish, not a save. */
   refusedPublish?: boolean;
 }
@@ -429,6 +458,14 @@ export const renderPageForm = async (
     settingsErrors.set(issue.path, list);
   }
 
+  // A phone shows one half at a time, so a refusal opens the half to fix.
+  const refusedPanel: EditorPanel | undefined =
+    contentIssues.length > 0
+      ? "content"
+      : settingsErrors.size > 0
+        ? "settings"
+        : undefined;
+
   return render(
     <PageForm
       user={user}
@@ -473,6 +510,14 @@ export const renderPageForm = async (
       refusedPublish={extras.refusedPublish ?? false}
       notice={extras.notice ?? null}
       values={extras.settings}
+      blockStates={
+        published
+          ? blockStates(asPageContent(published.content).blocks, content)
+          : undefined
+      }
+      openBlocks={extras.openBlocks}
+      panel={refusedPanel ?? extras.panel}
+      siteHost={siteOrigin()?.replace(/^https?:\/\//, "")}
     />,
   );
 };
@@ -609,10 +654,8 @@ export const pages = {
       createCsrfToken(ctx.sessionId, "POST", "/cms/pages/move"),
     ]);
 
-    const notice =
-      new URL(req.url).searchParams.get("deleted") === "1"
-        ? "Page deleted."
-        : null;
+    const params = new URL(req.url).searchParams;
+    const notice = params.get("deleted") === "1" ? "Page deleted." : null;
 
     return render(
       <PagesList
@@ -627,6 +670,7 @@ export const pages = {
         pageStates={pageStates}
         redirects={redirects}
         moveCsrfToken={moveCsrfToken}
+        view={pagesView(params)}
         notice={notice}
       />,
     );
@@ -654,7 +698,9 @@ export const pages = {
       return redirect("/cms/pages");
     }
     await movePage(pageId, direction);
-    return redirect(`/cms/pages#page-${pageId}`);
+    // Back to the same row, still reordering.
+    const reorder = nonEmpty(formData.get("reorder"));
+    return redirect(`${pagesHref({ reorder })}#page-${pageId}`);
   },
 
   /** The create page: pick a page type and its starting settings. */
@@ -741,7 +787,11 @@ export const pages = {
       pageType?.removedAt ? null : pageType,
       content,
       latest?.id ?? null,
-      { notice: await savedNotice(params, page.id) },
+      {
+        notice: await savedNotice(params, page.id),
+        openBlocks: openBlocksFrom(params.get("open")),
+        panel: panelFrom(params.get("panel")),
+      },
     );
   },
 
@@ -774,6 +824,10 @@ export const pages = {
     const baseRevisionId = nonEmpty(formData.get("base_revision"));
     const removedBlocks = removedBlocksFrom(formData.get("removed_blocks"));
     const submitted = parseContent(formData.get("content"));
+    const view = {
+      openBlocks: openBlocksFrom(formData.get("open_blocks")),
+      panel: panelFrom(formData.get("panel")),
+    };
 
     // The settings the editor typed, captured before any refusal so every
     // re-render below keeps them. Only the stored row names them otherwise, so
@@ -808,6 +862,7 @@ export const pages = {
           : await baseContent(baseRevisionId, page),
         baseRevisionId,
         {
+          ...view,
           removed: removedBlocks,
           settings: typed,
           errors: [
@@ -832,6 +887,7 @@ export const pages = {
         await baseContent(baseRevisionId, page),
         baseRevisionId,
         {
+          ...view,
           removed: removedBlocks,
           settings: typed,
           errors: [
@@ -869,10 +925,16 @@ export const pages = {
           formType,
           content,
           result.newer.revisionId,
-          { conflict: result.newer, settings: typed, removed: removedBlocks },
+          {
+            ...view,
+            conflict: result.newer,
+            settings: typed,
+            removed: removedBlocks,
+          },
         );
       }
       return renderPageForm(ctx, page, formType, content, baseRevisionId, {
+        ...view,
         errors: result.issues,
         settings: typed,
         removed: removedBlocks,
@@ -905,10 +967,14 @@ export const pages = {
       });
     }
 
+    const openParam = view.openBlocks
+      ? `&open=${view.openBlocks.join(",") || "none"}`
+      : "";
+    const panelParam = view.panel === "settings" ? "&panel=settings" : "";
     return redirect(
       `/cms/pages/${page.id}?saved=1${droppedParam}${warningsParam(
         result.warnings.length,
-      )}`,
+      )}${openParam}${panelParam}`,
     );
   },
 

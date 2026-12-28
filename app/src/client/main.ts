@@ -1,8 +1,11 @@
 import { Dialog } from "@alexpricedev/billet-dialog";
 import { init as initCopyToken } from "@client/components/copy-token";
+import { draftPicker } from "@client/components/draft-picker";
 import { init as initFlashDismiss } from "@client/components/flash-dismiss";
+import { init as initFoldRows } from "@client/components/fold-rows";
 import { init as initNavMenu } from "@client/components/nav-menu";
 import { init as initPreviewGuard } from "@client/components/preview-guard";
+import { init as initUnsavedStatus } from "@client/components/unsaved-status";
 import { initializePage } from "@client/page-lifecycle";
 import * as ui from "@client/reactive";
 
@@ -23,6 +26,13 @@ Dialog.wireForms();
 // Preview posts the last saved revision, so pressing it with unsaved edits on
 // screen shows older words. On a CMS form, ask first and offer the save.
 initPreviewGuard();
+
+// The save bar says so once an editor has changed something, and a folded row
+// keeps up with the words typed into it.
+initUnsavedStatus();
+initFoldRows();
+
+ui.registerComponent(draftPicker);
 
 initializePage(document.body.dataset.page);
 ui.mount();

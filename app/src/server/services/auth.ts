@@ -24,7 +24,8 @@ import { createAuthenticatedSession, deleteSession } from "./sessions";
  * to do, read beside the theme for the same reason: the layout every signed-in
  * page renders needs it. It is about the site, not the person; absent means
  * every item shows. `sidebarLinks` are the site's own links for the sidebar's
- * Site group, read the same way; absent means none.
+ * Site group, read the same way; absent means none. `draftCount` is how many
+ * drafts are waiting for Publish, the number beside Drafts; absent shows none.
  */
 export interface User {
   id: string;
@@ -33,6 +34,7 @@ export interface User {
   theme?: Theme;
   screens?: DeclaredScreens;
   sidebarLinks?: StoredSidebarLink[];
+  draftCount?: number;
 }
 
 interface IdentityRow {

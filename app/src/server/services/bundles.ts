@@ -38,6 +38,7 @@ export const BUNDLES: readonly Bundle[] = [
   { source: "src/client/cms-form.ts", name: "cms-form.js" },
   { source: "src/client/image-picker.ts", name: "image-picker.js" },
   { source: "src/client/media-upload.ts", name: "media-upload.js" },
+  { source: "src/client/page-editor.ts", name: "page-editor.js" },
   { source: "src/client/style.css", name: "main.css", inLayout: always },
 ];
 
