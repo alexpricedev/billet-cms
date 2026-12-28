@@ -272,6 +272,14 @@ repo. This file is only the invariants.
   `RecordOptions`. On the site, `field-query.ts` turns a slug (or an id) into
   the matching ids inside the query, and an unknown tag matches nothing — never
   `@> '[]'`, which matches everything.
+- **A page's settings are drafted with its content.** A save writes
+  `settings` (page type, title, SEO description, social image) into the page's
+  revision; the `cms_pages` columns are what the site serves, and Publish copies
+  the revision's onto them. Only a never-published page's save writes the
+  columns. Read a page to edit through `withDraftSettings`, never the row alone,
+  or the next save drops what was drafted. A revision from before 0.26.0 has no
+  `settings` and leaves the columns as they are. The URL's draft is
+  `cms_pages.draft_url`.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

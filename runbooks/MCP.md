@@ -199,7 +199,7 @@ at.
 | `get_profile` | The `cms_identities` row this connection acts as. |
 | `list_slots`, `get_slot` | Read slots; `get_slot` returns the field tree, draft, published content and `baseRevisionId`. |
 | `list_menus`, `get_menu` | Read menus; `list_menus` gives each one's `depth`, `max` and state, `get_menu` its draft and published items and `baseRevisionId`. A page link without a `label` shows the page's title. |
-| `list_pages`, `get_page` | Read pages; `list_pages` gives the Pages tree's order with each page's `parent` and `position`, and takes `under` to list one branch. `get_page` returns settings, page-type rules (including which types may go under it), block field trees and both contents. |
+| `list_pages`, `get_page` | Read pages; `list_pages` gives the Pages tree's order with each page's `parent` and `position`, and takes `under` to list one branch. `get_page` returns the draft's settings (and the ones the site shows now, under `live`), page-type rules (including which types may go under it), block field trees and both contents. |
 | `list_revisions`, `get_revision` | History of a page, slot or menu, for inspecting or publishing an older revision. |
 | `list_media` | Image library, for `{mediaId, alt?}` values. |
 | `upload_media` | Add a JPEG, PNG or WebP from base64 bytes, a filename and alt text (and optionally a focal point); answers with its `mediaId`, size and type. The same bytes again answer with the existing `mediaId` and `unchanged: true`. |
@@ -213,7 +213,7 @@ at.
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
 | `move_page` | Move a page one place up or down among its siblings, where its parent orders them by hand. Live at once, with no publish. |
-| `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site. `save_page` takes the page type's `fields` beside `blocks`, and `removedBlockIndexes` to drop blocks carried over on a type change. |
+| `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site: a page's title, SEO description, social image, page type and URL wait for `publish_page` with its content. `save_page` takes the page type's `fields` beside `blocks`, and `removedBlockIndexes` to drop blocks carried over on a type change. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
 | `save_menu` | Save a menu's **draft**: the whole `items` tree, checked against the menu's depth and item cap. A URL link and a label-only item need a `label`. |
 | `publish_menu` | Make a menu's revision live, on every page that shows it. |
@@ -377,7 +377,7 @@ prompts below are the same scenarios phrased for a model.
 |---|---|
 | "Change the home hero to 'Design that ships'. Draft only, and give me a preview link." | `save_slot`, then says a slot has no preview (`get_preview_url` refuses one); the live site still says "We make websites that last". |
 | "Publish it." | `publish_slot`; within about a second `localhost:3001` says "Design that ships". |
-| "Rename /about to /studio but leave the content alone." | Settings-only `save_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
+| "Rename /about to /studio but leave the content alone." | Settings-only `save_page`, then `publish_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |
 | "Add a Contact link to the header menu and publish it." | `get_menu`, then `save_menu` with the whole `items` tree plus a URL link labelled "Contact", then `publish_menu`; the site's header shows it within about a second. No preview link: a menu has none. |
 | "The /work draft is wrong. Put the last good version back live." | `list_revisions`, then `publish_page` with the older revision id. The live page changes to that revision. The newer draft stays the newest revision — a later "publish newest" would put it back. |

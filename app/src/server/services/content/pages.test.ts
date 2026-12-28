@@ -544,7 +544,7 @@ describe("a URL change waits for Publish", () => {
     expect(reverted.page.draftUrl).toBeNull();
   });
 
-  test("a title change still goes live while the URL waits", async () => {
+  test("a title change waits for Publish with the URL", async () => {
     const page = await createPublished("/about");
     const version = await contentVersion();
 
@@ -558,7 +558,14 @@ describe("a URL change waits for Publish", () => {
     if (!saved.ok) return;
     expect(saved.page.title).toBe("Our studio");
     expect(saved.page.draftUrl).toBe("/studio");
-    // A title is live with the save, so the site's cache must drop.
+    // Neither is live yet, so the site's cache has nothing to drop.
+    expect((await getPageById(page.id))?.title).toBe("About us");
+    expect(await contentVersion()).toBe(version);
+
+    expect((await publishPage({ pageId: page.id })).ok).toBe(true);
+    const stored = await getPageById(page.id);
+    expect(stored?.title).toBe("Our studio");
+    expect(stored?.url).toBe("/studio");
     expect(await contentVersion()).toBe(version + 1);
   });
 

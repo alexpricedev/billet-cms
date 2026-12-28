@@ -15,7 +15,9 @@
  * `buildPageTree` and `parentOf` are pure; the Pages list calls them over rows
  * it already read. `placementIssue` and `movePage` read what they need.
  */
+
 import type { ChildOrder } from "@alexpricedev/billet-cms/contract";
+import type { SQL } from "bun";
 import { inList } from "../../utils/sql";
 import { db } from "../database";
 import { listPageTypes, type PageTypeRecord } from "./definitions";
@@ -159,12 +161,13 @@ export const placementIssue = async (
   url: string,
   pageType: string,
   exceptPageId: string | null,
+  sql: SQL = db,
 ): Promise<FieldSettingIssue | null> => {
   if (url === "/") return null;
   const ancestors = ancestorsOf(url);
   if (ancestors.length === 0) return null;
 
-  const rows = (await db`
+  const rows = (await sql`
     SELECT p.id, p.url, p.title, p.page_type
     FROM cms_pages p
     WHERE p.url IN ${inList(ancestors)}
@@ -176,7 +179,7 @@ export const placementIssue = async (
   if (!parent) return null;
 
   const types = new Map(
-    (await listPageTypes()).map((type) => [type.name, type]),
+    (await listPageTypes(sql)).map((type) => [type.name, type]),
   );
   const allowed = types.get(parent.page_type)?.children?.allowed ?? [];
   if (allowed.length === 0 || allowed.includes(pageType)) return null;

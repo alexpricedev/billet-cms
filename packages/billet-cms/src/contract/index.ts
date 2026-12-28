@@ -675,6 +675,44 @@ const canonicalJson = (value: unknown): unknown => {
 };
 
 /**
+ * A page's settings as one of its revisions holds them, under `settings`
+ * beside `blocks` and `fields`.
+ *
+ * The site serves the `cms_pages` columns; Publish copies these onto them. The
+ * URL is not here: a changed address waits in `cms_pages.draft_url`.
+ */
+export interface PageRevisionSettings {
+  pageType: string;
+  title: string;
+  seoDescription: string | null;
+  socialImageId: string | null;
+}
+
+/**
+ * The settings a page revision carries, or `null` for one that has none: every
+ * revision saved before 0.26.0. Such a revision goes with the page's own
+ * columns.
+ */
+export const readPageSettings = (
+  content: Record<string, unknown>,
+): PageRevisionSettings | null => {
+  const settings = content.settings;
+  if (typeof settings !== "object" || settings === null) return null;
+  const { pageType, title, seoDescription, socialImageId } = settings as Record<
+    string,
+    unknown
+  >;
+  if (typeof pageType !== "string" || pageType === "") return null;
+  if (typeof title !== "string" || title === "") return null;
+  return {
+    pageType,
+    title,
+    seoDescription: typeof seoDescription === "string" ? seoDescription : null,
+    socialImageId: typeof socialImageId === "string" ? socialImageId : null,
+  };
+};
+
+/**
  * The document `GET /export` returns and `cms:pull` consumes.
  *
  * Export is how a local or preview environment gets production content without

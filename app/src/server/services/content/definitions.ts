@@ -10,6 +10,7 @@ import type {
   FieldMetadata,
   PageChildren,
 } from "@alexpricedev/billet-cms/contract";
+import type { SQL } from "bun";
 import { db } from "../database";
 
 export interface BlockTypeRecord {
@@ -122,8 +123,10 @@ export const getBlockTypeByName = async (
   return rows.length > 0 ? toBlockType(rows[0]) : null;
 };
 
-export const listPageTypes = async (): Promise<PageTypeRecord[]> => {
-  const rows = (await db`
+export const listPageTypes = async (
+  sql: SQL = db,
+): Promise<PageTypeRecord[]> => {
+  const rows = (await sql`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
            block_limits, json_schema, fields, fields_json_schema, children,
            removed_at
@@ -135,8 +138,9 @@ export const listPageTypes = async (): Promise<PageTypeRecord[]> => {
 
 export const getPageTypeByName = async (
   name: string,
+  sql: SQL = db,
 ): Promise<PageTypeRecord | null> => {
-  const rows = (await db`
+  const rows = (await sql`
     SELECT id, name, label, help, allowed_blocks, required_blocks,
            block_limits, json_schema, fields, fields_json_schema, children,
            removed_at

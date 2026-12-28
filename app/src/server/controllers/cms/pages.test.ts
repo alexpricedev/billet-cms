@@ -41,6 +41,7 @@ import {
   publishPage,
   restorePageRevision,
   savePageDraft,
+  updatePageSettings,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
 import { db } from "../../services/database";
@@ -475,6 +476,46 @@ describe("Pages controller", () => {
     expect(html).toMatch(
       /<p[^>]*data-cms-blocks-empty(="true")?[^>]*hidden[^>]*>This page has no blocks yet/,
     );
+  });
+
+  test("the editor shows a live page's drafted title", async () => {
+    const created = await createPage({
+      pageType: "landing",
+      url: "/about",
+      title: "About us",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const pageId = created.page.id;
+    const saved = await savePageDraft({
+      pageId,
+      content: pageContent("Hi"),
+      baseRevisionId: null,
+      actorId: editorId,
+    });
+    if (!saved.ok) throw new Error("save failed");
+    await publishPage({ pageId });
+    // The draft also moves to a type a deploy then removes: the editor falls
+    // back to the live one rather than locking the page.
+    await seedPageType(db, pageType("retired", { allowedBlocks: [hero] }));
+    const drafted = await updatePageSettings({
+      pageId,
+      pageType: "retired",
+      url: "/about",
+      title: "Our studio",
+    });
+    expect(drafted.ok).toBe(true);
+    await db`UPDATE cms_page_types SET removed_at = NOW() WHERE name = 'retired'`;
+
+    const res = await pages.form(
+      createBunRequest(
+        `${ORIGIN}/cms/pages/${pageId}`,
+        { method: "GET", headers: { cookie: `cms_session=${sessionId}` } },
+        { id: pageId },
+      ),
+    );
+    const html = await res.text();
+    expect(html).toContain('value="Our studio"');
+    expect(html).not.toContain('value="About us"');
   });
 
   describe("the Add block menu and the page type's limits", () => {

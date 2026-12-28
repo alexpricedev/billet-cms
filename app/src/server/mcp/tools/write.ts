@@ -41,6 +41,7 @@ import {
   savePage,
   saveSlotDraft,
   validatePageContent,
+  withDraftSettings,
 } from "../../services/content";
 import {
   checkImageGuidance,
@@ -106,6 +107,20 @@ const pageImageGuidance = async (
   }
   return { issues, warnings };
 };
+
+/** The page a tool names, with its newest draft's settings. */
+const findDraftPage = async (input: { id?: string; url?: string }) => {
+  const page = await findPage(input);
+  return page
+    ? withDraftSettings(page, await getLatestRevision("page", page.id))
+    : null;
+};
+
+/** A page revision without its settings, to compare with submitted content. */
+const contentOnly = ({
+  settings: _settings,
+  ...content
+}: Record<string, unknown>) => content;
 
 const summarizePage = (page: PageRecord) => ({
   id: page.id,
@@ -258,7 +273,7 @@ export const registerWriteTools = (
         if (!id && !url) {
           return errorResult("Pass either id or url.", { reason: "invalid" });
         }
-        const page = await findPage({ id, url });
+        const page = await findDraftPage({ id, url });
         if (!page) {
           return errorResult(`No page for ${id ?? url}.`, {
             reason: "not-found",
@@ -495,7 +510,7 @@ export const registerWriteTools = (
     {
       title: "Save page draft",
       description:
-        "Save a page's settings, blocks and typed fields as a new draft revision. This does NOT publish. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks; fields replace the draft's fields. Blocks the page type doesn't offer (after changing `settings.pageType`, or a block type the site removed) are kept even if you leave them out, and they go live when you publish; to drop one, list its index in `get_page`'s draft blocks in `removedBlockIndexes`. `publish_page` refuses only when a carried block breaks a limit rule, such as a hero that must be first.",
+        "Save a page's settings, blocks and typed fields as a new draft revision. This does NOT publish: on a published page the site keeps its current title, SEO description, social image, page type and URL until publish_page. Pass the baseRevisionId get_page returned. Settings you omit keep their current values; blocks replace the draft's blocks; fields replace the draft's fields. Blocks the page type doesn't offer (after changing `settings.pageType`, or a block type the site removed) are kept even if you leave them out, and they go live when you publish; to drop one, list its index in `get_page`'s draft blocks in `removedBlockIndexes`. `publish_page` refuses only when a carried block breaks a limit rule, such as a hero that must be first.",
       inputSchema: z.object({
         id: z.string().optional(),
         url: z.string().optional(),
@@ -554,7 +569,7 @@ export const registerWriteTools = (
         if (!id && !url) {
           return errorResult("Pass either id or url.", { reason: "invalid" });
         }
-        const page = await findPage({ id, url });
+        const page = await findDraftPage({ id, url });
         if (!page) {
           return errorResult(`No page for ${id ?? url}.`, {
             reason: "not-found",
@@ -644,7 +659,7 @@ export const registerWriteTools = (
           settings === undefined &&
           latest &&
           baseRevisionId === latest.id &&
-          Bun.deepEquals(latest.content, normalised)
+          Bun.deepEquals(contentOnly(latest.content), normalised)
         ) {
           return okResult({
             ok: true,
@@ -999,7 +1014,7 @@ export const registerWriteTools = (
                 revisionId: result.revisionId,
                 contentVersion: result.contentVersion,
                 changed: result.changed,
-                page: summarizePage(page),
+                page: summarizePage((await getPageById(page.id)) ?? page),
               },
               result.warnings,
             ),

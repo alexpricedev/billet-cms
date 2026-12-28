@@ -3,9 +3,10 @@
  *
  * A page is not something a deploy publishes. The site declares page *types*
  * (which blocks a page may contain, which it must, and their limits) and an
- * editor builds pages here. A page carries its settings — URL, title, SEO
+ * editor builds pages here. A page carries its live settings — URL, title, SEO
  * description, social image — and points at the published revision the site
- * renders, the same way a slot does.
+ * renders, the same way a slot does. Each revision carries the settings it was
+ * saved with, and Publish copies them onto the page.
  *
  * Two rules this module owns:
  *
@@ -21,12 +22,17 @@
  *    the redirect is removed so the new page is reachable.
  */
 import { randomUUID } from "node:crypto";
+import {
+  type PageRevisionSettings,
+  readPageSettings,
+} from "@alexpricedev/billet-cms/contract";
 import type { SQL } from "bun";
 import { UUID_PATTERN } from "../../utils/uuid";
 import { db } from "../database";
 import { getPageTypeByName, type PageTypeRecord } from "./definitions";
 import { placementIssue } from "./page-tree";
 import { bumpContentVersion } from "./publishing";
+import { createRevision, getLatestRevision } from "./revisions";
 
 export interface PageRecord {
   id: string;
@@ -65,6 +71,33 @@ interface PageRow {
   updated_at: Date;
   position: number | null;
 }
+
+/**
+ * The settings a page save stores in its revision: everything but the URL,
+ * whose draft is `draft_url`.
+ */
+export const toRevisionSettings = (
+  settings: PageSettingsValues,
+  pageType: string,
+): PageRevisionSettings => ({
+  pageType,
+  title: settings.title,
+  seoDescription: settings.seoDescription,
+  socialImageId: settings.socialImageId,
+});
+
+/**
+ * The page as its newest revision has it: what the editor shows and a save
+ * starts from. `page` itself is what the site serves. A revision with no
+ * settings of its own (saved before they were drafted) keeps the page's.
+ */
+export const withDraftSettings = (
+  page: PageRecord,
+  latest: { content: Record<string, unknown> } | null,
+): PageRecord => ({
+  ...page,
+  ...(latest ? readPageSettings(latest.content) : null),
+});
 
 const toPage = (row: PageRow): PageRecord => ({
   id: row.id,
@@ -501,12 +534,13 @@ export const duplicateUrlMessage = async (
 };
 
 /**
- * How a settings save treats a changed URL.
+ * How a settings save treats what is live.
  *
  * `"draft"` is an editor's save: when the page has a published revision the new
  * address waits in `draft_url` until Publish, because the live address and its
- * redirect must not move under the site. A page with no published revision has
- * nothing live to protect, so its URL is written immediately even in this mode.
+ * redirect must not move under the site, and the other settings wait in the
+ * revision. A page with no published revision has nothing live to protect, so
+ * its settings are written immediately even in this mode.
  * `"immediate"` is the old behaviour for a caller that means the address now.
  */
 export type PageSettingsMode = "draft" | "immediate";
@@ -520,8 +554,8 @@ export interface AppliedSettings {
   /** The page as it now stands (the stored row when nothing changed). */
   page: PageRecord;
   /**
-   * Whether the settings row changed. A pending URL change alone writes the row
-   * but does not bump `content_version`, so it is invisible to the site.
+   * Whether the page row changed. A pending URL change writes the row but does
+   * not bump `content_version`, so it is invisible to the site.
    */
   changed: boolean;
 }
@@ -549,6 +583,16 @@ const findPageHoldingUrl = async (
   return rows.length > 0 ? toPage(rows[0]) : null;
 };
 
+/** Whether a page's settings, the URL aside, are not the ones given. */
+const settingsDiffer = (
+  page: PageRecord,
+  settings: PageRevisionSettings,
+): boolean =>
+  page.pageType !== settings.pageType ||
+  page.title !== settings.title ||
+  page.seoDescription !== settings.seoDescription ||
+  page.socialImageId !== settings.socialImageId;
+
 /**
  * Write a page's settings inside a transaction.
  *
@@ -557,11 +601,13 @@ const findPageHoldingUrl = async (
  * `cms_meta.content_version` bump are skipped when nothing changed (review
  * round 1): a title saved back unchanged shouldn't churn every site's cache.
  *
- * On a published page a URL change is stored in `draft_url`, not applied: `url`,
- * `cms_redirects` and `content_version` stay as they are until Publish calls
- * `applyDraftUrl` (ticket #66). A never-published page has no live address, so
- * its rename is applied straight away, exactly as before. Title, SEO and social
- * image still go live on save, because only the address is drafted.
+ * On a published page nothing here is live yet. A URL change is stored in
+ * `draft_url`: `url`, `cms_redirects` and `content_version` stay as they are
+ * until Publish calls `applyDraftUrl` (ticket #66). The title, SEO description,
+ * social image and page type are left alone too: the caller writes them into
+ * the revision it saves (`toRevisionSettings`), and Publish copies them onto the
+ * row (`applyRevisionSettings`). A never-published page has nothing live to
+ * protect, so all of it is written straight away.
  *
  * Shared by `updatePageSettings` and the atomic page save, so the two can't
  * disagree about what a rename means.
@@ -586,14 +632,13 @@ export const applyPageSettings = async (
   await lockSocialImage(tx, settings.socialImageId);
 
   const urlChanged = previous.url !== settings.url;
-  // Only a page with a published revision has a live address to keep.
-  const draftUrlChange =
-    mode === "draft" && previous.publishedRevisionId !== null;
+  // Only a page with a published revision has anything live to keep.
+  const drafting = mode === "draft" && previous.publishedRevisionId !== null;
 
   let nextUrl = previous.url;
   let nextDraftUrl = previous.draftUrl;
 
-  if (draftUrlChange) {
+  if (drafting) {
     // Typing the live address back abandons a pending move; any other address
     // waits for Publish.
     nextDraftUrl = urlChanged ? settings.url : null;
@@ -616,15 +661,15 @@ export const applyPageSettings = async (
     `;
   }
 
-  // The site's cache only knows what is live. A pending address change moves
-  // nothing it can see, so it alone doesn't bump the version; title and SEO
-  // still do, because they go live with the save.
+  // What the row holds from here on: a published page keeps its live settings.
+  const next = drafting ? previous : { ...settings, pageType };
+
+  // The site's cache only knows what is live, so a drafted change doesn't bump
+  // the version.
   const liveChanged =
-    (!draftUrlChange && urlChanged) ||
-    previous.pageType !== pageType ||
-    previous.title !== settings.title ||
-    previous.seoDescription !== settings.seoDescription ||
-    previous.socialImageId !== settings.socialImageId;
+    !drafting &&
+    (urlChanged ||
+      settingsDiffer(previous, toRevisionSettings(settings, pageType)));
   const draftChanged = nextDraftUrl !== previous.draftUrl;
 
   if (!liveChanged && !draftChanged) {
@@ -633,12 +678,12 @@ export const applyPageSettings = async (
 
   const rows = (await tx`
     UPDATE cms_pages
-    SET page_type = ${pageType},
+    SET page_type = ${next.pageType},
         url = ${nextUrl},
         draft_url = ${nextDraftUrl},
-        title = ${settings.title},
-        seo_description = ${settings.seoDescription},
-        social_image_id = ${settings.socialImageId},
+        title = ${next.title},
+        seo_description = ${next.seoDescription},
+        social_image_id = ${next.socialImageId},
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ${pageId}
     RETURNING id, page_type, url, draft_url, title, seo_description, social_image_id,
@@ -646,6 +691,30 @@ export const applyPageSettings = async (
   `) as PageRow[];
   if (liveChanged) await bumpContentVersion(tx);
   return { page: toPage(rows[0]), changed: true };
+};
+
+/**
+ * Put a revision's settings on the page row, where the site reads them.
+ *
+ * Runs inside the caller's transaction, under the page's row lock. A social
+ * image deleted since the save throws `SocialImageMissingError`, so the caller's
+ * transaction rolls back whole.
+ */
+export const applyRevisionSettings = async (
+  tx: SQL,
+  pageId: string,
+  settings: PageRevisionSettings,
+): Promise<void> => {
+  await lockSocialImage(tx, settings.socialImageId);
+  await tx`
+    UPDATE cms_pages
+    SET page_type = ${settings.pageType},
+        title = ${settings.title},
+        seo_description = ${settings.seoDescription},
+        social_image_id = ${settings.socialImageId},
+        updated_at = CURRENT_TIMESTAMP
+    WHERE id = ${pageId}
+  `;
 };
 
 /** The move a pending URL change applies, for the editor's Published banner. */
@@ -705,6 +774,9 @@ export const applyDraftUrl = async (
  *
  * Validates first, then hands the write to `applyPageSettings`. The redirect
  * points at the page id, not the new URL, so it survives a second rename.
+ *
+ * On a published page, settings other than the URL become a new draft over the
+ * newest content. A URL change alone needs no revision: `draft_url` holds it.
  */
 export const updatePageSettings = async (
   input: UpdatePageSettingsInput,
@@ -723,10 +795,32 @@ export const updatePageSettings = async (
   if (placement) return { ok: false, issues: [placement] };
 
   try {
-    const page = await db.begin(async (tx) =>
-      applyPageSettings(tx, input.pageId, settings, input.pageType, "draft"),
-    );
-    return { ok: true, page: page.page };
+    const page = await db.begin(async (tx) => {
+      const { page } = await applyPageSettings(
+        tx,
+        input.pageId,
+        settings,
+        input.pageType,
+        "draft",
+      );
+      if (page.publishedRevisionId === null) return page;
+
+      const latest = await getLatestRevision("page", page.id, tx);
+      const drafted = toRevisionSettings(settings, input.pageType);
+      if (!latest || !settingsDiffer(withDraftSettings(page, latest), drafted))
+        return withDraftSettings(page, latest);
+      const revision = await createRevision(
+        {
+          targetType: "page",
+          targetId: page.id,
+          content: { ...latest.content, settings: drafted },
+          createdBy: null,
+        },
+        tx,
+      );
+      return withDraftSettings(page, revision);
+    });
+    return { ok: true, page };
   } catch (error) {
     if (error instanceof SocialImageMissingError) {
       return { ok: false, issues: [SOCIAL_IMAGE_ISSUE] };

@@ -136,8 +136,8 @@ export const discardMenuDraft = (input: {
 /**
  * Discard a page's draft: its blocks and fields go back to the live revision,
  * and an address change queued for the next publish is dropped with them. The
- * title and the other settings are not a draft — a save writes them straight
- * to the page — so they stay as they are.
+ * title and the other settings go back too: the page row still holds the live
+ * ones, and the draft's were in the revision this replaces.
  */
 export const discardPageDraft = (input: {
   pageId: string;
