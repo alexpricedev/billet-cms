@@ -7,6 +7,7 @@ import {
   hasAffectedRows,
 } from "../utils/database";
 import type { User } from "./auth";
+import { countPendingDrafts } from "./content/pending-targets";
 import { declaredSidebar } from "./content/screens";
 import { db } from "./database";
 import { log } from "./logger";
@@ -176,12 +177,14 @@ export const getSessionContextFromDB = async (
     // request path as the session, and serialising it would put that latency in
     // front of every authenticated page. The sidebar's screens and links
     // depend on neither, and are one cached read of `content_version`
-    // (content/screens.ts).
+    // (content/screens.ts). The number of drafts waiting is one query of index
+    // lookups (content/pending-targets.ts).
     const userId = data.session_type === "authenticated" ? data.user_id : null;
-    const [identity, theme, sidebar] = await Promise.all([
+    const [identity, theme, sidebar, draftCount] = await Promise.all([
       userId ? loadIdentity(userId) : Promise.resolve(null),
       userId ? loadTheme(userId) : Promise.resolve(null),
       userId ? declaredSidebar() : Promise.resolve(null),
+      userId ? countPendingDrafts() : Promise.resolve(undefined),
     ]);
     const user: User | null = identity
       ? {
@@ -191,6 +194,7 @@ export const getSessionContextFromDB = async (
           theme: theme ?? DEFAULT_THEME,
           screens: sidebar?.screens,
           sidebarLinks: sidebar?.links,
+          draftCount,
         }
       : null;
 

@@ -280,6 +280,13 @@ repo. This file is only the invariants.
   or the next save drops what was drafted. A revision from before 0.26.0 has no
   `settings` and leaves the columns as they are. The URL's draft is
   `cms_pages.draft_url`.
+- **A draft waits for Publish when its newest revision isn't the live one**, or
+  when a page has a `draft_url` (an address change alone writes no revision).
+  `services/content/pending-targets.ts` holds that rule for every kind, for the
+  Drafts page and its sidebar count; a target with no revision, or one the site
+  no longer declares, isn't waiting. The count is read on every signed-in
+  request, so keep that query to index lookups. An unpublished record has no
+  published revision either, so it can't be told from one that was never live.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

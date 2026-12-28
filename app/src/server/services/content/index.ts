@@ -1,5 +1,6 @@
 export * from "./definitions";
 export * from "./discard";
+export * from "./draft-changes";
 export * from "./drafts";
 export * from "./menu-rows";
 export * from "./menus";
@@ -7,6 +8,8 @@ export * from "./page-content";
 export * from "./page-tree";
 export * from "./page-writes";
 export * from "./pages";
+export * from "./pending-drafts";
+export * from "./pending-targets";
 export * from "./preview";
 export * from "./publishing";
 export * from "./record-options";

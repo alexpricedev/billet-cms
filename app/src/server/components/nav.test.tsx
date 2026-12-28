@@ -121,6 +121,7 @@ describe("Nav", () => {
     const hrefs = [...html.matchAll(/href="(\/cms\/[^"]+)"/g)].map((m) => m[1]);
 
     expect(hrefs).toEqual([
+      "/cms/drafts",
       "/cms/pages",
       "/cms/collections",
       "/cms/media",
@@ -162,6 +163,27 @@ describe("Nav", () => {
     expect(group(html, "nav-content-label")).toContain('href="/cms/tags"');
     expect(group(html, "nav-content-label")).not.toContain("/cms/export");
     expect(group(html, "nav-tools-label")).toContain('href="/cms/export"');
+  });
+
+  test("puts Drafts above the groups, with the number waiting", () => {
+    const html = renderToString(
+      <Nav
+        page="cms"
+        user={{ ...user, draftCount: 12 }}
+        canonicalPath="/cms/drafts"
+      />,
+    );
+    expect(html.indexOf('href="/cms/drafts"')).toBeLessThan(
+      html.indexOf('id="nav-content-label"'),
+    );
+    expect(html).toContain('<span class="nav-count">12</span>');
+    expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+
+    const none = renderToString(
+      <Nav page="cms" user={{ ...user, draftCount: 0 }} />,
+    );
+    expect(none).toContain('href="/cms/drafts"');
+    expect(none).not.toContain("nav-count");
   });
 
   test("shows Tools with Export alone when MCP is off, and Apps after it when on", () => {

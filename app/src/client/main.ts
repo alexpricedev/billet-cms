@@ -1,5 +1,6 @@
 import { Dialog } from "@alexpricedev/billet-dialog";
 import { init as initCopyToken } from "@client/components/copy-token";
+import { draftPicker } from "@client/components/draft-picker";
 import { init as initFlashDismiss } from "@client/components/flash-dismiss";
 import { init as initNavMenu } from "@client/components/nav-menu";
 import { init as initPreviewGuard } from "@client/components/preview-guard";
@@ -23,6 +24,8 @@ Dialog.wireForms();
 // Preview posts the last saved revision, so pressing it with unsaved edits on
 // screen shows older words. On a CMS form, ask first and offer the save.
 initPreviewGuard();
+
+ui.registerComponent(draftPicker);
 
 initializePage(document.body.dataset.page);
 ui.mount();

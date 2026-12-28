@@ -11,6 +11,7 @@ import {
   collections,
   connectedApps,
   dashboard,
+  drafts,
   exportTokens,
   files,
   media,
@@ -57,6 +58,14 @@ export const appRoutes = {
   // history alongside it. Each write is its own path so a refresh repeats a
   // redirect, and carries a CSRF token bound to that path.
   "/cms": dashboard.index,
+  // Every draft on the site, whatever screen it was written on. The POSTs name
+  // their drafts in the body, so one page can act on several; /confirm writes
+  // nothing and stands between ticking drafts and publishing them.
+  "/cms/drafts": drafts.index,
+  "/cms/drafts/confirm": createRouteHandler({ POST: drafts.confirm }),
+  "/cms/drafts/publish": createRouteHandler({ POST: drafts.publish }),
+  "/cms/drafts/discard": createRouteHandler({ POST: drafts.discard }),
+  "/cms/drafts/preview": createRouteHandler({ POST: drafts.preview }),
   "/cms/slots": slots.index,
   "/cms/slots/:id": createRouteHandler({
     GET: slotForm.index,

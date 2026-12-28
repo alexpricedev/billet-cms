@@ -317,8 +317,13 @@ column. The rail holds the brand, grouped destinations, and the account actions
 pinned to the bottom. It has a hairline right border and the canvas colour, so
 the surface-coloured content reads as the page.
 
-The destinations are three groups, each a group label over a list, one after
-another with the normal group spacing:
+**Drafts** comes first, on its own above the groups, because it gathers what is
+waiting for Publish from every screen below it. The number waiting sits at the
+end of its row in a filled warning-coloured pill, and is left off at zero. It is
+not where `/cms` lands.
+
+The other destinations are three groups, each a group label over a list, one
+after another with the normal group spacing:
 
 - **Content**: Pages, Shared content, Menus, Collections, Media, Files and Tags,
   each shown only when the site's published schema gives it something to do.
