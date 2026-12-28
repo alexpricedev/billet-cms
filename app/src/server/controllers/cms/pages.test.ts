@@ -494,13 +494,17 @@ describe("Pages controller", () => {
     });
     if (!saved.ok) throw new Error("save failed");
     await publishPage({ pageId });
+    // The draft also moves to a type a deploy then removes: the editor falls
+    // back to the live one rather than locking the page.
+    await seedPageType(db, pageType("retired", { allowedBlocks: [hero] }));
     const drafted = await updatePageSettings({
       pageId,
-      pageType: "landing",
+      pageType: "retired",
       url: "/about",
       title: "Our studio",
     });
     expect(drafted.ok).toBe(true);
+    await db`UPDATE cms_page_types SET removed_at = NOW() WHERE name = 'retired'`;
 
     const res = await pages.form(
       createBunRequest(

@@ -208,6 +208,51 @@ describe("a published page's settings wait for Publish", () => {
     expect(await live()).toMatchObject(LIVE);
   });
 
+  test("a version whose page type was removed is refused", async () => {
+    const old = await save(draft);
+    await db`UPDATE cms_page_types SET removed_at = NOW() WHERE name = 'article'`;
+
+    const published = await publishPage({
+      pageId,
+      revisionId: old.revision.id,
+    });
+    expect(published).toMatchObject({
+      ok: false,
+      reason: "invalid",
+      issues: [{ path: "pageType" }],
+    });
+    expect(await live()).toMatchObject(LIVE);
+  });
+
+  test("a version whose page type can't go under its parent now is refused", async () => {
+    const old = await save(draft);
+    await seedPageType(
+      db,
+      pageType("section", {
+        allowedBlocks: [],
+        children: { allowed: ["landing"] },
+      }),
+    );
+    const parent = await createPage({
+      pageType: "section",
+      url: "/blog",
+      title: "Blog",
+    });
+    expect(parent.ok).toBe(true);
+    await db`UPDATE cms_pages SET url = '/blog/about' WHERE id = ${pageId}`;
+
+    const published = await publishPage({
+      pageId,
+      revisionId: old.revision.id,
+    });
+    expect(published).toMatchObject({
+      ok: false,
+      reason: "invalid",
+      issues: [{ path: "url" }],
+    });
+    expect(await live()).toMatchObject(LIVE);
+  });
+
   test("a drafted social image can't be deleted", async () => {
     await save(draft);
     const deleted = await deleteMedia(draft.socialImageId as string, null);

@@ -675,9 +675,10 @@ export const publishPage = async (
   try {
     return await db.begin(async (tx) => {
       const locked = (await tx`
-        SELECT page_type, published_revision_id, draft_url FROM cms_pages
+        SELECT url, page_type, published_revision_id, draft_url FROM cms_pages
         WHERE id = ${page.id} FOR UPDATE
       `) as {
+        url: string;
         page_type: string;
         published_revision_id: string | null;
         draft_url: string | null;
@@ -742,6 +743,26 @@ export const publishPage = async (
         { url: page.url, pageType: settings?.pageType ?? locked[0].page_type },
         tx,
       );
+
+      // A page changing type goes live under today's rules, not the ones it was
+      // saved under: a deploy may have removed the type since, and the page may
+      // now sit under a parent that doesn't take it.
+      if (pageType.name !== locked[0].page_type) {
+        const url = (applyingDraftUrl && locked[0].draft_url) || locked[0].url;
+        const issue = pageType.removedAt
+          ? {
+              path: "pageType",
+              message: `The page type "${pageType.label ?? pageType.name}" is no longer published. Choose another.`,
+            }
+          : await placementIssue(url, pageType.name, page.id, tx);
+        if (issue) {
+          return {
+            ok: false as const,
+            reason: "invalid" as const,
+            issues: [issue],
+          };
+        }
+      }
 
       // The revision was gated when it was saved, so publishing does not
       // re-run the authoring rule (see `ValidatePageOptions.skipLinkText`).

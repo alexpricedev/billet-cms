@@ -215,12 +215,25 @@ const pickerImageFor = async (
   return media ? pickerOptionJson(media) : null;
 };
 
-/** A page as its newest draft has it, with that draft: what the editor edits. */
+/**
+ * A page as its newest draft has it, with that draft: what the editor edits.
+ *
+ * A draft can name a page type a deploy has since removed, which has no editor.
+ * The page keeps its live type then, so the draft can still be opened, saved
+ * and discarded.
+ */
 export const getDraftPage = async (id: string) => {
   const page = await getPageById(id);
   if (!page) return null;
   const latest = await getLatestRevision("page", page.id);
-  return { page: withDraftSettings(page, latest), latest };
+  const draft = withDraftSettings(page, latest);
+  const usable =
+    draft.pageType === page.pageType ||
+    (await resolveWritablePageType(draft.pageType)) !== null;
+  return {
+    page: usable ? draft : { ...draft, pageType: page.pageType },
+    latest,
+  };
 };
 
 /** The blocks' own name for a block, with the block-type label when one exists. */
