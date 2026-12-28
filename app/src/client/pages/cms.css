@@ -1367,6 +1367,8 @@ h1 {
 .cms-page-content-section {
   display: grid;
   gap: var(--space-3);
+  /* A folded block's line is cut to fit rather than widening the column. */
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   min-width: 0;
 }
@@ -1400,6 +1402,82 @@ h1 {
   padding-bottom: var(--space-2);
 }
 
+/* How the page may look as a search result. Shape only: every search engine
+   sets its own type. */
+.cms-search-preview {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  display: grid;
+  font-size: 12.5px;
+  gap: var(--space-1);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: var(--space-3);
+
+  small {
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  b {
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  > span {
+    color: var(--text-secondary);
+  }
+}
+
+/* Content or Settings and SEO, one at a time, where the two don't fit side by
+   side. Radios, so it works before the script does. */
+.cms-panel-switch {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: none;
+  gap: var(--space-1);
+  grid-template-columns: 1fr 1fr;
+  margin: 0 0 var(--space-5);
+  padding: var(--space-1);
+
+  label {
+    align-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+    display: flex;
+    font-size: 13px;
+    font-weight: 500;
+    justify-content: center;
+    min-height: var(--tap-target);
+    position: relative;
+    text-align: center;
+  }
+
+  label:has(:checked) {
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text);
+  }
+
+  label:has(:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+}
+
+/* The option is the target; its radio lies over it, unseen. */
+.cms-panel-radio {
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  position: absolute;
+}
+
 /* The create form is a flat list of fields, so it carries its own rhythm. */
 .cms-new-page-form {
   display: grid;
@@ -1418,11 +1496,85 @@ h1 {
   margin-top: var(--space-6);
 }
 
-/* A block is a card so a long page stays scannable and the Remove button sits
-   with the block it removes. The stronger border and the wider gap between
-   blocks do the separating when one block ends and the next begins. */
+/* ---- Rows that fold to one line --------------------------------------- */
+
+/* A closed row says what it holds and, more quietly, where it goes. The whole
+   line is the control, so it is a comfortable target at every width. */
+.cms-fold-summary {
+  align-items: center;
+  /* A <summary> inherits from the browser's own wrapper too (see the panel). */
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  gap: var(--space-3);
+  list-style: none;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-4);
+}
+
+.cms-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.cms-fold-summary:hover {
+  background: var(--surface-hover);
+}
+
+/* The card clips its corners, so the ring is drawn inside the row. */
+.cms-fold-summary:focus-visible {
+  outline-offset: -2px;
+}
+
+.cms-fold-icon {
+  color: var(--text-muted);
+  display: inline-flex;
+  flex: none;
+}
+
+.cms-fold-text {
+  align-items: baseline;
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+}
+
+.cms-fold-title {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.cms-fold-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.cms-fold-alert {
+  color: var(--danger);
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.cms-fold-chevron {
+  color: var(--text-muted);
+  flex: none;
+}
+
+details[open] > .cms-fold-summary > .cms-fold-chevron {
+  transform: rotate(90deg);
+}
+
+/* ---- Page editor blocks ------------------------------------------------ */
+
+/* A block is a card that folds to one line, so a long page reads as a list
+   and the editor opens the block they came for. */
 .cms-blocks {
-  /* "Block N" is a counter over the rendered list, not an index from the
+  /* The block's number is a counter over the rendered list, not an index from the
      server: adding, moving or removing a block with the client renumbers the
      cards with no extra state and no stale number. Each `.cms-block` below
      increments it, flagged blocks included, so the count matches what the
@@ -1431,22 +1583,63 @@ h1 {
 }
 
 .cms-block {
-  /* The header band's height and the visible height of the controls in it.
-     The legend's box, the card's reserved top padding and the controls'
-     position all derive from the band, and the control pill from its own
-     height, so changing either moves everything that depends on it. */
-  --cms-block-band-height: 44px;
-  --cms-block-control-height: 36px;
-
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   counter-increment: cms-block;
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-2);
   min-inline-size: 0;
-  padding: calc(var(--cms-block-band-height) + var(--space-4)) var(--space-4)
-    var(--space-4);
-  position: relative;
+  /* The line's hover paint follows the card's corners; `clip` rather than
+     `hidden`, so a field scrolled into view never scrolls the card. */
+  overflow: clip;
+  padding: 0;
+}
+
+/* The open block is the one being worked on, so its edge is stronger. */
+.cms-block:has(> details[open]) {
+  border-color: var(--border-strong);
+}
+
+.cms-block > [open] > .cms-fold-summary {
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.cms-block .cms-fold-text {
+  flex-wrap: nowrap;
+}
+
+.cms-block-title {
+  flex: none;
+}
+
+/* The number is generated content, so it renumbers with the DOM and works
+   with JavaScript off. It is the "Block 2" the error banner names. */
+.cms-block-title::before {
+  color: var(--text-muted);
+  content: counter(cms-block);
+  font-weight: 400;
+  margin-right: var(--space-2);
+}
+
+/* The block's first words, on one line however long they are. */
+.cms-block .cms-fold-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Open, the words are in the fields below. */
+.cms-block > details[open] .cms-fold-meta {
+  display: none;
+}
+
+.cms-block-body {
+  /* Its fields inherit this, and the browser's own wrapper inside <details>
+     would hand them `content-box`. */
+  box-sizing: border-box;
+  padding: var(--space-4);
 }
 
 /* The block already spaces its own controls; the shared field list's margin
@@ -1455,60 +1648,35 @@ h1 {
   margin: 0;
 }
 
-/* The block's name and its move/remove controls share a tinted band across the
-   top of the card. The fieldset would otherwise draw its legend in the top
-   border, so it is taken out of flow into the band's reserved padding; the
-   card's border stays one clean rounded rectangle. */
-.cms-block-legend {
-  align-items: center;
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  color: var(--text);
-  display: flex;
-  font-size: 13.5px;
-  font-weight: 600;
-  gap: var(--space-2);
-  left: 0;
-  min-height: var(--cms-block-band-height);
-  padding: var(--space-2) var(--space-4);
-  padding-right: 136px;
-  position: absolute;
-  right: 0;
-  top: 0;
-}
-
-/* The block's name is set in the same type as the "Block N · " prefix beside
-   it: one heading, not a sans number followed by a monospace name. */
-.cms-block-legend code {
-  background: none;
-  border: 0;
-  color: var(--text);
-  font-family: inherit;
-  font-size: inherit;
-  font-weight: 500;
-  padding: 0;
-}
-
-/* The number is generated content, so it renumbers with the DOM and works
-   with JavaScript off. The name beside it is the humanised one the server
-   renders; the number alone is not in the legend's accessible name. */
-.cms-block-legend::before {
-  color: var(--text-muted);
-  content: "Block " counter(cms-block) " · ";
-  font-weight: 500;
-}
-
-/* The controls ride in the block's header band, on the name's baseline. */
-.cms-block > .cms-block-actions {
+.cms-block-actions {
+  border-top: 1px solid var(--border);
   display: flex;
   gap: var(--space-1);
-  justify-content: flex-end;
-  margin-bottom: 0;
-  position: absolute;
-  right: var(--space-3);
-  top: var(--space-2);
-  z-index: 1;
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+}
+
+/* The first block can't go up, nor the last one down. */
+.cms-block:first-child [data-block-up],
+.cms-block:last-child [data-block-down] {
+  color: var(--text-disabled);
+  pointer-events: none;
+}
+
+/* "Blocks" and Open all, on one line. */
+.cms-blocks-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  min-height: var(--control-height);
+
+  h2 {
+    margin: 0;
+  }
+
+  [hidden] {
+    display: none;
+  }
 }
 
 .cms-block-move,
@@ -1543,6 +1711,10 @@ h1 {
   text-decoration: none;
 }
 
+.cms-block-actions .cms-block-remove {
+  margin-left: auto;
+}
+
 .cms-block-move:hover,
 .cms-block-move:focus,
 .cms-block-remove:hover,
@@ -1572,72 +1744,6 @@ h1 {
   .cms-block-move,
   .cms-media-tile-actions .btn-ghost {
     min-width: var(--tap-target);
-  }
-
-  /* The block's controls fill its header band rather than stretching it.
-     base.css already lifts every button to the 44px tap target, which is the
-     band's height, so the button's own box is the target an audit measures;
-     the actions' offset is what used to push that box 8px below the band. It
-     sits flush now, and the smaller pill the editor sees is drawn inside the
-     button as a pseudo-element: the control looks 36px tall and presses for
-     the full 44px. */
-  .cms-block-move,
-  .cms-block-remove {
-    background: transparent;
-    border-color: transparent;
-    height: var(--tap-target);
-    position: relative;
-  }
-
-  /* The pill is centred in the button, full width, and painted behind the
-     label. Its height is the one the header was designed around; the button
-     around it is the tap target. */
-  .cms-block-move::before,
-  .cms-block-remove::before {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    content: "";
-    height: var(--cms-block-control-height);
-    left: 0;
-    position: absolute;
-    right: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: -1;
-  }
-
-  .cms-block-remove::before {
-    border-color: var(--danger-border);
-  }
-
-  /* The button is transparent, so the hover and focus paint moves to the
-     pill; without these the full 44px box would fill on hover. */
-  .cms-block-move:hover,
-  .cms-block-move:focus,
-  .cms-block-remove:hover,
-  .cms-block-remove:focus {
-    background: transparent;
-    border-color: transparent;
-  }
-
-  .cms-block-move:hover::before,
-  .cms-block-move:focus::before {
-    background: var(--surface-hover);
-    border-color: var(--border-strong);
-  }
-
-  .cms-block-remove:hover::before,
-  .cms-block-remove:focus::before {
-    background: var(--danger-soft);
-    border-color: var(--danger);
-  }
-
-  /* The band is the target's height, so the actions sit flush at its top.
-     The centring is written as the difference so the two stay tied if either
-     height changes. */
-  .cms-block > .cms-block-actions {
-    top: calc((var(--cms-block-band-height) - var(--tap-target)) / 2);
   }
 }
 
@@ -1749,79 +1855,6 @@ h1 {
 
 .cms-block-unavailable {
   background: var(--surface-subtle);
-}
-
-/* ---- Rows that fold to one line --------------------------------------- */
-
-/* A closed row says what it holds and, more quietly, where it goes. The whole
-   line is the control, so it is a comfortable target at every width. */
-.cms-fold-summary {
-  align-items: center;
-  /* A <summary> inherits from the browser's own wrapper too (see the panel). */
-  box-sizing: border-box;
-  cursor: pointer;
-  display: flex;
-  gap: var(--space-3);
-  list-style: none;
-  min-height: 48px;
-  padding: var(--space-2) var(--space-4);
-}
-
-.cms-fold-summary::-webkit-details-marker {
-  display: none;
-}
-
-.cms-fold-summary:hover {
-  background: var(--surface-hover);
-}
-
-/* The card clips its corners, so the ring is drawn inside the row. */
-.cms-fold-summary:focus-visible {
-  outline-offset: -2px;
-}
-
-.cms-fold-icon {
-  color: var(--text-muted);
-  display: inline-flex;
-  flex: none;
-}
-
-.cms-fold-text {
-  align-items: baseline;
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: 0 10px;
-  min-width: 0;
-}
-
-.cms-fold-title {
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.cms-fold-meta {
-  color: var(--text-muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.cms-fold-alert {
-  color: var(--danger);
-  flex: none;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.cms-fold-chevron {
-  color: var(--text-muted);
-  flex: none;
-}
-
-details[open] > .cms-fold-summary > .cms-fold-chevron {
-  transform: rotate(90deg);
 }
 
 /* ---- Menu editor ------------------------------------------------------- */
@@ -2493,6 +2526,24 @@ details[open] > .cms-fold-summary > .cms-fold-chevron {
   .cms-page-settings {
     position: static;
   }
+
+  .cms-panel-switch {
+    display: grid;
+  }
+
+  /* The switch already says it. */
+  .cms-page-settings > h2 {
+    display: none;
+  }
+
+  .cms-panel-switch:has([value="content"]:checked)
+    + .cms-page-form
+    .cms-page-settings,
+  .cms-panel-switch:has([value="settings"]:checked)
+    + .cms-page-form
+    .cms-page-main {
+    display: none;
+  }
 }
 
 @media (width <= 640px) {
@@ -3083,6 +3134,7 @@ details[open] > .cms-fold-summary > .cms-fold-chevron {
 .cms-page-main {
   display: grid;
   gap: var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
 

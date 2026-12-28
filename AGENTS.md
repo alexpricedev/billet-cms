@@ -98,7 +98,10 @@ repo. This file is only the invariants.
   content serialisation. Two more pieces of page chrome are presentation only
   and not exceptions: `unsaved-status.ts` says "Unsaved changes" in the save
   bar and turns Publish off, because Publish sends the last saved revision, and
-  `fold-rows.ts` keeps a folded row's one line in step with its fields.
+  `fold-rows.ts` keeps a folded menu item's line in step with its fields.
+  `src/client/page-editor.ts` does the same for a page's blocks and its search
+  preview, and opens a folded block that hides a control the editor is sent to;
+  it is a bundle of its own because only the page editor needs it.
 
   The larger one: **the generated CMS form.**
   `src/client/cms-form.ts` is shipped for the block editor and

@@ -66,10 +66,10 @@ export interface BlockDifference {
  * block found elsewhere moved, one of the same type changed, and anything left
  * over was added or removed.
  */
-export const diffBlocks = (
+const matchBlocks = (
   live: readonly PageBlock[],
   draft: readonly PageBlock[],
-): BlockDifference => {
+): Record<keyof BlockDifference, PageBlock[]> => {
   // lengths[i][j]: the longest shared run of live[i..] and draft[j..].
   const lengths = Array.from({ length: live.length + 1 }, () =>
     new Array<number>(draft.length + 1).fill(0),
@@ -99,26 +99,51 @@ export const diffBlocks = (
   removed.push(...live.slice(i));
   added.push(...draft.slice(j));
 
-  const pairUp = (same: (a: PageBlock, b: PageBlock) => boolean): string[] => {
-    const types: string[] = [];
+  const pairUp = (same: (a: PageBlock, b: PageBlock) => boolean) => {
+    const paired: PageBlock[] = [];
     for (const block of [...added]) {
       const match = removed.findIndex((candidate) => same(candidate, block));
       if (match === -1) continue;
       removed.splice(match, 1);
       added.splice(added.indexOf(block), 1);
-      types.push(block.type);
+      paired.push(block);
     }
-    return types;
+    return paired;
   };
   const moved = pairUp(isDeepStrictEqual);
   const changed = pairUp((a, b) => a.type === b.type);
 
+  return { changed, moved, added, removed };
+};
+
+/** What differs between two lists of blocks, as block types. */
+export const diffBlocks = (
+  live: readonly PageBlock[],
+  draft: readonly PageBlock[],
+): BlockDifference => {
+  const types = (blocks: PageBlock[]) => blocks.map(({ type }) => type);
+  const { changed, moved, added, removed } = matchBlocks(live, draft);
   return {
-    changed,
-    moved,
-    added: added.map((block) => block.type),
-    removed: removed.map((block) => block.type),
+    changed: types(changed),
+    moved: types(moved),
+    added: types(added),
+    removed: types(removed),
   };
+};
+
+export type BlockState = "Added" | "Changed" | "Moved" | null;
+
+/** What each of a draft's blocks is next to the live page, in the draft's order. */
+export const blockStates = (
+  live: readonly PageBlock[],
+  draft: readonly PageBlock[],
+): BlockState[] => {
+  const { changed, moved, added } = matchBlocks(live, draft);
+  return draft.map((block) => {
+    if (added.includes(block)) return "Added";
+    if (changed.includes(block)) return "Changed";
+    return moved.includes(block) ? "Moved" : null;
+  });
 };
 
 const typeLabels = (

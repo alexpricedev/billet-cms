@@ -1,7 +1,8 @@
-// Rows that fold to one line (a menu's items, a page's blocks): keep the line
+// A menu's items fold to one line each: keep the line
 // saying what the row holds as the editor types, so a row closed again doesn't
 // show the words it had when the page loaded. Opening and closing is the
-// browser's own <details>, and works without this.
+// browser's own <details>, and works without this. A page's blocks fold the
+// same way; `page-editor.ts` looks after those.
 import { menuItemGoes, menuItemTitle } from "@shared/menu-summary";
 
 const setText = (row: Element, selector: string, text: string) => {

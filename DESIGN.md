@@ -77,7 +77,7 @@ with `Geist` first for a host that installs it. Mono is the system mono stack.
 |---|---|---|---|
 | Page title | 24px / 1.25 | 600 | `letter-spacing: -0.02em`, one per page |
 | Section heading | 16px / 1.4 | 600 | `h2`, groups and panels |
-| Component heading | 14px / 1.4 | 600 | block legend, field group |
+| Component heading | 14px / 1.4 | 600 | field group |
 | Body | 14px / 1.6 | 400 | interface copy |
 | Reading body | 15px / 1.65 | 400 | rich-text editing surface |
 | Rich-text headings | 24 / 16 / 15px | 600 | `h2` / `h3` / `h4` inside the editing surface, so levels read apart |
@@ -191,11 +191,24 @@ control, help and error stay 6px apart.
 
 ### Page editor blocks
 
-A block is a bordered card. Its 44px legend band is `--surface-subtle` across
-the top, a hairline `--border` below, carrying "Block N · " in `--text-muted`
-and the block type's **label** in `--text` at 13.5/500 — one heading, never the
-developer slug and never a second type scale. The move and remove controls ride
-at the right of the band.
+A block is a bordered card that folds to one line: a chevron, its place in the
+page in `--text-muted`, the block type's **label** at 13.5/500 (never the
+developer slug), its first words in `--text-muted` cut to fit, and how it
+differs from the live page ("Changed", "Added" or "Moved", in the warning
+badge). The first block arrives open, and so does any block with an error; a save
+comes back to the blocks that were open. **Open all** sits beside the heading.
+
+An open block has the stronger border and a `--surface-subtle` line. Move up,
+Move down and Remove sit under its fields, over a hairline, so a folded page is
+a list to read and not a wall of buttons. The arrows keep focus, for the next
+press.
+
+**Settings and SEO** is the aside: the title, the SEO description with a
+character count, a preview of the page as a search result, then the address,
+the social image and the page type. Where the two columns stack (1024px and
+under) a two-part switch, Content or Settings and SEO, shows one at a time. It
+is a pair of radios, so it works without JavaScript, and a refused save opens
+the half that needs fixing.
 
 **Add block** is the one action under the last block: full width of the blocks
 column at `--field-height` (44px), on `--surface` with a dashed
@@ -388,7 +401,7 @@ Every page has the same content hierarchy:
 
 Content is capped at 1120px and left-aligned inside the column; forms cap at
 720px so lines do not run long. The page editor is the one two-column layout:
-blocks in the main column, settings in a 320px aside, stacking below 1024px.
+blocks in the main column, settings in a 320px aside, one at a time below 1024px.
 
 ## Interaction patterns
 

@@ -1197,7 +1197,6 @@ const wireControls = (form: HTMLFormElement): void => {
       const area = addBlock.closest("[data-block-add-area]");
       if (area) closeBlockAddMenu(area);
       syncBlockAdds(container);
-      // `:scope >` so a nested control (a list row) is not what gets focused.
       firstControl(added)?.focus();
       return;
     }
@@ -1228,7 +1227,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const previous = block?.previousElementSibling;
       if (block && previous) {
         slideFrom([block, previous], () => block.after(previous));
-        firstControl(block)?.focus();
+        moveUp.scrollIntoView({ block: "nearest" });
       }
       return;
     }
@@ -1240,7 +1239,7 @@ const wireControls = (form: HTMLFormElement): void => {
       const next = block?.nextElementSibling;
       if (block && next) {
         slideFrom([block, next], () => block.before(next));
-        firstControl(block)?.focus();
+        moveDown.scrollIntoView({ block: "nearest" });
       }
       return;
     }

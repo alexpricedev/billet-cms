@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { MenuItem } from "@alexpricedev/billet-cms/fields";
 import type { BlockTypeRecord } from "./definitions";
 import {
+  blockStates,
   blocksSentence,
   diffBlocks,
   fieldsSentence,
@@ -161,5 +162,23 @@ describe("comparing pages", () => {
       "Content",
     ]);
     expect(changes[1].draft).toBe("1 block: Hero.");
+  });
+});
+
+describe("blockStates", () => {
+  test("says what each block is next to the live page, in the draft's order", () => {
+    expect(
+      blockStates(
+        [hero("Kent"), text("One"), text("Two")],
+        [text("Two"), hero("Kent and Essex"), text("One"), text("Three")],
+      ),
+    ).toEqual([null, "Changed", "Moved", "Added"]);
+  });
+
+  test("tells two blocks holding the same words apart", () => {
+    expect(blockStates([text("Same")], [text("Same"), text("Same")])).toEqual([
+      null,
+      "Added",
+    ]);
   });
 });

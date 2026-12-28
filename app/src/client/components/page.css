@@ -27,6 +27,19 @@
   overflow-wrap: anywhere;
 }
 
+/* The title and its state, on one line until the title needs it all. */
+.page-title-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+
+  .page-title {
+    margin: 0;
+  }
+}
+
 .page-header-actions {
   align-items: center;
   display: flex;
