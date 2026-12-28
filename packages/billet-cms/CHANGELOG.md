@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.27.0
+
+**A Drafts page, and three editor screens that are easier to read.**
+
+- **Drafts.** A new page lists everything with changes that aren't live yet:
+  pages, shared content, menus and collection items, grouped by where they sit
+  on the site. Each one opens to show what changed, with Preview, Open in
+  editor, Discard and Publish. Several can be ticked and published together,
+  after a page that lists them. The sidebar shows how many are waiting.
+- **Pages** is a compact tree with search by title or URL, tabs for draft
+  changes, never published and live, and Reorder to show the move arrows. The
+  list of page types is gone, because editors can't change them.
+- **Menus** are an outline in the shape visitors see. Each item is one line that
+  opens in place to edit.
+- **The page editor** folds each block to one line with its type, its first
+  words and whether it changed. Settings and SEO previews the search result. On
+  a phone, Content and Settings and SEO take turns.
+- **The save bar** is one row in every editor. From the first edit it says
+  "Unsaved changes" and turns Publish off, because Publish sends the last saved
+  draft rather than what is on screen.
+
+Deploy the CMS to get it. The plugin itself hasn't changed, so sites don't need
+to update it. No change to the contract version or the database.
+
 ## 0.26.0
 
 **A page's title and other settings wait for Publish.**
