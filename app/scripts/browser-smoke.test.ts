@@ -1052,10 +1052,11 @@ describe("browser smoke", () => {
     );
 
     // Put Add block 60px from the top, with the 56px nav over the page above
-    // it — the position the bug was reported at. The page's settings run well
-    // below the button, so there is room to scroll it up there.
+    // it — the position the bug was reported at. This page has no blocks and its
+    // settings are behind the switch, so give it the length to scroll there.
     await view.evaluate(
       `(() => {
+        document.querySelector(".cms-page-form").style.paddingBottom = "100vh";
         const toggle = document.querySelector("[data-block-add-toggle]");
         const top = toggle.getBoundingClientRect().top + window.scrollY;
         window.scrollTo(

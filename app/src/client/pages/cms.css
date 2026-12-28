@@ -1435,7 +1435,7 @@ h1 {
 /* Content or Settings and SEO, one at a time, where the two don't fit side by
    side. Radios, so it works before the script does. */
 .cms-panel-switch {
-  background: var(--surface-subtle);
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   display: none;
@@ -1459,8 +1459,7 @@ h1 {
   }
 
   label:has(:checked) {
-    background: var(--surface);
-    box-shadow: var(--shadow-sm);
+    background: var(--surface-selected);
     color: var(--text);
   }
 
