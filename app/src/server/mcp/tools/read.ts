@@ -39,6 +39,7 @@ import {
   type PageTypeRecord,
   type RevisionRecord,
   type SlotRecord,
+  withDraftSettings,
 } from "../../services/content";
 import { listMedia } from "../../services/media";
 import { SITE_NAME } from "../../services/seo";
@@ -470,7 +471,7 @@ export const registerReadTools = (
     {
       title: "Get page",
       description:
-        "Read one page: its settings, its page type's rules, the field tree of every block it contains, the draft blocks, and the published blocks. Use the returned baseRevisionId when saving.",
+        "Read one page: its draft settings (and, under `live`, the ones the site shows now), its page type's rules, the field tree of every block it contains, the draft blocks, and the published blocks. Use the returned baseRevisionId when saving.",
       inputSchema: z.object({
         id: z.string().optional().describe("Page id."),
         url: z.string().optional().describe("Page URL, e.g. /pricing."),
@@ -496,15 +497,16 @@ export const registerReadTools = (
         });
       }
 
-      const pageType = await getPageTypeByName(page.pageType);
+      const latest = await getLatestRevision("page", page.id);
+      const draftPage = withDraftSettings(page, latest);
+      const pageType = await getPageTypeByName(draftPage.pageType);
       if (!pageType) {
         return errorResult(
-          `Page "${page.url}" uses page type "${page.pageType}", which the site has not published.`,
+          `Page "${page.url}" uses page type "${draftPage.pageType}", which the site has not published.`,
           { reason: "not-found" },
         );
       }
 
-      const latest = await getLatestRevision("page", page.id);
       const published =
         page.publishedRevisionId && page.publishedRevisionId !== latest?.id
           ? await getRevisionById(page.publishedRevisionId)
@@ -537,10 +539,19 @@ export const registerReadTools = (
           url: page.url,
           /** An address change saved for Publish; `url` is still live. */
           draftUrl: page.draftUrl,
-          title: page.title,
-          pageType: page.pageType,
-          seoDescription: page.seoDescription,
-          socialImageId: page.socialImageId,
+          title: draftPage.title,
+          pageType: draftPage.pageType,
+          seoDescription: draftPage.seoDescription,
+          socialImageId: draftPage.socialImageId,
+          /** What the site shows now; the settings above wait for Publish. */
+          live: page.publishedRevisionId
+            ? {
+                title: page.title,
+                pageType: page.pageType,
+                seoDescription: page.seoDescription,
+                socialImageId: page.socialImageId,
+              }
+            : null,
           state: stateOf(page.publishedRevisionId, latest),
           baseRevisionId: latest?.id ?? null,
           publishedRevisionId: page.publishedRevisionId,

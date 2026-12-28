@@ -19,6 +19,7 @@
  * either. Nothing is overwritten — a publish is a change of pointer, and every
  * save stays in `cms_revisions` — so history is a query and restore is a copy.
  */
+import { readPageSettings } from "@alexpricedev/billet-cms/contract";
 import type { SQL } from "bun";
 import { findUserById } from "../auth";
 import { db } from "../database";
@@ -50,6 +51,7 @@ import { placementIssue } from "./page-tree";
 import {
   applyDraftUrl,
   applyPageSettings,
+  applyRevisionSettings,
   type DraftUrlMove,
   duplicateUrlMessage,
   type FieldSettingIssue,
@@ -60,7 +62,9 @@ import {
   resolveWritablePageType,
   SOCIAL_IMAGE_ISSUE,
   SocialImageMissingError,
+  toRevisionSettings,
   validatePageSettings,
+  withDraftSettings,
 } from "./pages";
 import {
   bumpContentVersion,
@@ -230,8 +234,11 @@ const describeConflict = async (
   };
 };
 
-const pageTypeForWrite = async (page: PageRecord) => {
-  const pageType = await getPageTypeByName(page.pageType);
+const pageTypeForWrite = async (
+  page: Pick<PageRecord, "pageType" | "url">,
+  sql?: SQL,
+) => {
+  const pageType = await getPageTypeByName(page.pageType, sql);
   if (!pageType) {
     throw new Error(
       `Page type "${page.pageType}" for page "${page.url}" is not published`,
@@ -327,7 +334,9 @@ export const savePageDraft = async (
   const page = input.page ?? (await getPageById(input.pageId));
   if (!page) throw new Error(`Page ${input.pageId} not found`);
 
-  const pageType = await pageTypeForWrite(page);
+  const pageType = await pageTypeForWrite(
+    withDraftSettings(page, await getLatestRevision("page", page.id)),
+  );
   const blockTypes = await blockTypesByName();
 
   const validation = validatePageContent(pageType, blockTypes, input.content, {
@@ -368,6 +377,7 @@ export const savePageDraft = async (
     );
     if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
 
+    const settings = latest && readPageSettings(latest.content);
     const revision = await createRevision(
       {
         targetType: "page",
@@ -382,6 +392,8 @@ export const savePageDraft = async (
             input.removedBlockIndexes ?? [],
             tx,
           )),
+          // Only the content is being saved, so settings already drafted stay.
+          ...(settings ? { settings } : {}),
         },
         createdBy: input.actorId,
       },
@@ -409,6 +421,7 @@ export type SavePageResult =
   | {
       ok: true;
       revision: RevisionRecord;
+      /** The page with the settings just saved, which may not be live yet. */
       page: PageRecord;
       /** Guidance the save went ahead over — currently a narrow image. */
       warnings: FieldIssue[];
@@ -587,13 +600,20 @@ const writePage = async (
         {
           targetType: "page",
           targetId: page.id,
-          content: { ...carried },
+          content: {
+            ...carried,
+            settings: toRevisionSettings(settings, pageType.name),
+          },
           createdBy: input.actorId,
         },
         tx,
       );
 
-      return { kind: "saved" as const, revision, page: applied.page };
+      return {
+        kind: "saved" as const,
+        revision,
+        page: withDraftSettings(applied.page, revision),
+      };
     });
   } catch (error) {
     if (error instanceof SocialImageMissingError) {
@@ -650,15 +670,15 @@ export const publishPage = async (
   const page = input.page ?? (await getPageById(input.pageId));
   if (!page) throw new Error(`Page ${input.pageId} not found`);
 
-  const pageType = await pageTypeForWrite(page);
   const blockTypes = await blockTypesByName();
 
   try {
     return await db.begin(async (tx) => {
       const locked = (await tx`
-        SELECT published_revision_id, draft_url FROM cms_pages
+        SELECT page_type, published_revision_id, draft_url FROM cms_pages
         WHERE id = ${page.id} FOR UPDATE
       `) as {
+        page_type: string;
         published_revision_id: string | null;
         draft_url: string | null;
       }[];
@@ -715,6 +735,14 @@ export const publishPage = async (
         };
       }
 
+      // The revision's own settings go live with its content, so its page type
+      // is the one the content has to fit.
+      const settings = readPageSettings(revision.content);
+      const pageType = await pageTypeForWrite(
+        { url: page.url, pageType: settings?.pageType ?? locked[0].page_type },
+        tx,
+      );
+
       // The revision was gated when it was saved, so publishing does not
       // re-run the authoring rule (see `ValidatePageOptions.skipLinkText`).
       const validation = validatePageContent(
@@ -769,6 +797,7 @@ export const publishPage = async (
       // `applyDraftUrl` re-checks the address under the same lock, so a page
       // that took it after the save refuses the whole publish.
       const moved = applyingDraftUrl ? await applyDraftUrl(tx, page.id) : null;
+      if (settings) await applyRevisionSettings(tx, page.id, settings);
 
       await tx`
         UPDATE cms_pages
@@ -787,6 +816,11 @@ export const publishPage = async (
       };
     });
   } catch (error) {
+    // The social image was deleted after the save. Like a block's deleted
+    // image, it refuses the publish and nothing goes live.
+    if (error instanceof SocialImageMissingError) {
+      return { ok: false, reason: "invalid", issues: [SOCIAL_IMAGE_ISSUE] };
+    }
     // The address was checked when it was saved, but another page may have taken
     // it since. The transaction rolled back whole, so nothing is applied; the
     // editor gets the same message a save gives.
@@ -902,7 +936,10 @@ export const listPageHistory = async (
       isLatest,
       isDraft: isLatest && !isPublished,
       restoredFromAt: row.restored_from_at,
-      excerpt: pageExcerpt(page.title, firstBlockText(row.content)),
+      excerpt: pageExcerpt(
+        readPageSettings(row.content)?.title ?? page.title,
+        firstBlockText(row.content),
+      ),
     };
   });
 
@@ -931,8 +968,9 @@ export interface RestorePageInput {
  * Restoring is the editor's way to discard a draft (there is no separate
  * discard action), so a pending address change goes with it: the revision and
  * `draft_url = NULL` are written in one transaction under the page's row lock.
- * Nothing live changes — the page keeps its address and redirects until
- * Publish.
+ * Nothing live changes — the page keeps its address, redirects and settings
+ * until Publish. The copy carries the title and other settings the revision was
+ * saved with.
  */
 export const restorePageRevision = async (
   input: RestorePageInput,

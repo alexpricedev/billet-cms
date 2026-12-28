@@ -150,10 +150,9 @@ export const buildExcerpt = (
  * A page revision's excerpt: its title, then its first block's first text
  * field.
  *
- * A page's title is a setting on the page row rather than part of the revision,
- * so every row of one page carries the same title; the block text is what
- * changes between versions. The title is dropped when the block repeats it, so
- * a hero whose heading is the page title does not read as the same words twice.
+ * Most versions of a page share its title, so the block text is what tells them
+ * apart. The title is dropped when the block repeats it, so a hero whose heading
+ * is the page title does not read as the same words twice.
  */
 export const pageExcerpt = (
   title: string,

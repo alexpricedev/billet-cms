@@ -35,6 +35,7 @@ import {
   type RevisionConflict,
   resolveWritablePageType,
   savePage,
+  withDraftSettings,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
 import { listFileOptions } from "../../services/files";
@@ -214,6 +215,14 @@ const pickerImageFor = async (
   return media ? pickerOptionJson(media) : null;
 };
 
+/** A page as its newest draft has it, with that draft: what the editor edits. */
+export const getDraftPage = async (id: string) => {
+  const page = await getPageById(id);
+  if (!page) return null;
+  const latest = await getLatestRevision("page", page.id);
+  return { page: withDraftSettings(page, latest), latest };
+};
+
 /** The blocks' own name for a block, with the block-type label when one exists. */
 const blockTypeMap = (
   blockTypes: BlockTypeRecord[],
@@ -291,6 +300,8 @@ interface FormExtras {
  * Shared by the GET and by every POST outcome that re-renders rather than
  * redirects, so a validation failure, a conflict and an expired page all show
  * the same controls around the same content and the same inline errors.
+ *
+ * `page` carries the draft's settings (`getDraftPage`), as the content does.
  */
 export const renderPageForm = async (
   ctx: SessionContext,
@@ -703,11 +714,11 @@ export const pages = {
     const pageId = (req.params as { id: string }).id;
     if (!UUID_PATTERN.test(pageId)) return render404();
 
-    const page = await getPageById(pageId);
-    if (!page) return render404();
+    const draft = await getDraftPage(pageId);
+    if (!draft) return render404();
+    const { page, latest } = draft;
 
     const pageType = await getPageTypeByName(page.pageType);
-    const latest = await getLatestRevision("page", page.id);
     const content = latest ? asPageContent(latest.content) : { blocks: [] };
     const params = new URL(req.url).searchParams;
 
@@ -738,7 +749,7 @@ export const pages = {
     });
     if (!csrf.ok && !isRecoverableCsrfFailure(csrf)) return csrf.response;
 
-    const page = await getPageById(pageId);
+    const page = (await getDraftPage(pageId))?.page;
     if (!page) return render404();
 
     const pageType = await getPageTypeByName(page.pageType);

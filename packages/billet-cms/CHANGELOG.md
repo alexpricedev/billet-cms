@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.26.0
+
+**A page's title and other settings wait for Publish.**
+
+- **The bug.** Saving a draft of a published page put its title, SEO
+  description, social image and page type live at once, above the old content,
+  while the editor and the MCP tools both said nothing changes until Publish.
+- **Now** all four are saved with the draft, as the content and the URL already
+  were, and Publish makes them live together. A page that has never been
+  published works as before.
+- **Discard draft** puts the live settings back, and **restoring** or publishing
+  an older version brings back the settings it was saved with. Versions saved
+  before this release hold no settings, so they keep the page's current ones.
+- **Images.** One chosen as the social image in a page's newest draft can't be
+  deleted from the library.
+- **MCP.** `get_page` returns the draft's settings, with the ones the site shows
+  now under `live`. A `save_page` that omits a setting keeps the draft's.
+- **Preview** shows the draft's settings, on the page and in `listPages`.
+
+Deploy the CMS for the fix, and update the plugin on each site for previews to
+show the draft's settings. Either can go first: until a site updates, its
+previews show the live title and description. No change to the contract version
+or the database.
+
 ## 0.25.0
 
 **The CMS runs on Billet 8.0.1.**

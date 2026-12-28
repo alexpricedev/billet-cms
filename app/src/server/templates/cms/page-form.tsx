@@ -256,9 +256,9 @@ const SettingsControl = ({
 /**
  * The page editor: the page's settings, its blocks, and publishing alongside.
  *
- * Settings are live columns (a title, an SEO description, a social image) —
- * except the URL, which is stored with the draft and moves on Publish, like the
- * content in `cms_revisions`. One save writes both, so the URL a redirect is
+ * Settings are drafted with the content: the title, SEO description, social
+ * image and page type in the revision, the URL in `draft_url`. `page` holds the
+ * draft's settings, and Publish makes them live. One save writes both, so the URL a redirect is
  * written for is the one the editor can see, and the content the site will
  * render is the one they just looked at.
  */

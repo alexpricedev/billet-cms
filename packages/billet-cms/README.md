@@ -398,7 +398,8 @@ const response = await applyPreview(render(page), preview);
 `{ subjectType, subjectId, draftSavedAt }` for a live token, or `null` for a
 missing, unknown, expired or unreadable one — so a caller never branches on an
 error. Pass that access to `getPage` as `{ preview }`: when the token's subject
-is that page the newest draft is read, uncached; `null`
+is that page the newest draft is read, uncached, with the title, SEO
+description, social image and page type it was saved with; `null`
 is the published read, so it can be forwarded without a check. `applyPreview`
 sets `Cache-Control: no-store` and `X-Robots-Tag: noindex`, and injects the
 Preview banner into an HTML response — the headers alone for anything else, and

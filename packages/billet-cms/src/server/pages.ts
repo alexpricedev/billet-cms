@@ -34,7 +34,12 @@
  * published from the cache.
  */
 import type { SQL } from "bun";
-import { type FieldMetadata, PREVIEW_QUERY_PARAM, TABLES } from "../contract";
+import {
+  type FieldMetadata,
+  PREVIEW_QUERY_PARAM,
+  readPageSettings,
+  TABLES,
+} from "../contract";
 import type { LinkValue } from "../fields/field";
 import { sameOriginPath } from "../fields/path";
 import type { PreviewAccess } from "../preview";
@@ -256,6 +261,22 @@ const optionalText = (value: string | null): string | null => {
   return trimmed ? trimmed : null;
 };
 
+/** The page row as a draft revision would publish it. */
+const withDraftSettings = (
+  row: PageRow,
+  content: Record<string, unknown>,
+): PageRow => {
+  const settings = readPageSettings(content);
+  if (!settings) return row;
+  return {
+    ...row,
+    page_type: settings.pageType,
+    title: settings.title,
+    seo_description: settings.seoDescription,
+    social_image_id: settings.socialImageId,
+  };
+};
+
 const describe = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -366,10 +387,15 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
    * Shared by the published read and the preview read so a draft and a published
    * revision go through exactly the same validation — a block a deploy removed
    * or one that no longer validates is skipped and logged either way.
+   *
+   * A draft's title, SEO description, social image and page type wait in its
+   * revision until Publish copies them onto the row, so `draft` reads them from
+   * there.
    */
   const renderPage = async (
-    page: PageRow,
+    row: PageRow,
     revisionId: string,
+    { draft = false }: { draft?: boolean } = {},
   ): Promise<CmsPage | null> => {
     const revisions = (await sql.unsafe(
       `SELECT content FROM ${TABLES.revisions} WHERE id = $1`,
@@ -377,9 +403,10 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     )) as { content: Record<string, unknown> }[];
     const revision = revisions[0];
     if (!revision) {
-      onSkip(`page "${page.url}" points at a revision that no longer exists`);
+      onSkip(`page "${row.url}" points at a revision that no longer exists`);
       return null;
     }
+    const page = draft ? withDraftSettings(row, revision.content) : row;
 
     const byName = await loadBlockTypes();
     const blocks = Array.isArray(revision.content.blocks)
@@ -504,7 +531,9 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     const page = pages[0];
     if (!page) return null;
     const revisionId = await latestRevisionId(sql, "page", page.id);
-    return revisionId ? await renderPage(page, revisionId) : null;
+    return revisionId
+      ? await renderPage(page, revisionId, { draft: true })
+      : null;
   };
 
   interface ListSpec {
@@ -548,19 +577,26 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     ].join(", ");
     const paging = pagingClauses(query, "listPages", spec.limit, spec.offset);
 
-    // `live` holds each page's fields as the site should see them: from the
-    // published revision, or the newest draft for the page a token names.
+    // `live` holds each page as the site should see it: its fields from the
+    // published revision, or, for the page a token names, the newest draft's
+    // fields, title and page type.
     const rows = (await sql.unsafe(
       `WITH live AS (
-         SELECT p.id, p.url, p.title, p.position, p.created_at,
-                COALESCE((CASE WHEN p.id::text = ${previewParam}::text THEN (
-                  SELECT content FROM ${TABLES.revisions}
-                  WHERE target_type = 'page' AND target_id = p.id
-                  ORDER BY created_at DESC, id DESC LIMIT 1
-                ) ELSE pub.content END) -> 'fields', '{}'::jsonb) AS content
+         SELECT p.id, p.url, p.position, p.created_at,
+                COALESCE(draft.content #>> '{settings,title}', p.title) AS title,
+                COALESCE((CASE WHEN p.id::text = ${previewParam}::text
+                  THEN draft.content ELSE pub.content END) -> 'fields',
+                  '{}'::jsonb) AS content
          FROM ${TABLES.pages} p
          LEFT JOIN ${TABLES.revisions} pub ON pub.id = p.published_revision_id
-         WHERE p.page_type = ${typeParam}
+         LEFT JOIN LATERAL (
+           SELECT content FROM ${TABLES.revisions}
+           WHERE p.id::text = ${previewParam}::text
+             AND target_type = 'page' AND target_id = p.id
+           ORDER BY created_at DESC, id DESC LIMIT 1
+         ) draft ON TRUE
+         WHERE COALESCE(draft.content #>> '{settings,pageType}', p.page_type)
+               = ${typeParam}
            AND (p.published_revision_id IS NOT NULL
                 OR p.id::text = ${previewParam}::text)
        )
@@ -637,13 +673,13 @@ export const createCmsPages = (options: CmsPagesOptions): CmsPagesReader => {
     const page = pages[0];
     if (!page) return null;
 
-    let revisionId = page.published_revision_id;
-    if (access.subjectType === "page" && access.subjectId === page.id) {
-      revisionId = await latestRevisionId(sql, "page", page.id);
-    }
+    const draft = access.subjectType === "page" && access.subjectId === page.id;
+    const revisionId = draft
+      ? await latestRevisionId(sql, "page", page.id)
+      : page.published_revision_id;
 
     if (!revisionId) return null;
-    return await renderPage(page, revisionId);
+    return await renderPage(page, revisionId, { draft });
   };
 
   /**

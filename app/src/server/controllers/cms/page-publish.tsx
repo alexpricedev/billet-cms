@@ -15,7 +15,7 @@ import { createCsrfToken } from "../../services/csrf";
 import { PageHistory } from "../../templates/cms/page-history";
 import { render404 } from "../../utils/errors";
 import { redirect, render } from "../../utils/response";
-import { renderPageForm } from "./pages";
+import { getDraftPage, renderPageForm } from "./pages";
 import { nonEmpty, UUID_PATTERN, warningsParam } from "./params";
 import { previewRedirect } from "./preview";
 
@@ -80,7 +80,7 @@ export const pagePublish = {
     });
     if (!csrf.ok) return csrf.response;
 
-    const page = await getPageById(pageId);
+    const page = (await getDraftPage(pageId))?.page;
     if (!page) return render404();
 
     const pageType = await getPageTypeByName(page.pageType);

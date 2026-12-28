@@ -156,6 +156,48 @@ describe("save_page", () => {
     expect(stored?.draftUrl).toBe("/studio");
   });
 
+  // A drafted title lives in the revision, so a later save that omits settings
+  // has to start from it rather than from the page's live one.
+  test("drafts a live page's title, and keeps it when a later call omits settings", async () => {
+    const created = await createPage({
+      pageType: "landing",
+      url: "/about",
+      title: "About us",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const { id } = created.page;
+    const save = async (args: Record<string, unknown>) => {
+      const latest = await getLatestRevision("page", id);
+      const { result } = await callTool("save_page", {
+        id,
+        baseRevisionId: latest?.id ?? null,
+        ...args,
+      });
+      expect(result?.isError).toBeUndefined();
+      return result?.structuredContent;
+    };
+    await save({ blocks: [] });
+    await callTool("publish_page", { id });
+
+    await save({ settings: { title: "Our studio" } });
+    await save({ blocks: [{ type: "hero", heading: "Changed" }] });
+    expect(
+      await save({ blocks: [{ type: "hero", heading: "Changed" }] }),
+    ).toMatchObject({ unchanged: true });
+    expect((await getPageById(id))?.title).toBe("About us");
+
+    const read = await callTool("get_page", { id });
+    expect(read.result?.structuredContent).toMatchObject({
+      page: { title: "Our studio", live: { title: "About us" } },
+    });
+
+    const published = await callTool("publish_page", { id });
+    expect(published.result?.structuredContent).toMatchObject({
+      page: { title: "Our studio" },
+    });
+    expect((await getPageById(id))?.title).toBe("Our studio");
+  });
+
   // A social image is a media id, taken from list_media. The tool names a
   // missing upload itself rather than letting the foreign key turn a bad id
   // into a 500, and the write layer refuses it a second time either way.

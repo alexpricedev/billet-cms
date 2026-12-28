@@ -761,12 +761,12 @@ interface UsageRow {
  * in JavaScript, so only the rows that use the image come back. Pass a
  * transaction to read inside the delete's lock.
  *
- * A page's social image is a settings column, not revision content, and it is
- * live as soon as it is saved — so every page naming the upload counts,
- * published or not. The foreign key would refuse the delete either way; listing
- * the page here is what lets the CMS say which page instead of surfacing a
- * constraint error. `UNION` rather than `UNION ALL` folds a page that uses the
- * image both as its social image and in its content into one row.
+ * A page's social image counts whether it is live (a column on the page) or
+ * waiting in the page's newest draft. The foreign key would refuse the delete of
+ * a live one either way; listing the page here is what lets the CMS say which
+ * page instead of surfacing a constraint error. `UNION` rather than `UNION ALL`
+ * folds a page that uses the image both as its social image and in its content
+ * into one row.
  */
 export const getMediaUsage = async (
   mediaId: string,
@@ -796,6 +796,14 @@ export const getMediaUsage = async (
     SELECT 'page' AS kind, p.id, p.title AS label, p.url AS detail
     FROM cms_pages p
     WHERE p.social_image_id = ${mediaId}
+    UNION
+    SELECT 'page' AS kind, p.id, p.title AS label, p.url AS detail
+    FROM cms_pages p JOIN LATERAL (
+      SELECT content FROM cms_revisions
+      WHERE target_type = 'page' AND target_id = p.id
+      ORDER BY created_at DESC, id DESC LIMIT 1
+    ) latest ON TRUE
+    WHERE latest.content #>> '{settings,socialImageId}' = ${mediaId}::text
   `) as UsageRow[];
 
   return rows.map(({ kind, id, label, detail }) => ({

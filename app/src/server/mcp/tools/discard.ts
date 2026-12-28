@@ -50,7 +50,7 @@ export const registerDiscardTools = (
     {
       title: "Discard draft",
       description:
-        "Discard the unpublished draft of one slot, menu, page or record, going back to the version that is live. The public site does not change. Name exactly one of slot, menu, pageId, pageUrl or recordId. The discarded revisions stay in the history (list_revisions), and the live content becomes the newest revision, so the next get_ call returns a new baseRevisionId. A page also loses a URL change that was waiting for its next publish; its title and other settings are not drafts and stay. Refused when nothing is published yet (there is nothing to go back to) or there is no draft. Discard only when the person asked for it.",
+        "Discard the unpublished draft of one slot, menu, page or record, going back to the version that is live. The public site does not change. Name exactly one of slot, menu, pageId, pageUrl or recordId. The discarded revisions stay in the history (list_revisions), and the live content becomes the newest revision, so the next get_ call returns a new baseRevisionId. A page's title, SEO description, social image and page type go back with its content, and it loses a URL change that was waiting for its next publish. Refused when nothing is published yet (there is nothing to go back to) or there is no draft. Discard only when the person asked for it.",
       inputSchema: z.object({
         slot: z.string().min(1).optional().describe("Slot name."),
         menu: z.string().min(1).optional().describe("Menu name."),
