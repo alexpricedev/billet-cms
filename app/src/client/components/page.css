@@ -154,6 +154,11 @@
   white-space: nowrap;
 }
 
+/* Author `display` rules beat the UA `[hidden]` rule. */
+.badge[hidden] {
+  display: none;
+}
+
 /* A tiny dot makes the tone readable without relying on colour alone. */
 .badge::before,
 .cms-slot-state::before,

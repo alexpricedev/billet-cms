@@ -1033,6 +1033,32 @@ describe("browser smoke", () => {
     await view.resize(1280, 900);
   });
 
+  // A block that matches the live page carries its "Changed" badge hidden, for
+  // the script to show on the first edit. `.badge` and `.btn` set `display`,
+  // which beats the browser's own `[hidden]` rule, so only a real engine can
+  // tell whether the attribute hides anything.
+  test("the page editor's hidden badges and buttons stay out of sight", async () => {
+    await goto(`${CMS_BASE}/cms/pages/${pageId}`);
+    const shown = await until(
+      () =>
+        view.evaluate<string[] | null>(
+          `(() => {
+            const head = document.querySelector(".cms-blocks-head");
+            if (!head) return null;
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.hidden = true;
+            document.querySelector(".cms-page-content-section").append(badge);
+            return [...document.querySelectorAll(".cms-page-form [hidden]")]
+              .filter((el) => getComputedStyle(el).display !== "none")
+              .map((el) => el.outerHTML.slice(0, 80));
+          })()`,
+        ),
+      (value) => value !== null,
+    );
+    expect(shown).toEqual([]);
+  });
+
   // The Add block menu opens upward by default. On a phone with Add block near
   // the top of the screen, upward would put its first items behind the sticky
   // nav, where a real tap hits the nav's logo link instead (PR #129). The
