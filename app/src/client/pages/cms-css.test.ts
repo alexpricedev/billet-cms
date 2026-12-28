@@ -23,12 +23,11 @@ const rules = (source: string): [string, string][] =>
   ].map((match) => [match[1] ?? "", match[2] ?? ""]);
 
 describe("cms.css layout", () => {
-  // A long slot name or page type name is one unbroken token; without this it
-  // pushes the layout wider than a phone's viewport.
-  test("lets a long slot or page-type name wrap", () => {
+  // A long slot name is one unbroken token; without this it pushes
+  // the layout wider than a phone's viewport.
+  test("lets a long slot name wrap", () => {
     const rule = /([^{}]*)\{[^{}]*overflow-wrap:\s*anywhere;[^{}]*\}/.exec(css);
     expect(rule?.[1]).toContain(".cms-slot-meta code");
-    expect(rule?.[1]).toContain(".cms-page-type-list code");
   });
 
   // A paragraph inside a list item is the item's text, so the block margin it

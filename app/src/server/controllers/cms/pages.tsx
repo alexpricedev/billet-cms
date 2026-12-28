@@ -48,7 +48,7 @@ import {
   PageForm,
   PageUnavailable,
 } from "../../templates/cms/page-form";
-import { PagesList } from "../../templates/cms/pages";
+import { PagesList, pagesHref, pagesView } from "../../templates/cms/pages";
 import { render404 } from "../../utils/errors";
 import { redirect, render } from "../../utils/response";
 import {
@@ -609,10 +609,8 @@ export const pages = {
       createCsrfToken(ctx.sessionId, "POST", "/cms/pages/move"),
     ]);
 
-    const notice =
-      new URL(req.url).searchParams.get("deleted") === "1"
-        ? "Page deleted."
-        : null;
+    const params = new URL(req.url).searchParams;
+    const notice = params.get("deleted") === "1" ? "Page deleted." : null;
 
     return render(
       <PagesList
@@ -627,6 +625,7 @@ export const pages = {
         pageStates={pageStates}
         redirects={redirects}
         moveCsrfToken={moveCsrfToken}
+        view={pagesView(params)}
         notice={notice}
       />,
     );
@@ -654,7 +653,9 @@ export const pages = {
       return redirect("/cms/pages");
     }
     await movePage(pageId, direction);
-    return redirect(`/cms/pages#page-${pageId}`);
+    // Back to the same row, still reordering.
+    const reorder = nonEmpty(formData.get("reorder"));
+    return redirect(`${pagesHref({ reorder })}#page-${pageId}`);
   },
 
   /** The create page: pick a page type and its starting settings. */

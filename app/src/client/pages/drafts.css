@@ -1,59 +1,5 @@
-/* The Drafts page: filters, rows that open to show what changed, and the bar
+/* The Drafts page: rows that open to show what changed, and the bar
    that publishes the ticked ones. The bar is the editors' `.cms-actions`. */
-
-.drafts-tools {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  justify-content: space-between;
-  margin-bottom: var(--space-6);
-}
-
-.drafts-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-
-  a {
-    align-items: center;
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
-    display: inline-flex;
-    font-size: 13px;
-    font-weight: 500;
-    gap: 6px;
-    height: var(--control-height);
-    padding-inline: var(--space-3);
-    text-decoration: none;
-    white-space: nowrap;
-
-    &:is(:hover, :focus) {
-      background: var(--surface-hover);
-      color: var(--text);
-      text-decoration: none;
-    }
-
-    &[aria-current] {
-      background: var(--surface-selected);
-      color: var(--text);
-    }
-  }
-
-  span {
-    color: var(--text-muted);
-    font-weight: 400;
-  }
-}
-
-.drafts-search {
-  display: flex;
-  gap: var(--space-2);
-
-  input[type="search"] {
-    width: 16rem;
-  }
-}
 
 /* ---- Groups and rows ---------------------------------------------------- */
 
@@ -329,37 +275,7 @@
 
 /* ---- Narrow ------------------------------------------------------------- */
 
-@media (width <= 900px) {
-  .drafts-tabs a {
-    height: var(--tap-target);
-  }
-}
-
 @media (width <= 640px) {
-  /* The filters scroll sideways in one row rather than stacking three deep. */
-  .drafts-tabs {
-    flex-wrap: nowrap;
-    margin-inline: calc(var(--space-4) * -1);
-    overflow-x: auto;
-    padding-inline: var(--space-4);
-    scrollbar-width: none;
-  }
-
-  .drafts-tools > * {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .drafts-tools > .drafts-tabs {
-    width: calc(100% + var(--space-4) * 2);
-  }
-
-  .drafts-search input[type="search"] {
-    flex: 1;
-    min-width: 0;
-    width: auto;
-  }
-
   .drafts-review > summary {
     grid-template-columns: minmax(0, 1fr) auto;
 

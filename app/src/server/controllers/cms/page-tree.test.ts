@@ -60,7 +60,7 @@ describe("The Pages front door", () => {
       headers: { cookie: `cms_session=${sessionId}` },
     });
 
-  const move = async (pageId: string, direction: string) => {
+  const move = async (pageId: string, direction: string, reorder = "") => {
     const formData = new FormData();
     formData.append(
       "_csrf",
@@ -68,6 +68,7 @@ describe("The Pages front door", () => {
     );
     formData.append("page", pageId);
     formData.append("direction", direction);
+    formData.append("reorder", reorder);
     return await pages.move(
       createBunRequest(`${ORIGIN}/cms/pages/move`, {
         method: "POST",
@@ -157,6 +158,13 @@ describe("The Pages front door", () => {
       "About",
       "Work",
     ]);
+
+    // A move made while reordering a section goes back to reordering it.
+    const back = await move(contact.id, "down", "rest:");
+    expect(back.headers.get("location")).toBe(
+      `/cms/pages?reorder=rest%3A#page-${contact.id}`,
+    );
+    await move(contact.id, "up");
 
     // Already first: nothing changes.
     await move(contact.id, "up");

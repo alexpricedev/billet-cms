@@ -1,0 +1,93 @@
+/* A long list's filter tabs and search box (`components/cms/list-tools.tsx`):
+   the Pages list and the Drafts page. */
+
+.list-tools {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin-bottom: var(--space-6);
+}
+
+.list-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+
+  a {
+    align-items: center;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    display: inline-flex;
+    font-size: 13px;
+    font-weight: 500;
+    gap: 6px;
+    height: var(--control-height);
+    padding-inline: var(--space-3);
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:is(:hover, :focus) {
+      background: var(--surface-hover);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    &[aria-current] {
+      background: var(--surface-selected);
+      color: var(--text);
+    }
+  }
+
+  span {
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+}
+
+.list-search {
+  display: flex;
+  gap: var(--space-2);
+
+  input[type="search"] {
+    width: 16rem;
+  }
+}
+
+@media (width <= 900px) {
+  .list-tabs a {
+    height: var(--tap-target);
+  }
+}
+
+@media (width <= 640px) {
+  /* The search box first: it is the quickest way to a page on a phone. */
+  .list-search {
+    order: -1;
+  }
+
+  /* The filters scroll sideways in one row rather than stacking three deep. */
+  .list-tabs {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--space-4) * -1);
+    overflow-x: auto;
+    padding-inline: var(--space-4);
+    scrollbar-width: none;
+  }
+
+  .list-tools > * {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .list-tools > .list-tabs {
+    width: calc(100% + var(--space-4) * 2);
+  }
+
+  .list-search input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+}

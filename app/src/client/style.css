@@ -18,6 +18,7 @@
 @import "./components/flash.css";
 @import "./components/form-field.css";
 @import "./components/data-table.css";
+@import "./components/list-tools.css";
 
 /* Page styles */
 @import "./pages/login.css";

@@ -278,6 +278,18 @@ list with per-row actions, a row that reads as a table row: hairline separators,
 40px height, title on the left, metadata and status on the right. Header cells
 are muted sentence case. Numbers are tabular.
 
+A list an editor searches starts with `ListTools`: filter tabs with a count
+each, and a search box by title or URL. They are links and a GET form, so a
+filtered list has an address. On a phone the search box comes first and the
+tabs scroll sideways in one row.
+
+**Pages** is one card per section with a line per page, stepped in under its
+parent (24px, 16px on a phone). The chevron at the line's start opens the pages
+below it, and a folded branch says how many drafts are inside. "Live" is quiet
+text and only what is waiting gets a badge. Move up and Move down show only
+after the section's **Reorder** link, so they are out of the way when reading.
+A search or a filter swaps the tree for a flat list of what matched.
+
 ### Badges
 
 `.badge` with `data-tone="success" | "warning" | "danger" | "neutral"`. Soft

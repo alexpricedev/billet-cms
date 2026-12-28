@@ -11,7 +11,6 @@
 .cms-slot-list li,
 .cms-slot-list code,
 .cms-slot-meta code,
-.cms-page-type-list code,
 .cms-breadcrumb span,
 h1 {
   overflow-wrap: anywhere;
@@ -102,12 +101,23 @@ h1 {
   margin-top: var(--space-8);
 }
 
+.cms-page-group-head {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+
 .cms-page-group-heading {
   color: var(--text);
+  flex: 1;
   font-size: 14px;
   font-weight: 600;
   letter-spacing: -0.005em;
-  margin: 0 0 var(--space-3);
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cms-page-list li {
@@ -133,52 +143,164 @@ h1 {
 
 /* ---- Pages tree --------------------------------------------------------- */
 
-/* Pages nest by URL. Each level is a plain list of cards; a page's children
-   sit in a native <details> under its card, indented one step and joined to it
-   by a rule on the left, so the nesting reads without any script. */
+/* Pages nest by URL. A section is one card with a line per page; a page's
+   children follow it in a native <details>, stepped in, so the nesting reads
+   without any script. The step is on the line rather than the list, so the
+   hairlines run the full width. */
 .cms-page-tree {
-  display: grid;
-  gap: var(--space-2);
+  --cms-tree-step: 24px;
+  --cms-tree-depth: 0;
+
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.cms-tree-row {
-  align-items: center;
+.cms-page-tree[data-depth="1"] {
+  --cms-tree-depth: 1;
+}
+
+.cms-page-tree[data-depth="2"] {
+  --cms-tree-depth: 2;
+}
+
+.cms-page-tree[data-depth="3"] {
+  --cms-tree-depth: 3;
+}
+
+.cms-page-tree[data-depth="4"] {
+  --cms-tree-depth: 4;
+}
+
+.cms-page-tree[data-depth="5"] {
+  --cms-tree-depth: 5;
+}
+
+.cms-tree-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.cms-tree-node {
+  position: relative;
+  scroll-margin-top: var(--space-16);
+}
+
+.cms-tree-node + .cms-tree-node,
+.cms-tree-children > .cms-page-tree {
+  border-top: 1px solid var(--border);
+}
+
+.cms-tree-row {
+  align-items: center;
+  /* A <details> resets the page's border-box for the levels inside it. */
+  box-sizing: border-box;
   display: grid;
-  gap: var(--space-1) var(--space-4);
-  /* The title keeps a floor and the meta takes only what is left: an `auto`
-     track sized itself to a long URL's full width and squeezed the title into
-     a column one word wide. The URL wraps inside its chip instead. */
-  grid-template-columns: minmax(min(16rem, 100%), 1fr) minmax(0, max-content);
-  padding: var(--space-3) var(--space-4);
-  transition: border-color 120ms ease;
+  gap: var(--space-1) var(--space-3);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2) var(--space-1)
+    calc(44px + var(--cms-tree-depth) * var(--cms-tree-step));
 }
 
 .cms-tree-row:hover {
-  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
-.cms-tree-children {
-  border-left: 1px solid var(--border);
-  margin: var(--space-2) 0 0 var(--space-4);
-  padding-left: var(--space-4);
+.cms-tree-flat .cms-tree-row {
+  padding-right: var(--space-4);
+}
 
-  & > summary {
+/* With nothing nested in the card there are no chevrons to leave room for. */
+.cms-tree-card:not(:has(.cms-tree-children)) .cms-tree-row {
+  padding-left: var(--space-4);
+}
+
+.cms-tree-name {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-width: 0;
+
+  code {
+    background: none;
+    border: 0;
     color: var(--text-muted);
-    cursor: pointer;
-    font-size: 12px;
-    margin-bottom: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    padding: 0;
   }
 }
 
+.cms-tree-state {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+
+  /* Most pages are live, so that one says so quietly and the rest stand out. */
+  .cms-slot-state-live {
+    background: none;
+    border-color: transparent;
+    color: var(--text-muted);
+    font-weight: 400;
+    padding-inline: 0;
+
+    &::before {
+      content: none;
+    }
+  }
+}
+
+.cms-tree-node:has(> .cms-tree-children[open])
+  > .cms-tree-row
+  .cms-tree-waiting {
+  display: none;
+}
+
+/* The buttons line up down the list whether or not a page takes children. */
 .cms-tree-add {
-  font-size: 12px;
-  white-space: nowrap;
+  width: var(--control-height);
+}
+
+.cms-tree-card:not(:has(.cms-tree-add a)) .cms-tree-add {
+  display: none;
+}
+
+/* The chevron opens the pages below a line but belongs at the line's start,
+   where a <summary> can't be put in the markup: the line's title is a link,
+   and one control can't sit inside another. */
+.cms-tree-children > summary {
+  align-items: center;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  height: 44px;
+  justify-content: center;
+  left: calc(var(--cms-tree-depth) * var(--cms-tree-step));
+  list-style: none;
+  position: absolute;
+  top: 0;
+  width: 44px;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    color: var(--text);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.cms-tree-children[open] > summary .cms-tree-chevron {
+  transform: rotate(90deg);
 }
 
 .cms-fields-empty {
@@ -230,27 +352,6 @@ h1 {
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-}
-
-.cms-page-type-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-
-  li {
-    align-items: baseline;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    color: var(--text-secondary);
-    display: inline-flex;
-    font-size: 12px;
-    gap: var(--space-2);
-    padding: 3px 10px;
-  }
 }
 
 /* ---- Editor fields ----------------------------------------------------- */
@@ -2396,14 +2497,50 @@ details[open] > .cms-fold-summary > .cms-fold-chevron {
 
 @media (width <= 640px) {
   .cms-slot-list li,
-  .cms-page-list li,
-  .cms-tree-row {
+  .cms-page-list li {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .cms-tree-children {
-    margin-left: var(--space-2);
-    padding-left: var(--space-3);
+  /* The address goes under the title, on one line: its end is the part the
+     title already says. New page is at the top, so the + goes. */
+  .cms-page-tree {
+    --cms-tree-step: var(--space-4);
+  }
+
+  .cms-tree-row {
+    min-height: 60px;
+    padding-block: var(--space-2);
+  }
+
+  .cms-tree-name {
+    align-items: flex-start;
+    flex-direction: column;
+
+    code {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .cms-tree-state {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  /* While reordering, the title matters more than the state. */
+  .cms-tree-row:has(.cms-record-move) .cms-tree-state {
+    display: none;
+  }
+
+  .cms-tree-children > summary {
+    height: 60px;
+  }
+
+  .cms-tree-add {
+    display: none;
   }
 
   /* A single column of 4:3 cards made the library several screens of scroll on

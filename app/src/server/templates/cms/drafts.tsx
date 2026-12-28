@@ -1,5 +1,6 @@
 import type { DraftPicker } from "@client/components/draft-picker";
 import { bindings } from "@shared/attributes";
+import { ListTools } from "../../components/cms/list-tools";
 import { StateBadge } from "../../components/cms/state-badge";
 import { CsrfField } from "../../components/csrf-field";
 import { Flash, type FlashTone } from "../../components/flash";
@@ -335,40 +336,21 @@ export const DraftsList = ({
       )}
 
       {drafts.length > 0 && (
-        <div className="drafts-tools">
-          <nav className="drafts-tabs" aria-label="Show">
-            {TABS.map((tab) => (
-              <a
-                key={tab.label}
-                href={draftsHref({ ...view, show: tab.show })}
-                aria-current={tab.show === view.show ? "true" : undefined}
-              >
-                {tab.label}{" "}
-                <span>
-                  {tab.kind === null
-                    ? drafts.length
-                    : drafts.filter((draft) => draft.kind === tab.kind).length}
-                </span>
-              </a>
-            ))}
-          </nav>
-          <form method="GET" action="/cms/drafts" className="drafts-search">
-            {view.show && <input type="hidden" name="show" value={view.show} />}
-            <label className="sr-only" htmlFor="drafts-search">
-              Search drafts
-            </label>
-            <input
-              type="search"
-              id="drafts-search"
-              name="q"
-              value={view.search}
-              placeholder="Search by title or URL"
-            />
-            <button type="submit" className="btn btn-secondary">
-              Search
-            </button>
-          </form>
-        </div>
+        <ListTools
+          action="/cms/drafts"
+          tabs={TABS.map((tab) => ({
+            label: tab.label,
+            href: draftsHref({ ...view, show: tab.show }),
+            count:
+              tab.kind === null
+                ? drafts.length
+                : drafts.filter((draft) => draft.kind === tab.kind).length,
+            current: tab.show === view.show,
+          }))}
+          search={view.search}
+          searchLabel="Search drafts"
+          keep={view.show && { name: "show", value: view.show }}
+        />
       )}
 
       {shown.length === 0 ? (
