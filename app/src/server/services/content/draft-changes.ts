@@ -262,7 +262,9 @@ interface FlatLink {
   /** What the item points at; a heading is its own words. */
   target: string;
   words: string;
-  parent: string | null;
+  parent: FlatLink | null;
+  /** Its place among its parent's items. */
+  index: number;
   item: Omit<MenuItem, "children">;
 }
 
@@ -270,9 +272,9 @@ interface FlatLink {
 const flattenMenu = (
   items: readonly MenuItem[],
   titles: ReadonlyMap<string, string>,
-  parent: string | null = null,
+  parent: FlatLink | null = null,
 ): FlatLink[] =>
-  items.flatMap(({ children, ...item }) => {
+  items.flatMap(({ children, ...item }, index) => {
     const { link } = item;
     const [target, fallback] =
       link?.type === "page"
@@ -283,10 +285,8 @@ const flattenMenu = (
             ? [`url:${link.url}`, link.url]
             : [`heading:${item.label ?? ""}`, "A heading"];
     const words = item.label ?? fallback;
-    return [
-      { target, words, parent, item },
-      ...flattenMenu(children ?? [], titles, words),
-    ];
+    const flat = { target, words, parent, index, item };
+    return [flat, ...flattenMenu(children ?? [], titles, flat)];
   });
 
 /**
@@ -301,6 +301,8 @@ export const menuSentence = (
   if (isDeepStrictEqual(live, draft)) return null;
 
   const before = flattenMenu(live, titles);
+  const after = flattenMenu(draft, titles);
+  const drafted = new Set(after.map(({ target }) => target));
   const added: FlatLink[] = [];
   const changed: FlatLink[] = [];
   const moved: FlatLink[] = [];
@@ -309,26 +311,55 @@ export const menuSentence = (
     const index = before.findIndex(same);
     return index === -1 ? null : before.splice(index, 1)[0];
   };
+  // Parents come before their children in both lists, so an item's parent is
+  // compared by what it was matched to. By its words, renaming a parent would
+  // move everything under it.
+  const matched = new Map<FlatLink, FlatLink>();
+  const sameParent = (old: FlatLink, link: FlatLink) =>
+    link.parent ? matched.get(link.parent) === old.parent : !old.parent;
+  const isHeading = ({ item }: FlatLink) => !item.link;
+
   const unmatched: FlatLink[] = [];
-  for (const link of flattenMenu(draft, titles)) {
+  for (const link of after) {
     const match =
-      take((old) => old.target === link.target && old.parent === link.parent) ??
-      take((old) => old.target === link.target);
-    if (!match) unmatched.push(link);
-    else if (!isDeepStrictEqual(match.item, link.item)) changed.push(link);
-    else if (match.parent !== link.parent) moved.push(link);
+      take((old) => old.target === link.target && sameParent(old, link)) ??
+      take((old) => old.target === link.target) ??
+      // The same words in the same place, pointing somewhere new, is one link
+      // edited rather than one removed and another added.
+      take(
+        (old) =>
+          old.words === link.words &&
+          sameParent(old, link) &&
+          !drafted.has(old.target),
+      ) ??
+      // A heading is its own words, so a renamed one is found by its place.
+      take(
+        (old) =>
+          isHeading(old) &&
+          isHeading(link) &&
+          old.index === link.index &&
+          sameParent(old, link) &&
+          !drafted.has(old.target),
+      );
+    if (!match) {
+      unmatched.push(link);
+      continue;
+    }
+    matched.set(link, match);
+    if (!isDeepStrictEqual(match.item, link.item)) changed.push(link);
+    else if (!sameParent(match, link)) moved.push(link);
   }
-  // The same words in the same place, pointing somewhere new, is one link
-  // edited rather than one removed and another added.
+  // What is left can still pair by words, where another copy of the old link
+  // stayed in the menu.
   for (const link of unmatched) {
     const match = take(
-      (old) => old.words === link.words && old.parent === link.parent,
+      (old) => old.words === link.words && sameParent(old, link),
     );
     (match ? changed : added).push(link);
   }
 
   const name = (link: FlatLink) =>
-    link.parent ? `${link.words} (under ${link.parent})` : link.words;
+    link.parent ? `${link.words} (under ${link.parent.words})` : link.words;
   const sentences = (
     [
       ["added", added],

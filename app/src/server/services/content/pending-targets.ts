@@ -9,7 +9,8 @@
  * A page also waits when only its address changed, because that change is stored
  * in `draft_url` and leaves the revision pointer alone. Two things never wait:
  * a target with no saved revision (there is nothing to publish), and one the
- * site no longer declares (it refuses edits and Publish).
+ * site no longer declares (it refuses edits and Publish). For a page that is
+ * its type: gone from both the live page and the draft.
  */
 import { db } from "../database";
 import { log } from "../logger";
@@ -40,28 +41,33 @@ export const listPendingTargets = async (): Promise<PendingTarget[]> => {
            CASE WHEN latest.id = t.published_id THEN t.updated_at
                 ELSE latest.created_at END AS since
     FROM (
-      SELECT 'page' AS kind, id, published_revision_id AS published_id,
+      SELECT 'page' AS kind, id, page_type, published_revision_id AS published_id,
              draft_url IS NOT NULL AS moving, updated_at
       FROM cms_pages
       UNION ALL
-      SELECT 'slot', id, published_revision_id, false, updated_at
+      SELECT 'slot', id, NULL, published_revision_id, false, updated_at
       FROM cms_slots WHERE removed_at IS NULL
       UNION ALL
-      SELECT 'menu', id, published_revision_id, false, updated_at
+      SELECT 'menu', id, NULL, published_revision_id, false, updated_at
       FROM cms_menus WHERE removed_at IS NULL
       UNION ALL
-      SELECT 'record', r.id, r.published_revision_id, false, r.updated_at
+      SELECT 'record', r.id, NULL, r.published_revision_id, false, r.updated_at
       FROM cms_records r
       JOIN cms_collections c ON c.name = r.collection AND c.removed_at IS NULL
     ) t
     JOIN LATERAL (
-      SELECT id, created_at
+      SELECT id, created_at, content
       FROM cms_revisions
       WHERE target_type = t.kind AND target_id = t.id
       ORDER BY created_at DESC, id DESC
       LIMIT 1
     ) latest ON true
-    WHERE latest.id IS DISTINCT FROM t.published_id OR t.moving
+    WHERE (latest.id IS DISTINCT FROM t.published_id OR t.moving)
+      AND (t.page_type IS NULL OR EXISTS (
+        SELECT 1 FROM cms_page_types type
+        WHERE type.removed_at IS NULL
+          AND type.name IN (t.page_type, latest.content->'settings'->>'pageType')
+      ))
   `) as PendingTargetRow[];
   return rows.map((row) => ({
     kind: row.kind,

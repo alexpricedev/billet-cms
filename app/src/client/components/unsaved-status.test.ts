@@ -54,10 +54,13 @@ describe("unsaved status", () => {
     expect($("[data-save-submit]").className).toBe("btn btn-primary");
   });
 
-  test("removing a block counts, though it fires no input", () => {
+  test("a press that changed nothing doesn't count; a removed block does", () => {
     start();
     $("[data-block-remove]").click();
+    expect(status()).toBe("Draft saved, not live yet");
 
+    // What `cms-form.ts` fires once a block or row has really gone.
+    fire("#editor", "change");
     expect(status()).toBe("Unsaved changes");
   });
 

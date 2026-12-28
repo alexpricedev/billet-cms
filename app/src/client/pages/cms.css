@@ -1519,7 +1519,7 @@ h1 {
   background: var(--surface-hover);
 }
 
-/* The card clips its corners, so the ring is drawn inside the row. */
+/* Drawn inside the row, clear of the rows it touches. */
 .cms-fold-summary:focus-visible {
   outline-offset: -2px;
 }
@@ -1588,9 +1588,6 @@ details[open] > .cms-fold-summary > .cms-fold-chevron {
   counter-increment: cms-block;
   margin: 0 0 var(--space-2);
   min-inline-size: 0;
-  /* The line's hover paint follows the card's corners; `clip` rather than
-     `hidden`, so a field scrolled into view never scrolls the card. */
-  overflow: clip;
   padding: 0;
 }
 
@@ -1599,7 +1596,15 @@ details[open] > .cms-fold-summary > .cms-fold-chevron {
   border-color: var(--border-strong);
 }
 
+/* The line's own paint follows the card's corners. The card can't clip it: a
+   search list near the bottom of a block hangs over its edge. */
+.cms-block .cms-fold-summary {
+  border-radius: calc(var(--radius) - 1px);
+}
+
 .cms-block > [open] > .cms-fold-summary {
+  border-end-end-radius: 0;
+  border-end-start-radius: 0;
   background: var(--surface-subtle);
   border-bottom: 1px solid var(--border);
 }

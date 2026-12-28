@@ -121,6 +121,12 @@ describe("a page's folded blocks", () => {
     expect(submit()).toBe("0");
     find<HTMLDetailsElement>("#block-1 details").open = false;
     expect(submit()).toBe("none");
+
+    // An empty block is left out of the save, so the ones after it move up.
+    find<HTMLDetailsElement>("#block-2 details").open = true;
+    expect(submit()).toBe("1");
+    find("#block-1").setAttribute("data-block-empty", "");
+    expect(submit()).toBe("0");
   });
 
   // A refused number or date in a folded block has nowhere to show its

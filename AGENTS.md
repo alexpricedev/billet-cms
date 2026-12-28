@@ -291,7 +291,7 @@ repo. This file is only the invariants.
   when a page has a `draft_url` (an address change alone writes no revision).
   `services/content/pending-targets.ts` holds that rule for every kind, for the
   Drafts page and its sidebar count; a target with no revision, or one the site
-  no longer declares, isn't waiting. The count is read on every signed-in
+  no longer declares (for a page, its type), isn't waiting. The count is read on every signed-in
   request, so keep that query to index lookups. An unpublished record has no
   published revision either, so it can't be told from one that was never live.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page

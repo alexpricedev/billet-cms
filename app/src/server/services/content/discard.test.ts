@@ -114,6 +114,21 @@ describe("discarding a draft", () => {
     });
   });
 
+  test("refuses a draft newer than the one the editor was shown", async () => {
+    const menuId = await seedMenu(db, { name: "header" });
+    const save = (label: string, live = false) =>
+      revise("menu", "cms_menus", menuId, { items: [link(label)] }, live);
+    await save("Live", true);
+    const shown = await save("Shown");
+    const newer = await save("Newer");
+
+    const discard = (expectedRevisionId: string) =>
+      discardMenuDraft({ menuId, actorId: editorId, expectedRevisionId });
+    expect(await discard(shown)).toEqual({ ok: false, reason: "stale" });
+    expect((await getLatestRevision("menu", menuId))?.id).toBe(newer);
+    expect((await discard(newer)).ok).toBe(true);
+  });
+
   test("refuses when nothing is live, leaving the draft as it is", async () => {
     const menuId = await seedMenu(db, { name: "header" });
     const draftId = await revise("menu", "cms_menus", menuId, {

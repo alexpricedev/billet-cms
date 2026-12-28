@@ -120,9 +120,12 @@ export const init = (): (() => void) => {
     if (target instanceof Element) reveal(target);
   };
 
-  // The save comes back to the same open blocks.
+  // The save comes back to the same open blocks. `cms-form.ts` is loaded first,
+  // so by now it has marked the empty blocks it leaves out of the save.
   const onSubmit = () => {
-    const open = blocks().flatMap((row, index) => (row?.open ? [index] : []));
+    const open = blocks()
+      .filter((row) => !row?.closest(`${BLOCK}[data-block-empty]`))
+      .flatMap((row, index) => (row?.open ? [index] : []));
     if (openField) openField.value = open.join(",") || "none";
   };
 

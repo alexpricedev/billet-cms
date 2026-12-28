@@ -607,19 +607,19 @@ export const discardPendingDraft = async (
 ): Promise<DiscardPendingResult> => {
   const latest = await getLatestRevision(ref.kind, ref.id);
   if (!latest) return { ok: false, reason: "no-draft" };
-  if (latest.id !== ref.revisionId) return { ok: false, reason: "stale" };
+  const input = { actorId, expectedRevisionId: ref.revisionId };
 
   const discard = async () => {
     if (ref.kind === "page")
-      return discardPageDraft({ pageId: ref.id, actorId });
+      return discardPageDraft({ pageId: ref.id, ...input });
     if (ref.kind === "slot")
-      return discardSlotDraft({ slotId: ref.id, actorId });
+      return discardSlotDraft({ slotId: ref.id, ...input });
     if (ref.kind === "menu")
-      return discardMenuDraft({ menuId: ref.id, actorId });
+      return discardMenuDraft({ menuId: ref.id, ...input });
     const record = await getRecordById(ref.id);
     const collection = record && (await getCollectionByName(record.collection));
     return collection
-      ? discardRecordDraft({ collection, recordId: ref.id, actorId })
+      ? discardRecordDraft({ collection, recordId: ref.id, ...input })
       : { ok: false as const, reason: "no-draft" as const };
   };
   const result = await discard();

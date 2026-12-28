@@ -104,7 +104,40 @@ describe("comparing menus", () => {
         [url("Shop", "/new"), url("Journal", "/blog")],
         titles,
       ),
-    ).toBe("2 links changed: Journal and Shop.");
+    ).toBe("2 links changed: Shop and Journal.");
+  });
+
+  test("renaming a heading changes it alone, not the links under it", () => {
+    const heading = (label: string, children: MenuItem[]) => ({
+      label,
+      children,
+    });
+    const links = [url("Kent", "/kent"), url("Surrey", "/surrey")];
+    expect(
+      menuSentence(
+        [url("Shop", "/shop"), heading("About", links)],
+        [url("Shop", "/shop"), heading("Company", links)],
+        titles,
+      ),
+    ).toBe("1 link changed: Company.");
+    expect(
+      menuSentence(
+        [heading("About", links)],
+        [heading("Company", links.slice(1)), url("Kent", "/kent")],
+        titles,
+      ),
+    ).toBe("1 link changed: Company. 1 link moved: Kent.");
+  });
+
+  test("pointing a parent link somewhere new leaves its children alone", () => {
+    const children = [url("Kent", "/kent")];
+    expect(
+      menuSentence(
+        [url("Banks", "/old", children)],
+        [url("Banks", "/new", children)],
+        titles,
+      ),
+    ).toBe("1 link changed: Banks.");
   });
 
   test("a new order is said, not listed link by link", () => {

@@ -6,18 +6,6 @@
 // Presentation only. Without JavaScript the bar keeps what the server
 // rendered, which describes the saved revisions.
 
-/** Presses that change what would be saved without an `input` or `change`. */
-const STRUCTURE = [
-  "[data-block-add]",
-  "[data-block-up]",
-  "[data-block-down]",
-  "[data-block-remove]",
-  "[data-list-add]",
-  "[data-list-up]",
-  "[data-list-down]",
-  "[data-list-remove]",
-].join(",");
-
 export const init = (): (() => void) => {
   const bar = document.querySelector<HTMLElement>("[data-save-bar]");
   const form = document.getElementById(bar?.dataset.saveBar ?? "");
@@ -39,7 +27,8 @@ export const init = (): (() => void) => {
     publish.setAttribute("aria-describedby", status.id);
   };
 
-  // Typing in a search box over a select changes nothing until a record is
+  // Adding, moving and removing blocks and rows arrive as a `change` too, which
+  // `cms-form.ts` fires. Typing in a search box over a select changes nothing until a record is
   // picked, and the pick arrives as a `change` on its select.
   const onInput = ({ target }: Event) => {
     if (target instanceof Element && target.matches("[data-pick-query]")) {
@@ -47,17 +36,12 @@ export const init = (): (() => void) => {
     }
     markUnsaved();
   };
-  const onClick = ({ target }: Event) => {
-    if (target instanceof Element && target.closest(STRUCTURE)) markUnsaved();
-  };
   const stop = () => {
     form.removeEventListener("input", onInput);
     form.removeEventListener("change", onInput);
-    form.removeEventListener("click", onClick);
   };
 
   form.addEventListener("input", onInput);
   form.addEventListener("change", onInput);
-  form.addEventListener("click", onClick);
   return stop;
 };

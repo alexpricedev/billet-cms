@@ -322,6 +322,26 @@ describe("the Drafts page", () => {
     expect(await countPendingDrafts()).toBe(0);
   });
 
+  test("leaves out a page whose type the site removed, unless its draft picks another", async () => {
+    await seedPageType(
+      db,
+      pageType("event", { label: "Event", allowedBlocks: [hero] }),
+    );
+    const gone = await addPage("/gone", "Gone");
+    const switched = await addPage("/switched", "Switched");
+    await savePage(gone, {}, "Changed");
+    await savePage(switched, {}, "Changed");
+    await db`UPDATE cms_pages SET page_type = 'event' WHERE id IN (${gone}, ${switched})`;
+    await db`
+      UPDATE cms_revisions SET content = content #- '{settings}'
+      WHERE target_id = ${gone}
+    `;
+    await db`UPDATE cms_page_types SET removed_at = NOW() WHERE name = 'event'`;
+
+    expect(rowTitles(await (await get()).text())).toEqual(["Switched"]);
+    expect(await countPendingDrafts()).toBe(1);
+  });
+
   test("filters by kind and searches titles and addresses", async () => {
     await addPage("/kent", "Banks in Kent", false);
     await addPage("/surrey", "Banks in Surrey", false);
