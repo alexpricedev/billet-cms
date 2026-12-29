@@ -227,7 +227,9 @@ export interface FocalPoint {
  *
  * `key` is the object key the CMS deletes; `url` is the public URL `<CmsImage>`
  * renders. Both are stored rather than derived so the site needs no bucket
- * configuration and an export carries working URLs.
+ * configuration and an export carries working URLs. The CMS rebuilds the URLs
+ * from the keys when its public media address changes, so read them from the
+ * row and never keep a copy.
  */
 export interface MediaVariant {
   width: number;
@@ -351,6 +353,9 @@ export type TableName = (typeof TABLES)[keyof typeof TABLES];
  * `contract_version`. The site's publish step reads that value and refuses to
  * write against a CMS it can't read, so the row must exist for a site to deploy.
  *
+ * `media_address` is the CMS's own note of where it serves media, so instances
+ * on different settings don't undo each other. Nothing outside the CMS reads it.
+ *
  * `content_version` is the counter the site's plugin polls: it drops its
  * in-memory cache when the value moves, so a content change reaches a live site
  * within about a second instead of waiting for a TTL. It is bumped whenever
@@ -362,7 +367,8 @@ export type TableName = (typeof TABLES)[keyof typeof TABLES];
  *   renders;
  * - the CMS, on a page or slot publish, a page create / rename / settings change
  *   / delete, a media alt-text or focal-point edit, a tag create, edit or
- *   delete, and a file upload, replace, rename or delete.
+ *   delete, a file upload, replace, rename or delete, and a move of saved media
+ *   to a new address.
  */
 export const META_KEYS = {
   contractVersion: "contract_version",

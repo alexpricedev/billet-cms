@@ -12,6 +12,8 @@ import {
 } from "../../services/media";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
+import { httpOrigin } from "../../utils/http-origin";
+import { canShowImage } from "../../utils/image-sources";
 
 export interface MediaListProps {
   user: User;
@@ -97,6 +99,42 @@ const usageSummary = (usage: MediaUsage[]): string => {
     ? parts.join(" and ")
     : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 };
+/**
+ * The images here the CMS's own security policy blocks, named by the address
+ * they are saved on.
+ *
+ * The CMS moves saved addresses to the current one when it starts
+ * (`services/media/addresses.ts`), so what is left is an image its bucket
+ * doesn't hold, or one that hasn't been moved yet. Nothing when all can show.
+ */
+const BlockedImages = ({ items }: { items: readonly MediaRecord[] }) => {
+  const origins = new Set<string>();
+  let count = 0;
+  for (const { variants } of items) {
+    const blocked = variants.filter(
+      (variant) => !canShowImage(variant.fallbackUrl),
+    );
+    if (blocked.length === 0) continue;
+    count += 1;
+    for (const { fallbackUrl } of blocked) {
+      origins.add(httpOrigin(fallbackUrl) ?? "an unreadable address");
+    }
+  }
+  if (count === 0) return null;
+  const one = count === 1;
+  return (
+    <Flash
+      tone="warning"
+      title={
+        one
+          ? "1 image can't be shown in the CMS"
+          : `${count} images can't be shown in the CMS`
+      }
+      detail={`${one ? "It's" : "They're"} saved on ${[...origins].join(", ")}, which isn't the address this CMS uses for media. If ${one ? "it's" : "they're"} still missing in a few minutes, ask your developer to check MEDIA_PUBLIC_BASE_URL and the media bucket.`}
+    />
+  );
+};
+
 const FOCAL_PICKER_WIDTH = 32 * 16;
 // The picker is a click target, not a full-bleed image, so it stops at the 960
 // rendition rather than pulling the 1600/2400 one the 2x rule would pick.
@@ -143,6 +181,7 @@ export const MediaList = ({
     />
 
     {notice && <Flash tone="success" title={notice} dismissible />}
+    <BlockedImages items={items} />
 
     {/* The drop zone, the batch action and the staged tiles. The client finds
         these by `data-media-*`; it builds one tile per file and nothing is
@@ -339,6 +378,7 @@ export const MediaDetail = ({
       {notice && (
         <Flash tone={notice.kind} title={notice.message} dismissible />
       )}
+      <BlockedImages items={[media]} />
 
       {errors?.map((error) => (
         <Flash
