@@ -40,6 +40,7 @@ import {
   saveMenuDraft,
   savePage,
   saveSlotDraft,
+  unpublishedPageLiveEffect,
   validatePageContent,
   withDraftSettings,
 } from "../../services/content";
@@ -151,6 +152,13 @@ const tooLargeResult = () =>
     issues: [{ path: "(content)", message: TOO_LARGE_MESSAGE }],
   });
 
+/** A drafts-only connection's save that would have reached the live site. */
+const liveEffectResult = (effect: string) =>
+  errorResult(
+    `Not saved: this connection can only save drafts. ${effect} Choose another address or page type, or ask a person to do it in the CMS.`,
+    { reason: "scope" },
+  );
+
 /**
  * A successful write's payload, with any warnings beside it.
  *
@@ -168,6 +176,7 @@ const written = (
 export const registerWriteTools = (
   server: McpServer,
   actor: McpActor | null,
+  { draftsOnly }: { draftsOnly: boolean },
 ): void => {
   const actorId = actor?.id ?? null;
 
@@ -452,6 +461,10 @@ export const registerWriteTools = (
             reason: "not-found",
           });
         }
+        const liveEffect = draftsOnly
+          ? await unpublishedPageLiveEffect({ url, pageType })
+          : null;
+        if (liveEffect) return liveEffectResult(liveEffect);
         const result = await createPage({
           pageType,
           url,
@@ -671,14 +684,25 @@ export const registerWriteTools = (
           });
         }
 
+        // The saved draft address is what the editor shows, and passing the
+        // live one back would read as "revert the move" and clear it.
+        const nextUrl = settings?.url ?? page.draftUrl ?? page.url;
+        const stored = draftsOnly ? await getPageById(page.id) : null;
+        const liveEffect =
+          stored && stored.publishedRevisionId === null
+            ? await unpublishedPageLiveEffect(
+                { url: nextUrl, pageType: targetPageType.name },
+                stored,
+              )
+            : null;
+        if (liveEffect) return liveEffectResult(liveEffect);
+
         const result = await savePage({
           pageId: page.id,
           page,
           settings: {
             pageType: settings?.pageType ?? page.pageType,
-            // The saved draft address is what the editor shows, and passing the
-            // live one back would read as "revert the move" and clear it.
-            url: settings?.url ?? page.draftUrl ?? page.url,
+            url: nextUrl,
             title: settings?.title ?? page.title,
             seoDescription:
               settings?.seoDescription !== undefined

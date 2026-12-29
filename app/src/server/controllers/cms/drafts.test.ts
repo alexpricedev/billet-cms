@@ -333,7 +333,7 @@ describe("the Drafts page", () => {
         recordId: record.recordId,
       }),
     );
-    await unpublishRecord(faqCollection, record.recordId);
+    await unpublishRecord(record.recordId);
 
     const html = await (await get()).text();
     expect(headings(html)).toEqual([

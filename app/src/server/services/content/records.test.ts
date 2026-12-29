@@ -346,10 +346,16 @@ describe("publishing a record", () => {
     });
     expect((await getRecordById(ada))?.state).toBe("changed");
 
-    expect(await unpublishRecord(peopleCollection, ada)).toBe(true);
+    expect(await unpublishRecord(ada)).toMatchObject({
+      ok: true,
+      changed: true,
+    });
     expect(await contentVersion()).toBe(before + 2);
     expect((await getRecordById(ada))?.state).toBe("draft");
-    expect(await unpublishRecord(peopleCollection, ada)).toBe(false);
+    expect(await unpublishRecord(ada)).toMatchObject({
+      ok: true,
+      changed: false,
+    });
   });
 
   test("a record with no draft has nothing to publish", async () => {

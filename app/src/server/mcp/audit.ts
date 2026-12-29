@@ -67,6 +67,8 @@ const TARGET_KEYS = [
   "fileId",
   "filename",
   "force",
+  "publishedRevisionId",
+  "confirm",
 ] as const;
 
 /**
@@ -77,6 +79,7 @@ const TARGET_KEYS = [
  * nor has `upload_media`'s or `upload_file`'s base64 `data`. Its `filename`
  * is kept, so the row says which file a script sent, and `delete_file`'s
  * `force`, so it says whether a delete went over the content linking to it.
+ * `confirm` tells an unpublish from a look at what one would affect.
  */
 export const targetOf = (
   args: Record<string, unknown>,

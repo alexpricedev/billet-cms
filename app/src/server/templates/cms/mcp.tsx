@@ -1,6 +1,7 @@
 import { Flash } from "../../components/flash";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
+import { MCP_SCOPE } from "../../mcp/oauth/config";
 import type { McpGrantSummary } from "../../mcp/oauth/tokens";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
@@ -22,6 +23,7 @@ const GrantMeta = ({ grant }: { grant: McpGrantSummary }) => (
   <span className="cms-slot-meta">
     <strong>{grant.clientName}</strong>
     <span> as {grant.identityEmail ?? "a removed account"}</span>
+    <span> ({grant.scope === MCP_SCOPE ? "full access" : "drafts only"})</span>
     {grant.revokedAt ? (
       <span className="cms-removed">
         {" "}
@@ -136,8 +138,15 @@ const ConnectGuide = ({ serverUrl }: { serverUrl: string }) => (
         draft on the real site before anyone else sees it.
       </li>
       <li>
-        It acts as you: it can do anything you can, publishing and deleting
-        included, and the history shows it as your change.
+        It acts as you, and the history shows its changes as yours. When you
+        approve it, choose what it can do. <strong>Full access</strong> includes
+        publishing, unpublishing and deleting. <strong>Drafts only</strong>{" "}
+        reads content and saves drafts, and can't change what visitors see: use
+        it for anything that runs without you watching.
+      </li>
+      <li>
+        To change what an app can do, connect it again and choose the other
+        option. The old connection stops working.
       </li>
       <li>
         <strong>Disconnect</strong> below stops an app straight away. Connect it
@@ -150,8 +159,8 @@ const ConnectGuide = ({ serverUrl }: { serverUrl: string }) => (
 /**
  * The Connected apps screen.
  *
- * One grant is one consent: a client, the person it acts as, and the single
- * permission this CMS issues. Revoking is a POST with its own CSRF token bound
+ * One grant is one consent: a client, the person it acts as, and whether
+ * it has full access or drafts only. Revoking is a POST with its own CSRF token bound
  * to the grant's path, so a link prefetch cannot disconnect anything.
  */
 export const McpPage = ({
@@ -180,9 +189,9 @@ export const McpPage = ({
         title="Connected apps"
         description={
           <>
-            Claude, ChatGPT and other apps you connect can read and change this
-            site's content as the person who approved them. Disconnecting one
-            stops it immediately.
+            Claude, ChatGPT and other apps you connect work on this site's
+            content as the person who approved them, with full access or drafts
+            only. Disconnecting one stops it immediately.
           </>
         }
       />

@@ -13,13 +13,14 @@
  *    through the existing `/sign-in` → site → `/handoff` chain. `/handoff`
  *    notices the cookie and returns here to `/mcp/authorize/continue`.
  * 3. Ask, then issue a code. The consent screen shows the client, the redirect
- *    host and the signed-in identity. An approval creates (or reuses) the grant
- *    and mints a single-use, 60-second code bound to the client, redirect, PKCE
- *    challenge and resource. The token endpoint does the exchange.
+ *    host, the signed-in identity and what each scope allows. An approval
+ *    creates (or reuses) the grant and mints a single-use, 60-second code bound
+ *    to the client, redirect, PKCE challenge and resource. The token endpoint does the exchange.
  */
 import type { BunRequest } from "bun";
 import { getClientById, splitClientName } from "../../mcp/oauth/clients";
 import {
+  grantableScope,
   MCP_AUTH_COOKIE,
   MCP_CODE_TTL_SECONDS,
   mcpAuthCookieOptions,
@@ -130,6 +131,7 @@ const renderConsent = async (
       redirectHost={new URL(request.redirectUri).host}
       identityEmail={identityEmail}
       requestId={request.id}
+      requestedScope={request.scope}
       csrfToken={csrfToken}
     />,
   );
@@ -203,7 +205,7 @@ export const authorize = {
     if (!scope) {
       return backToClient(redirectUri, {
         error: "invalid_scope",
-        description: "Only the content scope is supported.",
+        description: "Only the content and content:draft scopes are supported.",
         state,
       });
     }
@@ -283,6 +285,16 @@ export const authorize = {
       );
     }
 
+    // The person may grant less than the app asked for, never more.
+    const scope = grantableScope(request.scope, form.get("scope"));
+    if (!scope) {
+      return errorPage(
+        "That choice wasn't recognised",
+        "Return to the app and start the connection again.",
+        400,
+      );
+    }
+
     const client = await getClientById(request.clientId);
     if (!client) {
       clearAuthCookie(req);
@@ -304,7 +316,7 @@ export const authorize = {
           {
             clientId: request.clientId,
             identityId: user.id,
-            scope: request.scope,
+            scope,
           },
           tx,
         );
@@ -329,7 +341,11 @@ export const authorize = {
         actorId: user.id,
         subjectType: "mcp_grant",
         subjectId: grant.id,
-        detail: { clientId: request.clientId, clientName: client.clientName },
+        detail: {
+          clientId: request.clientId,
+          clientName: client.clientName,
+          scope,
+        },
       });
 
       return backToClient(request.redirectUri, {

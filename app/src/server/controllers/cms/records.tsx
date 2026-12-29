@@ -492,7 +492,7 @@ export const records = {
     if (!csrf.ok) return csrf.response;
     const loaded = await loadRecord(req);
     if (!loaded) return render404();
-    await unpublishRecord(loaded.collection, loaded.record.id);
+    await unpublishRecord(loaded.record.id);
     return redirect(`/cms/records/${id}?unpublished=1`);
   },
 

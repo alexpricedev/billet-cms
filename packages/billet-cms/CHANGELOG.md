@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.30.0
+
+**AI apps can unpublish, and can be connected with drafts only.**
+
+- **Unpublish.** Two new MCP tools, `unpublish_page` and `unpublish_record`, take
+  something off the live site within seconds and keep its drafts. The first call
+  changes nothing and lists what would be affected; only a second, confirmed call
+  unpublishes. Publishing puts it back.
+- **Drafts only.** Connecting an app now asks what it can do. Full access is what
+  every app has had. Drafts only (the `content:draft` scope) can read content and
+  save drafts, and is refused anything that changes the live site. The Apps screen
+  shows which each app has. Connections already made keep full access.
+- **Connecting an app again** with the other choice ends its old connection.
+
+Deploy the CMS to get it. No migration. The plugin itself hasn't changed, so
+sites don't need to update it. No change to the contract version.
+
+Before rolling back to an older version, disconnect any drafts-only app: older
+versions don't know the scope and would give it full access.
+
 ## 0.29.0
 
 **The CMS opens on Drafts.**

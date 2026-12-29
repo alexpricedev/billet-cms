@@ -1,6 +1,7 @@
 import { AuthPage } from "../../components/auth-page";
 import { CsrfField } from "../../components/csrf-field";
 import { Flash } from "../../components/flash";
+import { MCP_DRAFT_SCOPE, MCP_SCOPE } from "../../mcp/oauth/config";
 import { SITE_NAME } from "../../services/seo";
 
 /** The path the consent form posts to; also the CSRF token's binding. */
@@ -14,6 +15,8 @@ export interface ConsentProps {
   redirectHost: string;
   identityEmail: string;
   requestId: string;
+  /** The scope the app asked for; the most the person can grant. */
+  requestedScope: string;
   csrfToken: string | null;
 }
 
@@ -21,7 +24,8 @@ export interface ConsentProps {
  * The one screen where a person grants an AI client authority over the site.
  *
  * It is deliberately plain: who is asking, who they will act as, where they
- * will return, and the single permission this CMS issues. No client name or
+ * will return, and what it may do. An app that asked for full access can be
+ * given drafts only; one that asked for drafts only can't be given more. No client name or
  * host is trusted for layout — both are rendered as text, so a registered name
  * cannot inject markup into the page that asks for consent.
  */
@@ -31,6 +35,7 @@ export const Consent = ({
   redirectHost,
   identityEmail,
   requestId,
+  requestedScope,
   csrfToken,
 }: ConsentProps) => (
   <AuthPage
@@ -47,10 +52,6 @@ export const Consent = ({
           Connection: <strong>{connectionLabel}</strong>
         </li>
       )}
-      <li>
-        It can read and change <strong>all content on this site</strong>,
-        including publishing and deleting.
-      </li>
       <li>
         You are signed in as <strong>{identityEmail}</strong>.
       </li>
@@ -74,6 +75,37 @@ export const Consent = ({
       <form method="POST" action={CONSENT_PATH} className="consent-actions">
         <CsrfField token={csrfToken} />
         <input type="hidden" name="request" value={requestId} />
+        <fieldset className="consent-access">
+          <legend>What it can do</legend>
+          {requestedScope === MCP_SCOPE && (
+            <label>
+              <input type="radio" name="scope" value={MCP_SCOPE} checked />
+              <span>
+                <strong>Full access</strong>
+                <span className="field-hint">
+                  Read and change all content on this site, including
+                  publishing, unpublishing and deleting.
+                </span>
+              </span>
+            </label>
+          )}
+          <label>
+            <input
+              type="radio"
+              name="scope"
+              value={MCP_DRAFT_SCOPE}
+              checked={requestedScope !== MCP_SCOPE}
+            />
+            <span>
+              <strong>Drafts only</strong>
+              <span className="field-hint">
+                Read all content, including drafts, and save new drafts. It
+                can't publish, unpublish, delete, upload, or change anything
+                visitors see.
+              </span>
+            </span>
+          </label>
+        </fieldset>
         <button
           type="submit"
           name="decision"

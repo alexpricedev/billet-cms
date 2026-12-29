@@ -69,8 +69,11 @@ const isUniqueViolation = (error: unknown): boolean => {
  *
  * A live grant is reused so reconnecting the same client does not litter the
  * Connected apps page; a revoked one is left as history and a fresh grant is
- * created. The partial unique index on `(client_id, identity_id) WHERE
- * revoked_at IS NULL` is the backstop for two approvals racing.
+ * created. A live grant with another scope is revoked rather than changed: the
+ * tokens it issued were approved for that scope, and must neither gain access
+ * from this approval nor keep more than it gives. The partial unique index on
+ * `(client_id, identity_id) WHERE revoked_at IS NULL` is the backstop for two
+ * approvals racing.
  */
 export const createOrReuseGrant = async (
   input: { clientId: string; identityId: string; scope?: string },
@@ -89,7 +92,8 @@ export const createOrReuseGrant = async (
   };
 
   const existing = await find();
-  if (existing) return toGrant(existing);
+  if (existing?.scope === scope) return toGrant(existing);
+  if (existing) await endGrant(existing.id, sql);
 
   try {
     const rows = (await sql`
@@ -101,7 +105,7 @@ export const createOrReuseGrant = async (
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const raced = await find();
-    if (!raced) throw error;
+    if (raced?.scope !== scope) throw error;
     return toGrant(raced);
   }
 };
@@ -118,23 +122,29 @@ export const getGrantById = async (
   return rows.length > 0 ? toGrant(rows[0]) : null;
 };
 
-/** Revoke a grant. Every token it issued stops verifying immediately. */
-export const revokeGrant = async (
-  grantId: string,
-  actorId: string | null,
-): Promise<boolean> => {
-  const rows = await db`
+/** Mark a grant and its tokens as finished. False when there is no such grant. */
+const endGrant = async (grantId: string, sql: SQL): Promise<boolean> => {
+  const rows = await sql`
     UPDATE cms_mcp_grants
     SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP)
     WHERE id = ${grantId}
     RETURNING id
   `;
   if (rows.length === 0) return false;
-  await db`
+  await sql`
     UPDATE cms_mcp_tokens
     SET rotated_at = COALESCE(rotated_at, CURRENT_TIMESTAMP)
     WHERE grant_id = ${grantId}
   `;
+  return true;
+};
+
+/** Revoke a grant. Every token it issued stops verifying immediately. */
+export const revokeGrant = async (
+  grantId: string,
+  actorId: string | null,
+): Promise<boolean> => {
+  if (!(await endGrant(grantId, db))) return false;
   await recordAudit({
     action: "mcp_grant.revoked",
     actorId,
