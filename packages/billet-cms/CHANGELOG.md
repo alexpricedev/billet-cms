@@ -18,8 +18,9 @@ Check `MEDIA_PUBLIC_BASE_URL` before deploying: media in the CMS's bucket moves 
 that address the first time this version starts. "Moving the site to its own
 domain" in the install guide has the steps for a launch.
 
-Deploy the CMS to get it. No migration. The plugin itself hasn't changed, so
-sites don't need to update it. No change to the contract version.
+Deploy the CMS to get it. It adds one column to `cms_meta` when it starts. The
+plugin itself hasn't changed, so sites don't need to update it. No change to the
+contract version.
 
 ## 0.30.0
 

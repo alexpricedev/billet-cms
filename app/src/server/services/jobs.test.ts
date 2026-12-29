@@ -8,7 +8,7 @@ mock.module("./cleanup", () => ({
 }));
 
 mock.module("./media/addresses", () => ({
-  updateMediaAddresses: async () => {},
+  runMediaAddresses: async () => {},
 }));
 
 import { guarded, JOBS, type ScheduledJob, startJobs } from "./jobs";

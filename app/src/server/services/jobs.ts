@@ -1,6 +1,6 @@
 import { runCleanupSweep } from "./cleanup";
 import { log } from "./logger";
-import { updateMediaAddresses } from "./media/addresses";
+import { runMediaAddresses } from "./media/addresses";
 
 // The scheduled jobs, in one list. `startJobs` gives each one a cron timer at
 // boot and the shutdown drain stops them all, so a job needs no wiring beyond
@@ -47,13 +47,14 @@ export const JOBS: readonly ScheduledJob[] = [
   // Rebuilds saved media addresses after `MEDIA_PUBLIC_BASE_URL` changes, which
   // restarts the CMS, so the boot run is the one that matters. Hourly as well,
   // for a bucket that didn't answer then, and for an upload an old instance
-  // took during the deploy. With nothing to move it is two small reads. Two
-  // instances running it write the same values, so it needs no lock.
+  // took during the deploy. With nothing to move it is three small reads. Only
+  // instances on the address the last one started with move anything, so an old
+  // instance can't undo a new one's work.
   {
     name: "media addresses",
     schedule: "30 * * * *",
     atBoot: true,
-    run: updateMediaAddresses,
+    run: runMediaAddresses,
   },
 ];
 

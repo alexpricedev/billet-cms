@@ -85,7 +85,9 @@ describe("updateMediaAddresses", () => {
     const live = servedFrom(LIVE, old);
     const before = await contentVersion();
 
-    expect(await updateMediaAddresses({ storage: live })).toEqual({
+    expect(
+      await updateMediaAddresses({ starting: true, storage: live }),
+    ).toEqual({
       images: 1,
       files: 1,
       left: 0,
@@ -105,7 +107,9 @@ describe("updateMediaAddresses", () => {
     expect(movedFile?.updatedAt).toEqual(file.updatedAt);
     expect(await contentVersion()).toBe(before + 1);
 
-    expect(await updateMediaAddresses({ storage: live })).toEqual({
+    expect(
+      await updateMediaAddresses({ starting: true, storage: live }),
+    ).toEqual({
       images: 0,
       files: 0,
       left: 0,
@@ -143,7 +147,10 @@ describe("updateMediaAddresses", () => {
 
     // Read first, so the site has the old address cached.
     expect(await shown()).toContain(OLD);
-    await updateMediaAddresses({ storage: servedFrom(LIVE, old) });
+    await updateMediaAddresses({
+      starting: true,
+      storage: servedFrom(LIVE, old),
+    });
 
     const after = await shown();
     expect(after).toContain(LIVE);
@@ -161,7 +168,10 @@ describe("updateMediaAddresses", () => {
     const before = urlsOf(media);
 
     expect(
-      await updateMediaAddresses({ storage: servedFrom(LIVE, old) }),
+      await updateMediaAddresses({
+        starting: true,
+        storage: servedFrom(LIVE, old),
+      }),
     ).toEqual({ images: 1, files: 0, left: 2 });
 
     expect(urlsOf(await getMediaById(media.id))).toEqual(before);
@@ -176,7 +186,9 @@ describe("updateMediaAddresses", () => {
     const live = servedFrom(LIVE, old);
     live.objects.delete(media.variants[0].webpKey);
 
-    expect(await updateMediaAddresses({ storage: live })).toEqual({
+    expect(
+      await updateMediaAddresses({ starting: true, storage: live }),
+    ).toEqual({
       images: 0,
       files: 0,
       left: 1,
@@ -188,11 +200,14 @@ describe("updateMediaAddresses", () => {
     const media = await uploadImage(old);
     const cdn = servedFrom("https://cdn.example.net/assets/", old);
 
-    await updateMediaAddresses({ storage: cdn });
+    await updateMediaAddresses({ starting: true, storage: cdn });
     expect(urlsOf(await getMediaById(media.id))[0]).toBe(
       `https://cdn.example.net/assets/${media.variants[0].webpKey}`,
     );
-    await updateMediaAddresses({ storage: servedFrom(OLD, old) });
+    await updateMediaAddresses({
+      starting: true,
+      storage: servedFrom(OLD, old),
+    });
     expect(urlsOf(await getMediaById(media.id))).toEqual(urlsOf(media));
   });
 
@@ -208,7 +223,7 @@ describe("updateMediaAddresses", () => {
       },
     };
 
-    expect(await updateMediaAddresses({ storage })).toEqual({
+    expect(await updateMediaAddresses({ starting: true, storage })).toEqual({
       images: 0,
       files: 1,
       left: 1,
@@ -234,22 +249,104 @@ describe("updateMediaAddresses", () => {
       },
     };
 
-    await updateMediaAddresses({ storage });
+    await updateMediaAddresses({ starting: true, storage });
     const now = await getFileById(file.id);
     expect(now?.version).toBe(2);
     expect(now?.url).toBe(`${LIVE}/${now?.objectKey}`);
   });
 
+  test("an old instance can't move media back during a deploy", async () => {
+    const media = await uploadImage(old);
+    await updateMediaAddresses({ starting: true, storage: old });
+    const live = servedFrom(LIVE, old);
+    await updateMediaAddresses({ starting: true, storage: live });
+
+    // The old instance's hourly run, with the old setting and the same bucket.
+    expect(await updateMediaAddresses({ storage: old })).toEqual({
+      images: 0,
+      files: 0,
+      left: 0,
+    });
+    expect(urlsOf(await getMediaById(media.id))[0]).toStartWith(LIVE);
+
+    // The new one's still picks up what the old one stored meanwhile.
+    const late = await uploadImage(old);
+    for (const [key, object] of old.objects) live.objects.set(key, object);
+    expect((await updateMediaAddresses({ storage: live })).images).toBe(1);
+    expect(urlsOf(await getMediaById(late.id))[0]).toStartWith(LIVE);
+  });
+
+  test("a move already under way stops when a new instance starts", async () => {
+    const media = await uploadImage(old);
+    const live = servedFrom(LIVE, old);
+    const slow = servedFrom("https://slow.example.com", old);
+    const storage = {
+      ...slow,
+      get: async (key: string) => {
+        await updateMediaAddresses({ starting: true, storage: live });
+        return slow.get(key);
+      },
+    };
+
+    expect(await updateMediaAddresses({ starting: true, storage })).toEqual({
+      images: 0,
+      files: 0,
+      left: 0,
+    });
+    expect(urlsOf(await getMediaById(media.id))[0]).toStartWith(LIVE);
+  });
+
+  test("moving media while images are locked in id order doesn't deadlock", async () => {
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i += 1) ids.push((await uploadImage(old)).id);
+    ids.sort();
+    const live = servedFrom(LIVE, old);
+    // The bucket answers for the highest id first, the worst order to write in.
+    const storage = {
+      ...live,
+      get: async (key: string) => {
+        await Bun.sleep(ids.findIndex((id) => key.includes(id)) === 0 ? 10 : 0);
+        return live.get(key);
+      },
+    };
+    // What a publish does: lock its images in id order. It holds the first
+    // until the move is waiting on it, then asks for the rest.
+    let holding: () => void = () => {};
+    const held = new Promise<void>((resolve) => {
+      holding = resolve;
+    });
+    const publish = db.begin(async (tx) => {
+      for (const [index, id] of ids.entries()) {
+        await tx`SELECT id FROM cms_media WHERE id = ${id} FOR SHARE`;
+        if (index > 0) continue;
+        holding();
+        await Bun.sleep(500);
+      }
+    });
+    await held;
+
+    const [moved] = await Promise.all([
+      updateMediaAddresses({ starting: true, storage }),
+      publish,
+    ]);
+    expect(moved.images).toBe(4);
+  });
+
   test("does nothing with no bucket, and skips a hand-broken row", async () => {
     const media = await uploadImage(old);
-    expect(await updateMediaAddresses({ storage: null })).toEqual({
+    expect(
+      await updateMediaAddresses({ starting: true, storage: null }),
+    ).toEqual({
       images: 0,
       files: 0,
       left: 0,
     });
     await db`UPDATE cms_media SET variants = '[{"width": 480}]'::jsonb WHERE id = ${media.id}`;
     expect(
-      await updateMediaAddresses({ storage: servedFrom(LIVE, old) }),
+      await updateMediaAddresses({
+        starting: true,
+        storage: servedFrom(LIVE, old),
+      }),
     ).toEqual({ images: 0, files: 0, left: 0 });
   });
 });

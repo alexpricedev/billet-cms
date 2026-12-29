@@ -19,12 +19,16 @@
  * same. Pointing those at this CMS's address would break images that work, so
  * a row whose objects aren't all here is left as it was.
  *
+ * **The last instance to start decides the address.** While a deploy changes the
+ * setting, an old instance still runs with the old one. Starting records the
+ * instance's address in `cms_meta.media_address`; a later run moves nothing
+ * unless that is still its own.
+ *
  * Content names images and files by id, so no page, draft or revision changes.
  */
 import type { MediaVariant } from "@alexpricedev/billet-cms/contract";
 import type { SQL } from "bun";
 import { jsonbValue } from "../../utils/sql";
-import { bumpContentVersion } from "../content/publishing";
 import { db } from "../database";
 import { log } from "../logger";
 import { getMediaStorage, type MediaStorage } from "./storage";
@@ -36,6 +40,8 @@ export interface UpdateAddressesOptions {
   /** Injected in tests; defaults to the process storage from the environment. */
   storage?: MediaStorage | null;
   sql?: SQL;
+  /** Record this instance's address as the current one: its first run. */
+  starting?: boolean;
 }
 
 export interface UpdateAddressesResult {
@@ -49,6 +55,7 @@ export interface UpdateAddressesResult {
 
 /** A row on an old address: the objects it names, and how to move it. */
 interface StaleRow {
+  id: string;
   kind: "images" | "files";
   keys: string[];
   /** Write the new address. False when the row changed or went meanwhile. */
@@ -92,6 +99,7 @@ const staleImages = async (
     if (!stale) return [];
     return [
       {
+        id,
         kind: "images" as const,
         keys: next.flatMap(({ webpKey, fallbackKey }) => [
           webpKey,
@@ -130,6 +138,7 @@ const staleFiles = async (
     if (next === url) return [];
     return [
       {
+        id,
         kind: "files" as const,
         keys: [key],
         // A replace gives the file a new key and address, so only the version
@@ -158,6 +167,12 @@ const holdsAll = async (
   return true;
 };
 
+/** What an instance's address is known by: where its bucket's media is served. */
+const addressOf = (storage: MediaStorage): string => storage.publicUrl("media");
+
+/** Rolls the move back when another instance's address took over meanwhile. */
+class AddressChanged extends Error {}
+
 /**
  * Move every saved address that isn't the current one, for objects this CMS's
  * bucket holds. Safe to run any number of times, and from several instances: a
@@ -172,6 +187,16 @@ export const updateMediaAddresses = async (
   if (!storage) return result;
 
   const sql = options.sql ?? db;
+  const address = addressOf(storage);
+  if (options.starting) {
+    await sql`UPDATE cms_meta SET media_address = ${address} WHERE id = 1`;
+  } else {
+    const [meta] = (await sql`
+      SELECT media_address FROM cms_meta WHERE id = 1
+    `) as { media_address: string | null }[];
+    if (meta?.media_address !== address) return result;
+  }
+
   const stale = [
     ...(await staleImages(sql, storage)),
     ...(await staleFiles(sql, storage)),
@@ -194,15 +219,41 @@ export const updateMediaAddresses = async (
     );
   }
 
+  // Publishing locks the images it names in id order, and so does another
+  // instance starting with this one. Any other order here could deadlock.
+  held.sort(
+    (a, b) =>
+      Number(a.kind === "files") - Number(b.kind === "files") ||
+      (a.id < b.id ? -1 : 1),
+  );
+
   if (held.length > 0) {
-    await sql.begin(async (tx) => {
-      for (const row of held) {
-        if (await row.move(tx)) result[row.kind] += 1;
-      }
-      // Sites cache images and files against this, so without it they would
-      // go on rendering the old address.
-      if (result.images + result.files > 0) await bumpContentVersion(tx);
-    });
+    const moved = { images: 0, files: 0 };
+    try {
+      await sql.begin(async (tx) => {
+        for (const row of held) {
+          if (await row.move(tx)) moved[row.kind] += 1;
+        }
+        if (moved.images + moved.files === 0) return;
+        // Sites cache images and files against `content_version`, so without
+        // the bump they would go on rendering the old address. The check is
+        // part of the same write, so an instance starting with another address
+        // either sees these rows or stops them.
+        const current = await tx`
+          UPDATE cms_meta
+          SET content_version = content_version + 1,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE id = 1 AND media_address = ${address}
+          RETURNING id
+        `;
+        if (current.length === 0) throw new AddressChanged();
+      });
+    } catch (error) {
+      if (error instanceof AddressChanged) return result;
+      throw error;
+    }
+    result.images = moved.images;
+    result.files = moved.files;
     log.info(
       "media",
       `Moved ${result.images} images and ${result.files} files to the current MEDIA_PUBLIC_BASE_URL.`,
@@ -219,4 +270,13 @@ export const updateMediaAddresses = async (
     );
   }
   return result;
+};
+
+let started = false;
+
+/** The scheduled job: the first run in this process is the one at its start. */
+export const runMediaAddresses = async (): Promise<void> => {
+  const starting = !started;
+  started = true;
+  await updateMediaAddresses({ starting });
 };

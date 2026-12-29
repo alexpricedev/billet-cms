@@ -143,7 +143,7 @@ describe("Media controller", () => {
       expect(blocked.html).toContain("1 image can't be shown in the CMS");
       expect(blocked.html).toContain(OLD);
 
-      await updateMediaAddresses();
+      await updateMediaAddresses({ starting: true });
       for (const page of [
         await show("/cms/media"),
         await show(`/cms/media/${photo.id}`, photo.id),

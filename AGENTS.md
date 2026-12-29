@@ -176,7 +176,9 @@ repo. This file is only the invariants.
   no bucket configuration. **The key is the lasting part and the URL follows
   `MEDIA_PUBLIC_BASE_URL`**: at boot and hourly, `updateMediaAddresses`
   (`services/media/addresses.ts`) rebuilds any image or file URL that isn't the
-  key under the current setting, and bumps `content_version`. It moves only rows
+  key under the current setting, and bumps `content_version`. The last instance
+  to start decides the address (`cms_meta.media_address`), so an old one still
+  running through a deploy can't move media back. It moves only rows
   whose objects are all in this CMS's bucket, because a `cms:pull` copy rightly
   names the source's. Never fix a blocked preview by adding an old domain to
   `img-src`. `image()` guidance (`minWidth`, `aspect`) is enforced
