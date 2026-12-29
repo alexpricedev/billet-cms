@@ -223,7 +223,7 @@ describe("site record reader", () => {
     const third = await live(faqsCollection, { question: "Third?" });
     const gone = await live(faqsCollection, { question: "Gone?" });
 
-    await unpublishRecord(faqsCollection, second);
+    await unpublishRecord(second);
     await deleteRecord(faqsCollection, gone);
 
     const resolved = await reader().getRecords("faqs", [

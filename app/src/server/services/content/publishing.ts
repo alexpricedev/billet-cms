@@ -104,6 +104,62 @@ export const bumpContentVersion = async (sql: SQL): Promise<number> => {
   return rows.length > 0 ? Number(rows[0].content_version) : 0;
 };
 
+export type UnpublishResult =
+  | {
+      ok: true;
+      /** False when nothing was published, so nothing was written. */
+      changed: boolean;
+      contentVersion: number;
+    }
+  /** Another revision went live after the one the caller named. */
+  | { ok: false; reason: "stale"; publishedRevisionId: string };
+
+/**
+ * Take a page or a record off the site by clearing its published pointer.
+ *
+ * Its revisions stay, so a publish puts any of them back. `expectedRevisionId`
+ * refuses when the site has moved on to another revision, checked under the row
+ * lock a publish takes. Something already unpublished is never stale: the
+ * caller has what they asked for.
+ */
+export const clearPublished = async (
+  table: "cms_pages" | "cms_records",
+  id: string,
+  expectedRevisionId?: string,
+): Promise<UnpublishResult> =>
+  await db.begin(async (tx) => {
+    const rows = (await tx.unsafe(
+      `SELECT published_revision_id FROM ${table} WHERE id = $1 FOR UPDATE`,
+      [id],
+    )) as { published_revision_id: string | null }[];
+    const published = rows[0]?.published_revision_id ?? null;
+    if (published === null) {
+      return {
+        ok: true as const,
+        changed: false,
+        contentVersion: await readContentVersion(tx),
+      };
+    }
+    if (expectedRevisionId && expectedRevisionId !== published) {
+      return {
+        ok: false as const,
+        reason: "stale" as const,
+        publishedRevisionId: published,
+      };
+    }
+    await tx.unsafe(
+      `UPDATE ${table}
+       SET published_revision_id = NULL, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [id],
+    );
+    return {
+      ok: true as const,
+      changed: true,
+      contentVersion: await bumpContentVersion(tx),
+    };
+  });
+
 /**
  * Make a revision the one the site renders.
  *

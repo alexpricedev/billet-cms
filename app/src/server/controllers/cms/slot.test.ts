@@ -395,7 +395,7 @@ describe("Slot form controller", () => {
 
       const html = await (await slotForm.index(get())).text();
 
-      expect(statusOf(html)).toBe("Draft saved, never published");
+      expect(statusOf(html)).toBe("Draft saved, not published");
       expect(detailOf(html)).toMatch(
         /^Saved \d{1,2} \w{3} \d{4}, \d\d:\d\d UTC\.$/,
       );

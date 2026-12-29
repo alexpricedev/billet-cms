@@ -269,6 +269,16 @@ describe("export document", () => {
     ]);
   });
 
+  test("leaves out a redirect to a page that is off the site", async () => {
+    const ids = await seed(actorId);
+    await db`
+      UPDATE cms_pages SET published_revision_id = NULL WHERE id = ${ids.pageId}
+    `;
+    const document = await buildExport();
+    expect(document.pages).toEqual([]);
+    expect(document.redirects).toEqual([]);
+  });
+
   test("carries published records and their revisions, never a draft record", async () => {
     const rows = (await db`
       INSERT INTO cms_records (collection, title, position)

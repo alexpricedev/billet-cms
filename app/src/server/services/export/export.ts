@@ -374,10 +374,14 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY slug
     `) as TagRow[];
 
+    // Only to pages in this export: an unpublished page keeps its redirects, and
+    // one without its page would fail the import's foreign key.
     const redirectRows = (await tx`
-      SELECT id, from_path, to_page_id, created_at
-      FROM cms_redirects
-      ORDER BY from_path
+      SELECT r.id, r.from_path, r.to_page_id, r.created_at
+      FROM cms_redirects r
+      JOIN cms_pages p ON p.id = r.to_page_id
+      WHERE p.published_revision_id IS NOT NULL
+      ORDER BY r.from_path
     `) as RedirectRow[];
 
     const mediaRows = (await tx`

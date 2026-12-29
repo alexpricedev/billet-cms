@@ -8,6 +8,7 @@
  * a protocol failure.
  */
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { LiveEffectError } from "../services/content/live-effect";
 import { log } from "../services/logger";
 
 export interface ToolFieldIssue {
@@ -60,7 +61,8 @@ export const UUID_PATTERN =
  *
  * A service throwing means the caller's target vanished or a publish raced a
  * deploy; the model can act on that as a message. Letting it escape becomes a
- * JSON-RPC internal error with no context, which it cannot.
+ * JSON-RPC internal error with no context, which it cannot. A drafts-only save
+ * that would have reached the live site is a refusal, not a fault.
  */
 export const guard = async (
   name: string,
@@ -69,6 +71,12 @@ export const guard = async (
   try {
     return await fn();
   } catch (error) {
+    if (error instanceof LiveEffectError) {
+      return errorResult(
+        `Not saved: this connection can only save drafts. ${error.message} Choose another address or page type, or ask a person to do it in the CMS.`,
+        { reason: "scope" },
+      );
+    }
     const message = error instanceof Error ? error.message : String(error);
     log.error("mcp", `${name} failed: ${message}`);
     return errorResult(`The CMS could not complete ${name}: ${message}`, {

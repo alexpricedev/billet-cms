@@ -68,8 +68,10 @@ import {
 } from "./pages";
 import {
   bumpContentVersion,
+  clearPublished,
   HISTORY_PAGE_SIZE,
   readContentVersion,
+  type UnpublishResult,
 } from "./publishing";
 import { collectRefs, missingRefIssues } from "./refs";
 import {
@@ -442,6 +444,8 @@ export interface SavePageInput {
   /** Base-revision indices of flagged blocks the editor explicitly removed. */
   removedBlockIndexes?: number[];
   actorId: string | null;
+  /** Throw a `LiveEffectError` rather than change what visitors see. */
+  draftsOnly?: boolean;
 }
 
 /**
@@ -584,6 +588,7 @@ const writePage = async (
         settings,
         pageType.name,
         "draft",
+        { draftsOnly: input.draftsOnly },
       );
 
       const carried = await carryUnavailableBlocks(
@@ -855,6 +860,48 @@ export const publishPage = async (
     }
     throw error;
   }
+};
+
+/**
+ * Take a page off the site. Its URL stops answering, redirects to it stop
+ * working and links to it drop, until a publish puts a revision back. The page,
+ * its drafts, its address and its redirects are all kept.
+ */
+export const unpublishPage = (
+  pageId: string,
+  expectedRevisionId?: string,
+): Promise<UnpublishResult> =>
+  clearPublished("cms_pages", pageId, expectedRevisionId);
+
+/**
+ * Why a page's live revision could not be published again as it is: a deploy
+ * changed its page type or a block since it went live. Empty when it could.
+ */
+export const pageRepublishIssues = async (
+  page: PageRecord,
+): Promise<FieldIssue[]> => {
+  const live = page.publishedRevisionId
+    ? await getRevisionById(page.publishedRevisionId)
+    : null;
+  if (!live) return [];
+  const pageType = await getPageTypeByName(
+    readPageSettings(live.content)?.pageType ?? page.pageType,
+  );
+  if (!pageType) {
+    return [
+      {
+        path: "pageType",
+        message: `The page type "${page.pageType}" is not published.`,
+      },
+    ];
+  }
+  const validation = validatePageContent(
+    pageType,
+    await blockTypesByName(),
+    asPageContent(live.content),
+    { allowNotAllowedBlocks: true, skipLinkText: true },
+  );
+  return validation.ok ? [] : validation.issues;
 };
 
 export interface PageRevisionSummary {

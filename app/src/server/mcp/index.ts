@@ -12,12 +12,14 @@ import { savingThrough } from "../services/content";
 import { SITE_NAME } from "../services/seo";
 import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
 import { actorFromAuthInfo, connectorFromAuthInfo } from "./auth";
+import { canChangeLiveSite, canUseTool } from "./scopes";
 import { registerDiscardTools } from "./tools/discard";
 import { registerFileTools } from "./tools/files";
 import { registerMediaTools } from "./tools/media";
 import { registerReadTools } from "./tools/read";
 import { registerRecordTools } from "./tools/records";
 import { registerTagTools } from "./tools/tags";
+import { registerUnpublishTools } from "./tools/unpublish";
 import { registerWriteTools } from "./tools/write";
 
 const INSTRUCTIONS = `${SITE_NAME} holds four kinds of content, and the tags records carry:
@@ -37,8 +39,10 @@ instead of overwriting someone else's work.
 
 save_slot, save_menu, save_page and save_record create DRAFTS. They do not change the
 public site. publish_slot, publish_menu, publish_page and publish_record make a revision live
-within about a second — only do that when the person asked for it. discard_draft goes back to
-the live version, leaving the site as it is. get_preview_url gives a link to the draft
+within about a second — only do that when the person asked for it. unpublish_page and
+unpublish_record take one off the live site and keep its drafts: only when the person asked
+for that, and only after showing them what the first call says it affects. discard_draft goes
+back to the live version, leaving the site as it is. get_preview_url gives a link to the draft
 on the real site, which is usually the better way to show a change.
 
 Content is validated against schemas the site publishes on deploy. validate_slot
@@ -56,17 +60,43 @@ one. A link field or menu link takes {type: "file", fileId}; a rich text link ma
 puts a new version behind every link at once, live within about a second with no publish.
 delete_file refuses while content links to the file; show the person what does first.`;
 
+const DRAFTS_ONLY = `This connection can read content and save drafts only. It has no tools that publish,
+unpublish, discard, delete, upload, or change tags, images or files. When a change is ready,
+give the person its preview link, or say what you drafted, and leave publishing to them.
+
+`;
+
+/**
+ * Turn off every tool the connection's scope doesn't cover, as it registers.
+ *
+ * The SDK leaves a disabled tool out of `tools/list` and refuses a call to it,
+ * so this holds however a call arrives. The route refuses it first, in words a
+ * model can act on.
+ */
+const limitTools = (server: McpServer, scopes: readonly string[]): void => {
+  const register = server.registerTool.bind(server);
+  server.registerTool = ((...args: Parameters<typeof register>) => {
+    const tool = register(...args);
+    if (!canUseTool(scopes, args[0])) tool.disable();
+    return tool;
+  }) as typeof server.registerTool;
+};
+
 const handler = createMcpHandler(
   ({ authInfo }) => {
+    const scopes = authInfo?.scopes ?? [];
+    const fullAccess = canChangeLiveSite(scopes);
     const server = new McpServer(
       { name: SITE_NAME, version: "0.1.0" },
-      { instructions: INSTRUCTIONS },
+      { instructions: fullAccess ? INSTRUCTIONS : DRAFTS_ONLY + INSTRUCTIONS },
     );
+    limitTools(server, scopes);
 
     const actor = actorFromAuthInfo(authInfo);
     registerReadTools(server, actor);
-    registerWriteTools(server, actor);
+    registerWriteTools(server, actor, { draftsOnly: !fullAccess });
     registerRecordTools(server, actor);
+    registerUnpublishTools(server);
     registerDiscardTools(server, actor);
     registerTagTools(server, actor);
     registerMediaTools(server, actor);

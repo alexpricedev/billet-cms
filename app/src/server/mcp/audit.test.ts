@@ -13,6 +13,7 @@ describe("the tool-call audit parser", () => {
     ).toEqual({
       name: "get_slot",
       arguments: { slot: "home.hero" },
+      versioned: false,
       id: 7,
     });
 

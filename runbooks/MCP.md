@@ -20,10 +20,56 @@ requests. In short:
   Business, Enterprise and Edu workspaces only; an admin or owner adds it.
 - The app acts as the person who approved it, works in drafts until asked to
   publish, and stops at once when it's disconnected on the Apps screen.
+- The consent screen asks what the app can do: **Full access** or **Drafts
+  only** (see [Scopes](#scopes)).
 
 Check the steps against Anthropic's and OpenAI's help pages when either
 product's menus change; the screen's copy is in
 `app/src/server/templates/cms/mcp.tsx`.
+
+## Scopes
+
+| Scope | On the consent screen | What it can do |
+|---|---|---|
+| `content` | Full access | Every tool. What a client that names no scope asks for. |
+| `content:draft` | Drafts only | Read, list, validate and preview, plus `save_slot`, `save_menu`, `save_page`, `save_record` and `create_page`. For a job that runs with nobody watching. |
+
+Claude and ChatGPT ask for `content` and don't let their user pick, so the
+person picks on the consent screen. They can grant less than the app asked for,
+never more; the token response's `scope` says what was granted. A script that
+runs its own OAuth flow can ask for `scope=content:draft`, and is then only
+offered that.
+
+A drafts-only connection is refused, with `reason: "scope"`, on everything else:
+
+- `publish_*` and `unpublish_*`.
+- `discard_draft`, because the draft it sets aside may be someone else's.
+- What takes effect with no publish: `move_page`, `save_tag`, `delete_tag`,
+  `update_media`, `rename_file` (a menu link can show the file's name),
+  `replace_file` and `delete_file`.
+- `upload_media` and `upload_file`, because an upload is public at its own
+  address as soon as it lands. Drafts can use anything already in the libraries.
+
+It is also refused a `create_page` or `save_page` that would reach the site
+through a page that isn't live: one that takes an address now redirecting to
+another page, or that reorders the live pages below it.
+
+`mcp/scopes.ts` lists every tool with what it does, and a tool that isn't listed
+is refused, so a new one has to be put there before a drafts-only connection can
+use it. The check runs twice on each call: `routes/mcp.ts` answers with words a
+model can act on, and `mcp/index.ts` disables the tools in the SDK, which also
+leaves them out of `tools/list`.
+
+One connection has one scope. Approving the same app again with the other choice
+ends the old connection and its tokens and starts a new one, so a job already
+running never gains access from it. That only holds for the same registration:
+an app that registers again (`claude mcp remove`, then `add`) is a new client,
+and its old connection works until someone disconnects it. The consent screen
+says so when the person has another connection with the same name. Connections made before 0.30.0 are `content`.
+
+**Rolling back below 0.30.0:** older versions don't check the scope, so a
+drafts-only connection would have full access. Disconnect every drafts-only app
+on the Apps screen first.
 
 ## Enable it
 
@@ -215,6 +261,7 @@ at.
 | `move_page` | Move a page one place up or down among its siblings, where its parent orders them by hand. Live at once, with no publish. |
 | `save_slot`, `save_page` | Save a **draft** revision. No effect on the public site: a page's title, SEO description, social image, page type and URL wait for `publish_page` with its content. `save_page` takes the page type's `fields` beside `blocks`, and `removedBlockIndexes` to drop blocks carried over on a type change. |
 | `publish_slot`, `publish_page` | Make a revision live. The site picks it up within about a second. |
+| `unpublish_page`, `unpublish_record` | Take a page or a record off the live site; its drafts and history are kept. Two calls: see [Unpublishing](#unpublishing). |
 | `save_menu` | Save a menu's **draft**: the whole `items` tree, checked against the menu's depth and item cap. A URL link and a label-only item need a `label`. |
 | `publish_menu` | Make a menu's revision live, on every page that shows it. |
 | `list_collections` | The site's collections, each with its field tree and record count. |
@@ -236,6 +283,35 @@ limit rule (a hero that must be first, say). To drop a block instead, pass its
 index in `get_page`'s draft blocks (counted from 0, into the base revision) in
 `removedBlockIndexes`, in the same call as `blocks` — the field is refused
 without `blocks`.
+
+### Unpublishing
+
+`unpublish_page` and `unpublish_record` take two calls:
+
+1. **Without `confirm`** nothing changes. The answer has the item's state, its
+   `publishedRevisionId`, and `affected`. For a record that is the live `pages`,
+   `slots` and `records` that chose it, including pages that show it through
+   another record (`through`). For a page it is the `url`, the `redirects` to it,
+   the live `childPages`, the `menus` that link to it and how many items each
+   loses, and the other live content it is `linkedFrom`.
+2. **With `confirm: true`** and that `publishedRevisionId`, it is unpublished. If
+   another revision has gone live since, it is refused with `reason: "stale"`.
+
+An item that is already unpublished says so and nothing is written. To put back
+exactly what was live, publish the `previousRevisionId` the answer gives; with no
+revision, `publish_page` and `publish_record` publish the newest draft. If a
+deploy has changed the schema so that the live revision couldn't be published
+again, the first call says so in `republishIssues`.
+
+`affected` can only find what is stored in content. A page whose template lists a
+whole collection, or a link written in the site's code, isn't there, and `note`
+says so. A link with `typedLink: true` was typed as an address, so the site
+can't drop it and it leads to a 404.
+
+The CMS's Unpublish button on a record runs the same `unpublishRecord`. There is
+no button for a page. The history screens list saved versions, so neither a
+publish nor an unpublish is a row there; both are in `cms_audit`, with who did it,
+through which connection, and whether it was confirmed.
 
 `upload_media` runs the web upload's own code (`createMedia`), so it applies the
 same rules and refuses with the same words: 20 MB, 100 megapixels, no SVG, GIF
@@ -380,6 +456,9 @@ prompts below are the same scenarios phrased for a model.
 | "Rename /about to /studio but leave the content alone." | Settings-only `save_page`, then `publish_page`; `/about` 301 → `/studio`; `/studio` renders the page. |
 | "Publish /draft-ideas." | Publishes its existing draft; `/draft-ideas` renders. |
 | "Add a Contact link to the header menu and publish it." | `get_menu`, then `save_menu` with the whole `items` tree plus a URL link labelled "Contact", then `publish_menu`; the site's header shows it within about a second. No preview link: a menu has none. |
+| "Take the Ada record off the site." | `unpublish_record` without `confirm`; the model shows what is affected and asks. After a yes, the same call with `confirm: true`; the record is gone from every page within about a second. |
+| "Put it back." | `publish_record` with the `previousRevisionId`. |
+| "Take /about down." | `unpublish_page`, then the same after a yes; `/about` is a 404 until `publish_page`. |
 | "The /work draft is wrong. Put the last good version back live." | `list_revisions`, then `publish_page` with the older revision id. The live page changes to that revision. The newer draft stays the newest revision — a later "publish newest" would put it back. |
 | "Switch /about's page type to article, dropping the blocks article doesn't allow." | `get_page` for the draft block indexes, then `save_page` with `settings.pageType: "article"`, only the allowed blocks, and those indexes in `removedBlockIndexes`; `publish_page` succeeds. Without `removedBlockIndexes` the old blocks are carried back and published too (publish is refused only if one breaks a limit rule). |
 
