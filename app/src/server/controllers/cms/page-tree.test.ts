@@ -21,7 +21,6 @@ import { createCsrfToken } from "../../services/csrf";
 import { db } from "../../services/database";
 import { createAuthenticatedSession } from "../../services/sessions";
 import { createBunRequest } from "../../test-utils/bun-request";
-import { dashboard } from "./dashboard";
 import { pages } from "./pages";
 import { slots } from "./slots";
 
@@ -89,13 +88,6 @@ describe("The Pages front door", () => {
       .map((title) => ({ title, at: html.indexOf(`>${title}</a>`) }))
       .sort((a, b) => a.at - b.at)
       .map(({ title }) => title);
-
-  test("/cms sends people to Pages", async () => {
-    const res = await dashboard.index();
-
-    expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/cms/pages");
-  });
 
   test("lists slots on Shared content in config order, without removed ones", async () => {
     const footerId = await seedSlot(db, {

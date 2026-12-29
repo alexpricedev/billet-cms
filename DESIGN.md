@@ -378,7 +378,7 @@ the surface-coloured content reads as the page.
 **Drafts** comes first, on its own above the groups, because it gathers what is
 waiting for Publish from every screen below it. The number waiting sits at the
 end of its row in a filled warning-coloured pill, and is left off at zero. It is
-not where `/cms` lands.
+where `/cms`, and so a finished sign-in, lands.
 
 The other destinations are three groups, each a group label over a list, one
 after another with the normal group spacing:

@@ -1,18 +1,8 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
-import {
-  block,
-  collection,
-  pageType,
-  tag,
-  text,
-} from "@alexpricedev/billet-cms/fields";
+import { collection, tag, text } from "@alexpricedev/billet-cms/fields";
 import type { BunRequest } from "bun";
 import { createBunRequest } from "../../test-utils/bun-request";
-import {
-  seedBlockType,
-  seedCollection,
-  seedPageType,
-} from "../../test-utils/content";
+import { seedCollection } from "../../test-utils/content";
 import { testDatabase } from "../../test-utils/database";
 import { cleanupTestData, seedIdentity } from "../../test-utils/helpers";
 
@@ -145,27 +135,12 @@ describe("The sidebar follows the published schema", () => {
     expect(site).toContain(`href="${new URL("/admin/editors", siteUrl).href}"`);
   });
 
-  test("/cms opens on Pages, or the first item shown when there are none", async () => {
-    const hero = block(
-      "hero",
-      { label: "Hero" },
-      { heading: text() },
-      () => null,
-    );
-    await publishOnly(
-      () => seedBlockType(db, hero),
-      () => seedPageType(db, pageType("landing", { allowedBlocks: [hero] })),
-    );
-    expect((await dashboard.index()).headers.get("location")).toBe(
-      "/cms/pages",
-    );
-
-    await cleanupTestData(db);
+  test("/cms opens on Drafts, whatever the site declares", async () => {
     await publishOnly(() =>
       seedCollection(db, collection("faqs", { fields: { question: text() } })),
     );
-    expect((await dashboard.index()).headers.get("location")).toBe(
-      "/cms/collections",
-    );
+    const res = dashboard.index();
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/cms/drafts");
   });
 });
