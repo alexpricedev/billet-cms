@@ -184,12 +184,15 @@ export const mintToken = async (
 export interface AccessTokenContext {
   grant: McpGrantRecord;
   actor: User;
+  /** The connected app's name, as the Apps page shows it. */
+  clientName: string;
   resource: string;
   /** Seconds since the epoch, for `AuthInfo.expiresAt`. */
   expiresAt: number;
 }
 
 interface AccessTokenRow extends GrantRow {
+  client_name: string | null;
   resource: string;
   expires_at: Date;
 }
@@ -207,9 +210,10 @@ export const verifyAccessToken = async (
   const rows = (await db`
     SELECT t.resource, t.expires_at,
            g.id, g.client_id, g.identity_id, g.scope, g.created_at,
-           g.last_used_at, g.revoked_at
+           g.last_used_at, g.revoked_at, c.client_name
     FROM cms_mcp_tokens t
     JOIN cms_mcp_grants g ON g.id = t.grant_id
+    JOIN cms_mcp_clients c ON c.client_id = g.client_id
     WHERE t.token_hash = ${computeHMAC(rawToken)}
       AND t.kind = 'access'
   `) as AccessTokenRow[];
@@ -238,6 +242,7 @@ export const verifyAccessToken = async (
   return {
     grant: toGrant(row),
     actor,
+    clientName: row.client_name ?? "Unnamed MCP client",
     resource: row.resource,
     expiresAt: Math.floor(new Date(row.expires_at).getTime() / 1000),
   };

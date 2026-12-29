@@ -8,9 +8,10 @@
  * call.
  */
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { savingThrough } from "../services/content";
 import { SITE_NAME } from "../services/seo";
 import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
-import { actorFromAuthInfo } from "./auth";
+import { actorFromAuthInfo, connectorFromAuthInfo } from "./auth";
 import { registerDiscardTools } from "./tools/discard";
 import { registerFileTools } from "./tools/files";
 import { registerMediaTools } from "./tools/media";
@@ -55,7 +56,7 @@ one. A link field or menu link takes {type: "file", fileId}; a rich text link ma
 puts a new version behind every link at once, live within about a second with no publish.
 delete_file refuses while content links to the file; show the person what does first.`;
 
-export const mcpHandler = createMcpHandler(
+const handler = createMcpHandler(
   ({ authInfo }) => {
     const server = new McpServer(
       { name: SITE_NAME, version: "0.1.0" },
@@ -78,3 +79,11 @@ export const mcpHandler = createMcpHandler(
   // first.
   { legacy: "stateless", maxRequestBodySize: MAX_MCP_REQUEST_BODY_BYTES },
 );
+
+/** The endpoint. Everything a call saves is marked with the app that made it. */
+export const mcpHandler: Pick<typeof handler, "fetch"> = {
+  fetch: (request, options) =>
+    savingThrough(connectorFromAuthInfo(options?.authInfo), () =>
+      handler.fetch(request, options),
+    ),
+};

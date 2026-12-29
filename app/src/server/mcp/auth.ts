@@ -153,7 +153,11 @@ export const authenticateMcpRequest = async (
         token,
         clientId: "dev",
         scopes: [MCP_SCOPE],
-        extra: { actor: await resolveDevActor(), grantId: "dev" },
+        extra: {
+          actor: await resolveDevActor(),
+          grantId: "dev",
+          connector: "Development token",
+        },
       },
     };
   }
@@ -174,7 +178,11 @@ export const authenticateMcpRequest = async (
       scopes: [context.grant.scope],
       expiresAt: context.expiresAt,
       resource: new URL(context.resource),
-      extra: { actor: context.actor, grantId: context.grant.id },
+      extra: {
+        actor: context.actor,
+        grantId: context.grant.id,
+        connector: context.clientName,
+      },
     },
   };
 };
@@ -201,4 +209,14 @@ export const grantIdFromAuthInfo = (
 ): string | null => {
   const grantId = authInfo?.extra?.grantId;
   return typeof grantId === "string" && grantId !== "" ? grantId : null;
+};
+
+/** The connected app's name. Every MCP caller is an app, so there is always one. */
+export const connectorFromAuthInfo = (
+  authInfo: AuthInfo | undefined,
+): string => {
+  const connector = authInfo?.extra?.connector;
+  return typeof connector === "string" && connector !== ""
+    ? connector
+    : "Unnamed MCP client";
 };

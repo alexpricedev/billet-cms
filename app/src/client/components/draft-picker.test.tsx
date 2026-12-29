@@ -16,6 +16,7 @@ const draft = (n: number, group: string): PendingDraft => ({
   state: { kind: "never" },
   group: { key: group, label: group },
   changes: [],
+  saved: { at: new Date(0), email: null, connector: null },
 });
 
 const all = <T extends HTMLElement>(selector: string) =>

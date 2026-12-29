@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.28.0
+
+**Drafts shows who last saved each draft: a person or an AI app.**
+
+- **Drafts.** Each draft shows a person's initials, or a sparkle and the name of
+  the connected app, with the time of the save. Review also names the account the
+  app is connected to, and the page that confirms publishing several drafts shows
+  the same marks.
+- **Older drafts.** The CMS used to record an app's saves only under the person
+  who connected it. Upgrading marks the ones its activity log can match to an app;
+  any it can't match show that person.
+
+Deploy the CMS to get it. It adds one column to `cms_revisions` when it starts.
+The plugin itself hasn't changed, so sites don't need to update it. No change to
+the contract version.
+
 ## 0.27.0
 
 **A Drafts page, and three editor screens that are easier to read.**

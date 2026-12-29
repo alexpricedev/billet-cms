@@ -61,6 +61,16 @@
   --banner-error-border: #f3c4c0;
   --banner-error-icon: #b91c1c;
 
+  /* People — the circle behind someone's initials. White text reads on each, in
+     both themes, so dark mode keeps them. */
+  --person-1: #1d4ed8;
+  --person-2: #0f766e;
+  --person-3: #a21caf;
+  --person-4: #6d28d9;
+  --person-5: #4d7c0f;
+  --person-6: #9d174d;
+  --person-text: #ffffff;
+
   /* Buttons */
   --button-primary-bg: #171717;
   --button-primary-fg: #ffffff;

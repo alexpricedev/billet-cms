@@ -308,6 +308,14 @@ A search or a filter swaps the tree for a flat list of what matched.
 `.badge` with `data-tone="success" | "warning" | "danger" | "neutral"`. Soft
 surface, hairline border, 11.5px medium. Pairs with text, never colour alone.
 
+### Who saved it
+
+A 28px mark, the name and the time, on each row of Drafts. A person is a circle
+with their initials on one of six `--person-n` colours, picked from their email.
+An AI app is a square in the primary button's colours with a sparkle, its own
+name, and "AI" before the time. The shape and the word carry the difference, so
+colour never has to. Company logos are not used.
+
 ### Alerts
 
 One `.flash` banner, with `data-tone="success" | "info" | "warning" | "error"`.

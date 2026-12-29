@@ -78,7 +78,8 @@
   cursor: pointer;
   display: grid;
   gap: var(--space-1) var(--space-3);
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* Fixed, so who saved each draft lines up down the list. */
+  grid-template-columns: minmax(0, 1fr) 184px 156px 68px;
   list-style: none;
   margin-left: var(--drafts-pick-width);
   min-height: 52px;
@@ -87,6 +88,11 @@
   &::-webkit-details-marker {
     display: none;
   }
+}
+
+.drafts-review > summary > .cms-slot-state,
+.drafts-toggle {
+  justify-self: end;
 }
 
 .drafts-what {
@@ -126,6 +132,109 @@
 .drafts-review[open] .drafts-when-closed,
 .drafts-review:not([open]) .drafts-when-open {
   display: none;
+}
+
+/* ---- Who saved it -------------------------------------------------------- */
+
+/* A person is round and an AI app is square, so the two differ without colour. */
+.saved-mark {
+  background: var(--surface-subtle);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  display: grid;
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  height: 28px;
+  line-height: 1;
+  place-items: center;
+  width: 28px;
+}
+
+.saved-mark-ai {
+  background: var(--button-primary-bg);
+  border-radius: var(--radius);
+  color: var(--button-primary-fg);
+}
+
+.saved-mark-1 {
+  background: var(--person-1);
+  color: var(--person-text);
+}
+
+.saved-mark-2 {
+  background: var(--person-2);
+  color: var(--person-text);
+}
+
+.saved-mark-3 {
+  background: var(--person-3);
+  color: var(--person-text);
+}
+
+.saved-mark-4 {
+  background: var(--person-4);
+  color: var(--person-text);
+}
+
+.saved-mark-5 {
+  background: var(--person-5);
+  color: var(--person-text);
+}
+
+.saved-mark-6 {
+  background: var(--person-6);
+  color: var(--person-text);
+}
+
+.saved-by {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.saved-by-words {
+  display: grid;
+  line-height: 1.35;
+  min-width: 0;
+}
+
+.saved-by-name {
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-by-when {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.saved-by-sentence {
+  align-items: center;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  display: flex;
+  font-size: 13px;
+  gap: 10px;
+  margin: 0 0 var(--space-4);
+  overflow-wrap: anywhere;
+  padding: 10px var(--space-3);
+
+  > span:last-child {
+    min-width: 0;
+  }
+
+  strong {
+    color: var(--text);
+    font-weight: 500;
+  }
 }
 
 /* ---- What changed ------------------------------------------------------- */
@@ -273,6 +382,18 @@
   gap: var(--space-2);
 }
 
+/* Beside the sidebar, the title needs the room more than a fourth column. */
+@media (width <= 1180px) {
+  .drafts-review > summary {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+
+    .saved-by {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+  }
+}
+
 /* ---- Narrow ------------------------------------------------------------- */
 
 @media (width <= 640px) {
@@ -281,13 +402,13 @@
 
     .cms-slot-state {
       grid-column: 1;
-      grid-row: 2;
+      grid-row: 3;
       justify-self: start;
     }
 
     .drafts-toggle {
       grid-column: 2;
-      grid-row: 1 / 3;
+      grid-row: 1;
     }
   }
 
