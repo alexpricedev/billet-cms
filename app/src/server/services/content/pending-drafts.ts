@@ -62,6 +62,15 @@ import {
 import { groupPages, listSections } from "./sections";
 import { getSlotById, listSlots } from "./slots";
 
+/** Who saved a draft's newest revision. */
+export interface DraftSave {
+  at: Date;
+  /** The person, or whoever connected the app; `null` once their account is gone. */
+  email: string | null;
+  /** The connected app it came through, or `null` when a person saved it. */
+  connector: string | null;
+}
+
 export interface PendingDraft {
   kind: RevisionTargetType;
   id: string;
@@ -76,6 +85,7 @@ export interface PendingDraft {
   /** The heading the draft is listed under. */
   group: { key: string; label: string };
   changes: DraftChange[];
+  saved: DraftSave;
 }
 
 type Content = Record<string, unknown>;
@@ -89,6 +99,29 @@ const readContents = async (
     SELECT id, content FROM cms_revisions WHERE id IN ${inList(ids)}
   `) as { id: string; content: Content }[];
   return new Map(rows.map((row) => [row.id, row.content]));
+};
+
+/** Who saved each revision named, by id. */
+const readSaves = async (
+  ids: readonly string[],
+): Promise<Map<string, DraftSave>> => {
+  const rows = (await db`
+    SELECT r.id, r.created_at, r.connector, i.email
+    FROM cms_revisions r
+    LEFT JOIN cms_identities i ON i.id = r.created_by
+    WHERE r.id IN ${inList(ids)}
+  `) as {
+    id: string;
+    created_at: Date;
+    connector: string | null;
+    email: string | null;
+  }[];
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { at: row.created_at, email: row.email, connector: row.connector },
+    ]),
+  );
 };
 
 /** Social images in words, by id: "Meadow at sunrise (1200 × 630)". */
@@ -196,24 +229,32 @@ export const listPendingDrafts = async (): Promise<PendingDraft[]> => {
   const menuTargets = ofKind("menu");
   const recordTargets = ofKind("record");
 
-  const [contents, pages, pageTypeRows, blockTypeRows] = await Promise.all([
-    readContents([
-      ...new Set(
-        targets.flatMap((target) =>
-          [target.latestRevisionId, target.publishedRevisionId].filter(
-            (id): id is string => id !== null,
+  const [contents, saves, pages, pageTypeRows, blockTypeRows] =
+    await Promise.all([
+      readContents([
+        ...new Set(
+          targets.flatMap((target) =>
+            [target.latestRevisionId, target.publishedRevisionId].filter(
+              (id): id is string => id !== null,
+            ),
           ),
         ),
-      ),
-    ]),
-    listPages(),
-    listPageTypes(),
-    listBlockTypes(),
-  ]);
+      ]),
+      readSaves(targets.map((target) => target.latestRevisionId)),
+      listPages(),
+      listPageTypes(),
+      listBlockTypes(),
+    ]);
   const pageTypes = new Map(pageTypeRows.map((type) => [type.name, type]));
   const blockTypes = new Map(blockTypeRows.map((type) => [type.name, type]));
   const draftOf = (target: PendingTarget): Content =>
     contents.get(target.latestRevisionId) ?? {};
+  const savedOf = (target: PendingTarget): DraftSave =>
+    saves.get(target.latestRevisionId) ?? {
+      at: target.since,
+      email: null,
+      connector: null,
+    };
   const liveOf = (target: PendingTarget): Content | null =>
     target.publishedRevisionId === null
       ? null
@@ -245,6 +286,7 @@ export const listPendingDrafts = async (): Promise<PendingDraft[]> => {
       address,
       movesFrom: address === page.url ? null : page.url,
       state: stateOf(target),
+      saved: savedOf(target),
       group,
       // The page row holds what is live, so it is the live side as it stands.
       changes: pageChanges(
@@ -290,6 +332,7 @@ export const listPendingDrafts = async (): Promise<PendingDraft[]> => {
         address: slot.name,
         movesFrom: null,
         state: stateOf(target),
+        saved: savedOf(target),
         group: { key: "slots", label: "Shared content" },
         changes: live
           ? changed
@@ -328,6 +371,7 @@ export const listPendingDrafts = async (): Promise<PendingDraft[]> => {
         address: menu.name,
         movesFrom: null,
         state: stateOf(target),
+        saved: savedOf(target),
         group: { key: "menus", label: "Menus" },
         changes: [
           ...(live
@@ -367,6 +411,7 @@ export const listPendingDrafts = async (): Promise<PendingDraft[]> => {
           address: collection.name,
           movesFrom: null,
           state: stateOf(target),
+          saved: savedOf(target),
           group: {
             key: `collection:${collection.name}`,
             label: `Collections: ${collection.label}`,

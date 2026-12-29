@@ -1,6 +1,7 @@
 import type { DraftPicker } from "@client/components/draft-picker";
 import { bindings } from "@shared/attributes";
 import { ListTools } from "../../components/cms/list-tools";
+import { SavedBy, SavedBySentence } from "../../components/cms/saved-by";
 import { StateBadge } from "../../components/cms/state-badge";
 import { CsrfField } from "../../components/csrf-field";
 import { Flash, type FlashTone } from "../../components/flash";
@@ -201,6 +202,7 @@ const Row = ({
               )}
             </span>
           </span>
+          <SavedBy save={draft.saved} />
           <Badge draft={draft} />
           <span className="drafts-toggle btn btn-secondary">
             <span className="drafts-when-closed">Review</span>
@@ -208,6 +210,7 @@ const Row = ({
           </span>
         </summary>
         <div className="drafts-panel">
+          <SavedBySentence save={draft.saved} />
           <Changes draft={draft} />
           <div className="drafts-actions">
             {/* Only a page has a place on the site to be previewed at. */}
@@ -485,6 +488,7 @@ export const DraftsConfirm = ({
             <input type="hidden" name="draft" value={ref} />
             <span className="drafts-title">{draft.title}</span>
             <code>{draft.address}</code>
+            <SavedBy save={draft.saved} />
             {draft.movesFrom && (
               <span className="drafts-move">
                 The old address {draft.movesFrom} will redirect here.

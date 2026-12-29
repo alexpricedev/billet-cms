@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import type { SQL } from "bun";
 import { jsonbValue } from "../../utils/sql";
 import { db } from "../database";
+import { currentConnector } from "./save-source";
 
 export type RevisionTargetType = "page" | "slot" | "record" | "menu";
 
@@ -90,14 +91,15 @@ export const createRevision = async (
   sql: SQL = db,
 ): Promise<RevisionRecord> => {
   const rows = (await sql`
-    INSERT INTO cms_revisions (id, target_type, target_id, content, created_by, restored_from)
+    INSERT INTO cms_revisions (id, target_type, target_id, content, created_by, restored_from, connector)
     VALUES (
       ${randomUUID()},
       ${input.targetType},
       ${input.targetId},
       ${jsonbValue(input.content)},
       ${input.createdBy},
-      ${input.restoredFrom ?? null}
+      ${input.restoredFrom ?? null},
+      ${currentConnector()}
     )
     RETURNING id, target_type, target_id, content, created_by, created_at
   `) as RevisionRow[];

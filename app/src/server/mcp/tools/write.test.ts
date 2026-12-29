@@ -35,7 +35,7 @@ const authInfo: AuthInfo = {
   token: "test",
   clientId: "dev",
   scopes: ["content"],
-  extra: { actor, grantId: "test-grant" },
+  extra: { actor, grantId: "test-grant", connector: "Claude" },
 };
 
 const hero = block(
@@ -105,6 +105,26 @@ describe("save_page", () => {
   afterAll(async () => {
     await connection.end();
     mock.restore();
+  });
+
+  test("marks the revision with the connected app's name", async () => {
+    const created = await createPage({
+      pageType: "landing",
+      url: "/about",
+      title: "About us",
+    });
+    if (!created.ok) throw new Error("create failed");
+    const { result } = await callTool("save_page", {
+      id: created.page.id,
+      baseRevisionId: null,
+      blocks: [{ type: "hero", heading: "Hi" }],
+    });
+    expect(result?.isError).not.toBe(true);
+
+    const rows = (await db`
+      SELECT connector FROM cms_revisions WHERE target_id = ${created.page.id}
+    `) as { connector: string | null }[];
+    expect(rows.at(-1)).toEqual({ connector: "Claude" });
   });
 
   // `cms_pages.url` going back in as the default would read as "revert the

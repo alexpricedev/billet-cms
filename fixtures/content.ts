@@ -56,6 +56,8 @@ export interface FixtureRevision {
   targetId: string;
   content: Record<string, unknown>;
   createdBy: string;
+  /** The connected app that saved it; left out when a person did. */
+  connector?: string;
   createdAt: string;
 }
 
@@ -80,6 +82,7 @@ export const REVISIONS: readonly FixtureRevision[] = [
       photo: photo("harbour"),
     },
     createdBy: persona("leo"),
+    connector: "Claude",
     createdAt: "2026-01-12T16:30:00.000Z",
   },
   // footer.cta: published.

@@ -294,6 +294,11 @@ repo. This file is only the invariants.
   no longer declares (for a page, its type), isn't waiting. The count is read on every signed-in
   request, so keep that query to index lookups. An unpublished record has no
   published revision either, so it can't be told from one that was never live.
+- **A save says which app made it.** `cms_revisions.connector` is the connected
+  app's name, or `NULL` when a person saved in the CMS; `created_by` is the person
+  either way. `mcpHandler` names the app once (`savingThrough` in
+  `services/content/save-source.ts`) and `createRevision` reads it, so every
+  revision must be written through `createRevision`.
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

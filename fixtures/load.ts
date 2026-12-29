@@ -220,10 +220,11 @@ export const loadFixtures = async (options: LoadOptions): Promise<void> => {
   for (const revision of [...REVISIONS, ...RECORD_REVISIONS]) {
     await sql`
       INSERT INTO cms_revisions
-        (id, target_type, target_id, content, created_by, created_at)
+        (id, target_type, target_id, content, created_by, connector, created_at)
       VALUES (
         ${revision.id}, ${revision.targetType}, ${revision.targetId},
-        ${revision.content}, ${revision.createdBy}, ${revision.createdAt}
+        ${revision.content}, ${revision.createdBy},
+        ${revision.connector ?? null}, ${revision.createdAt}
       )
     `;
   }

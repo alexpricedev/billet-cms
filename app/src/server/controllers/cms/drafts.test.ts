@@ -43,6 +43,7 @@ import {
   savePage as savePageDraft,
   saveRecordDraft,
   saveSlotDraft,
+  savingThrough,
   unpublishRecord,
 } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
@@ -218,6 +219,45 @@ describe("the Drafts page", () => {
     expect(html).toContain("Never published");
     // The sidebar's number.
     expect(html).toContain('<span class="nav-count">4</span>');
+  });
+
+  test("says whether a person or a connected app saved each draft last", async () => {
+    const byApp = await addPage("/app", "Saved by an app", false);
+    await savingThrough("Claude Code (northwind)", () => savePage(byApp));
+    const byPerson = await addPage("/person", "Saved by a person", false);
+    await savingThrough("Claude", () => savePage(byPerson));
+    await savePage(byPerson);
+    const gone = await addPage("/gone", "Saved by nobody", false);
+    await db`
+      UPDATE cms_revisions SET created_by = NULL WHERE target_id = ${gone}
+    `;
+
+    const saved = new Map(
+      (await listPendingDrafts()).map((draft) => [draft.id, draft.saved]),
+    );
+    expect(saved.get(byApp)).toMatchObject({
+      email: "leo@example.com",
+      connector: "Claude Code (northwind)",
+    });
+    expect(saved.get(byPerson)).toMatchObject({
+      email: "leo@example.com",
+      connector: null,
+    });
+
+    const html = await (await get()).text();
+    const row = (id: string) =>
+      html.split(`id="draft-${id}"`)[1].split("</li>")[0];
+    expect(row(byApp)).toContain("saved-mark-ai");
+    expect(row(byApp)).toContain(">Claude Code (northwind)</span>");
+    expect(row(byApp)).toContain("AI · ");
+    expect(row(byApp)).toContain("connected by leo@example.com");
+    expect(row(byPerson)).toContain(">Leo</span>");
+    expect(row(byPerson)).not.toContain("saved-mark-ai");
+    expect(row(byPerson)).not.toContain("AI · ");
+    expect(row(gone)).toContain(">Unknown</span>");
+
+    const confirm = await post("confirm", [await ref("page", byApp)]);
+    expect(await confirm.text()).toContain(">Claude Code (northwind)</span>");
   });
 
   test("lists a page whose only change is its address, and publishes the move", async () => {
