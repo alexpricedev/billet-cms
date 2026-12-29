@@ -113,14 +113,6 @@ const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
     (item) => !item.screen || screens?.[item.screen] !== false,
   );
 
-/**
- * Where `/cms` lands: the first item the sidebar shows, so a site with no page
- * types opens on its collections rather than an empty Pages screen. Drafts
- * comes first in the sidebar but is not where work starts, so it is passed over.
- */
-export const firstScreenPath = (screens: DeclaredScreens): string =>
-  [...shownItems(screens), EXPORT_ITEM][0].href;
-
 /** One link in the Site group, already resolved against the site's address. */
 interface SiteLink {
   href: string;

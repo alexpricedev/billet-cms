@@ -612,14 +612,14 @@ describe("browser smoke", () => {
     await clickThrough("form button.login-submit");
 
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    // /cms opens Pages; the slots are a nav item away, on Shared content.
+    // /cms opens Drafts; the slots are a nav item away, on Shared content.
     expect(signedIn).toContain("Shared content");
     expect(signedIn).not.toContain("Site-wide");
 
     // `view.url` can lag a form POST redirect in Bun.WebView, so read the live
     // document location instead.
     const url = await view.evaluate<string>("location.href");
-    expect(url.startsWith(`${CMS_BASE}/cms`)).toBe(true);
+    expect(url).toBe(`${CMS_BASE}/cms/drafts`);
 
     await goto(`${CMS_BASE}/cms/slots`);
     const shared = await until(bodyText, (text) => text.includes("Hero"));
@@ -1325,7 +1325,7 @@ describe("browser smoke", () => {
 
     await clickThrough("form button.login-submit");
     const signedIn = await until(bodyText, (text) => text.includes("Sign out"));
-    // /cms opens Pages, with Shared content beside it in the nav.
+    // /cms opens Drafts, with Shared content beside it in the nav.
     expect(signedIn).toContain("Shared content");
 
     // `view.url` can lag the form POST above, so read the live document.

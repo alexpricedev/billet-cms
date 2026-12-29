@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.29.0
+
+**The CMS opens on Drafts.**
+
+- **Signing in** lands on Drafts, and so does any link to the CMS itself. It used
+  to land on Pages, or the first screen a site without pages had.
+- **On a phone,** Review sits at the bottom of each draft, so the title and URL
+  get the full width.
+
+Deploy the CMS to get it. No migration. The plugin itself hasn't changed, so
+sites don't need to update it. No change to the contract version.
+
 ## 0.28.0
 
 **Drafts shows who last saved each draft: a person or an AI app.**

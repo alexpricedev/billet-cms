@@ -400,6 +400,11 @@
   .drafts-review > summary {
     grid-template-columns: minmax(0, 1fr) auto;
 
+    /* The title and address take the full width; Review closes the row. */
+    .drafts-what {
+      grid-column: 1 / -1;
+    }
+
     .cms-slot-state {
       grid-column: 1;
       grid-row: 3;
@@ -408,7 +413,7 @@
 
     .drafts-toggle {
       grid-column: 2;
-      grid-row: 1;
+      grid-row: 3;
     }
   }
 
@@ -438,5 +443,14 @@
 
   .drafts-refusal {
     margin-left: var(--space-3);
+  }
+}
+
+/* Too narrow for the status and Review side by side. */
+@media (width <= 360px) {
+  .drafts-review > summary .drafts-toggle {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    justify-self: stretch;
   }
 }
