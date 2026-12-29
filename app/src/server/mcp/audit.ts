@@ -10,7 +10,10 @@
  * The response is cloned rather than consumed, so a streaming answer still
  * reaches the client exactly as the SDK produced it.
  */
-import type { AuthInfo } from "@modelcontextprotocol/server";
+import {
+  type AuthInfo,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import { recordAudit } from "../services/audit";
 import { log } from "../services/logger";
 import { actorFromAuthInfo, grantIdFromAuthInfo } from "./auth";
@@ -19,6 +22,8 @@ export interface ToolCall {
   name: string;
   arguments: Record<string, unknown>;
   id: string | number | null;
+  /** The request names its protocol version, as revision 2026-07-28 does. */
+  versioned: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -42,6 +47,8 @@ export const parseToolCall = (body: unknown): ToolCall | null => {
     name: params.name,
     arguments: isRecord(params.arguments) ? params.arguments : {},
     id,
+    versioned:
+      isRecord(params._meta) && PROTOCOL_VERSION_META_KEY in params._meta,
   };
 };
 
@@ -67,6 +74,8 @@ const TARGET_KEYS = [
   "fileId",
   "filename",
   "force",
+  "publishedRevisionId",
+  "confirm",
 ] as const;
 
 /**
@@ -77,6 +86,7 @@ const TARGET_KEYS = [
  * nor has `upload_media`'s or `upload_file`'s base64 `data`. Its `filename`
  * is kept, so the row says which file a script sent, and `delete_file`'s
  * `force`, so it says whether a delete went over the content linking to it.
+ * `confirm` tells an unpublish from a look at what one would affect.
  */
 export const targetOf = (
   args: Record<string, unknown>,

@@ -69,8 +69,11 @@ const isUniqueViolation = (error: unknown): boolean => {
  *
  * A live grant is reused so reconnecting the same client does not litter the
  * Connected apps page; a revoked one is left as history and a fresh grant is
- * created. The partial unique index on `(client_id, identity_id) WHERE
- * revoked_at IS NULL` is the backstop for two approvals racing.
+ * created. A live grant with another scope is revoked rather than changed: the
+ * tokens it issued were approved for that scope, and must neither gain access
+ * from this approval nor keep more than it gives. The partial unique index on
+ * `(client_id, identity_id) WHERE revoked_at IS NULL` is the backstop for two
+ * approvals racing.
  */
 export const createOrReuseGrant = async (
   input: { clientId: string; identityId: string; scope?: string },
@@ -89,7 +92,8 @@ export const createOrReuseGrant = async (
   };
 
   const existing = await find();
-  if (existing) return toGrant(existing);
+  if (existing?.scope === scope) return toGrant(existing);
+  if (existing) await endGrant(existing.id, sql);
 
   try {
     const rows = (await sql`
@@ -101,7 +105,7 @@ export const createOrReuseGrant = async (
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const raced = await find();
-    if (!raced) throw error;
+    if (raced?.scope !== scope) throw error;
     return toGrant(raced);
   }
 };
@@ -118,23 +122,29 @@ export const getGrantById = async (
   return rows.length > 0 ? toGrant(rows[0]) : null;
 };
 
-/** Revoke a grant. Every token it issued stops verifying immediately. */
-export const revokeGrant = async (
-  grantId: string,
-  actorId: string | null,
-): Promise<boolean> => {
-  const rows = await db`
+/** Mark a grant and its tokens as finished. False when there is no such grant. */
+const endGrant = async (grantId: string, sql: SQL): Promise<boolean> => {
+  const rows = await sql`
     UPDATE cms_mcp_grants
     SET revoked_at = COALESCE(revoked_at, CURRENT_TIMESTAMP)
     WHERE id = ${grantId}
     RETURNING id
   `;
   if (rows.length === 0) return false;
-  await db`
+  await sql`
     UPDATE cms_mcp_tokens
     SET rotated_at = COALESCE(rotated_at, CURRENT_TIMESTAMP)
     WHERE grant_id = ${grantId}
   `;
+  return true;
+};
+
+/** Revoke a grant. Every token it issued stops verifying immediately. */
+export const revokeGrant = async (
+  grantId: string,
+  actorId: string | null,
+): Promise<boolean> => {
+  if (!(await endGrant(grantId, db))) return false;
   await recordAudit({
     action: "mcp_grant.revoked",
     actorId,
@@ -557,6 +567,35 @@ export const listGrants = async (): Promise<McpGrantSummary[]> => {
     lastUsedAt: row.last_used_at,
     revokedAt: row.revoked_at,
   }));
+};
+
+/** What a person has already given an app they are being asked about again. */
+export interface ExistingAccess {
+  /** This client's own live grant, which the approval reuses or replaces. */
+  scope: string | null;
+  /**
+   * Whether another live connection has the same name. An app that registers
+   * again is a new client, so approving it leaves the old connection working.
+   */
+  sameName: boolean;
+}
+
+export const getExistingAccess = async (
+  client: { clientId: string; clientName: string },
+  identityId: string,
+): Promise<ExistingAccess> => {
+  const rows = (await db`
+    SELECT g.client_id, g.scope
+    FROM cms_mcp_grants g
+    JOIN cms_mcp_clients c ON c.client_id = g.client_id
+    WHERE g.identity_id = ${identityId} AND g.revoked_at IS NULL
+      AND (g.client_id = ${client.clientId} OR c.client_name = ${client.clientName})
+  `) as { client_id: string; scope: string }[];
+  const own = rows.find((row) => row.client_id === client.clientId);
+  return {
+    scope: own?.scope ?? null,
+    sameName: rows.some((row) => row.client_id !== client.clientId),
+  };
 };
 
 /** Delete credentials nothing can use any more. Never touches live grants. */

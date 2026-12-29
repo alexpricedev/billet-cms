@@ -117,7 +117,7 @@ describe("The Pages front door", () => {
       "Footer",
     ]);
     expect(html).toContain(`href="/cms/slots/${footerId}"`);
-    expect(html).toContain("Never published");
+    expect(html).toContain("Not published");
     expect(html).not.toContain("Banner");
   });
 

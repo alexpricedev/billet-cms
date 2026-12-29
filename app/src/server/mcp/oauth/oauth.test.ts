@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { isAllowedRedirectUri, splitClientName } from "./clients";
-import { MCP_SCOPE, parseScope } from "./config";
+import { MCP_DRAFT_SCOPE, MCP_SCOPE, parseScope } from "./config";
 import {
   authorizationServerMetadata,
   protectedResourceMetadata,
@@ -85,11 +85,15 @@ describe("PKCE", () => {
 });
 
 describe("scopes", () => {
-  test("defaults to the one scope and refuses anything else", () => {
+  test("defaults to full access and refuses an unknown scope", () => {
     expect(parseScope(null)).toBe(MCP_SCOPE);
     expect(parseScope("")).toBe(MCP_SCOPE);
     expect(parseScope("content")).toBe(MCP_SCOPE);
     expect(parseScope("content content")).toBe(MCP_SCOPE);
+    expect(parseScope("content:draft")).toBe(MCP_DRAFT_SCOPE);
+    // Asking for both is asking for the wider one.
+    expect(parseScope("content:draft content")).toBe(MCP_SCOPE);
+    expect(parseScope("content:draft openid")).toBeNull();
     expect(parseScope("openid")).toBeNull();
     expect(parseScope("content openid")).toBeNull();
   });
@@ -104,7 +108,7 @@ describe("discovery documents", () => {
       expect(protectedResourceMetadata()).toEqual({
         resource: "https://cms.example.com/mcp",
         authorization_servers: ["https://cms.example.com"],
-        scopes_supported: ["content"],
+        scopes_supported: ["content", "content:draft"],
         bearer_methods_supported: ["header"],
       });
 

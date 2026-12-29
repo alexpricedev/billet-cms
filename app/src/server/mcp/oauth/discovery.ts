@@ -9,12 +9,12 @@
  * mix-up, so the authorize endpoint must actually return `iss` on every
  * response, including errors.
  */
-import { MCP_SCOPE, mcpEndpoint, mcpIssuer, mcpResource } from "./config";
+import { MCP_SCOPES, mcpEndpoint, mcpIssuer, mcpResource } from "./config";
 
 export const protectedResourceMetadata = () => ({
   resource: mcpResource(),
   authorization_servers: [mcpIssuer()],
-  scopes_supported: [MCP_SCOPE],
+  scopes_supported: [...MCP_SCOPES],
   bearer_methods_supported: ["header"],
 });
 
@@ -27,6 +27,6 @@ export const authorizationServerMetadata = () => ({
   grant_types_supported: ["authorization_code", "refresh_token"],
   code_challenge_methods_supported: ["S256"],
   token_endpoint_auth_methods_supported: ["none"],
-  scopes_supported: [MCP_SCOPE],
+  scopes_supported: [...MCP_SCOPES],
   authorization_response_iss_parameter_supported: true,
 });

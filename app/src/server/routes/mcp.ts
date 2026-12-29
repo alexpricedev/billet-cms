@@ -15,7 +15,12 @@ import type { BunRequest } from "bun";
 import { authorize } from "../controllers/mcp/authorize";
 import { token } from "../controllers/mcp/token";
 import { mcpHandler } from "../mcp";
-import { auditToolCall, parseToolCall, readRpcBody } from "../mcp/audit";
+import {
+  auditToolCall,
+  parseToolCall,
+  readRpcBody,
+  type ToolCall,
+} from "../mcp/audit";
 import { authenticateMcpRequest, grantIdFromAuthInfo } from "../mcp/auth";
 import { isMcpEnabled } from "../mcp/config";
 import { registerClient } from "../mcp/oauth/clients";
@@ -23,6 +28,8 @@ import {
   authorizationServerMetadata,
   protectedResourceMetadata,
 } from "../mcp/oauth/discovery";
+import { errorResult } from "../mcp/results";
+import { canUseTool, outOfScopeMessage } from "../mcp/scopes";
 import { rateLimit, rateLimitByKey } from "../middleware/rate-limit";
 import { log } from "../services/logger";
 import { createRouteHandler } from "../utils/route-handler";
@@ -104,6 +111,8 @@ const WRITE_TOOLS = new Set([
   "publish_page",
   "save_record",
   "publish_record",
+  "unpublish_page",
+  "unpublish_record",
   "discard_draft",
   "save_tag",
   "delete_tag",
@@ -146,6 +155,24 @@ const rateLimited = (
   );
 };
 
+/**
+ * A call the connection's scope doesn't cover, answered as a tool error so the
+ * model reads why. `mcp/index.ts` disables the same tools behind this.
+ */
+const outOfScope = (call: ToolCall): Response =>
+  Response.json(
+    {
+      jsonrpc: "2.0",
+      id: call.id,
+      result: {
+        // Required of every result since 2026-07-28, and unknown before it.
+        ...(call.versioned ? { resultType: "complete" } : {}),
+        ...errorResult(outOfScopeMessage(call.name), { reason: "scope" }),
+      },
+    },
+    { headers: JSON_HEADERS },
+  );
+
 export const handleMcp = async (req: BunRequest): Promise<Response> => {
   if (!isMcpEnabled()) return disabled();
 
@@ -174,6 +201,12 @@ export const handleMcp = async (req: BunRequest): Promise<Response> => {
         60_000,
       );
       if (writeLimited) return rateLimited(writeLimited, call.id);
+    }
+
+    if (!canUseTool(auth.authInfo.scopes, call.name)) {
+      const refusal = outOfScope(call);
+      await auditToolCall(call, auth.authInfo, refusal);
+      return refusal;
     }
   }
 

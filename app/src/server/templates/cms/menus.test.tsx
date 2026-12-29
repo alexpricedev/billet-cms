@@ -93,7 +93,7 @@ describe("MenusList", () => {
     expect(html).toContain('href="/cms/menus/m2"');
     expect(html).toContain("<code>footer</code>");
     expect(html).toContain("cms-slot-state-live");
-    expect(html).toContain("Never published");
+    expect(html).toContain("Not published");
   });
 
   test("says the site declares none when there are no menus", () => {

@@ -31,7 +31,12 @@ import {
   normaliseBlockContent,
   type RevisionConflict,
 } from "./drafts";
-import { bumpContentVersion, readContentVersion } from "./publishing";
+import {
+  bumpContentVersion,
+  clearPublished,
+  readContentVersion,
+  type UnpublishResult,
+} from "./publishing";
 import { type RecordOptions, TAG_OPTIONS_KEY } from "./record-options";
 import { refCollections, refIssues } from "./refs";
 import {
@@ -685,24 +690,39 @@ export const discardRecordDraft = (input: {
 /**
  * Take a record off the site. Its drafts stay, so publishing again puts the
  * newest one back; every ref to it drops out of the site's pages meanwhile.
- * Returns false when it was not published.
  */
-export const unpublishRecord = async (
-  collection: CollectionRecord,
+export const unpublishRecord = (
   recordId: string,
-): Promise<boolean> =>
-  await db.begin(async (tx) => {
-    const rows = await tx`
-      UPDATE cms_records
-      SET published_revision_id = NULL, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ${recordId} AND collection = ${collection.name}
-        AND published_revision_id IS NOT NULL
-      RETURNING id
-    `;
-    if (rows.length === 0) return false;
-    await bumpContentVersion(tx);
-    return true;
-  });
+  expectedRevisionId?: string,
+): Promise<UnpublishResult> =>
+  clearPublished("cms_records", recordId, expectedRevisionId);
+
+/**
+ * Why a record's live revision could not be published again as it is: a deploy
+ * changed the collection since it went live. Empty when it could.
+ */
+export const recordRepublishIssues = async (
+  collection: CollectionRecord,
+  record: Pick<RecordSummary, "publishedRevisionId">,
+): Promise<FieldIssue[]> => {
+  if (collection.removedAt) {
+    return [
+      {
+        path: "(collection)",
+        message: `The site no longer declares "${collection.name}".`,
+      },
+    ];
+  }
+  const live = record.publishedRevisionId
+    ? await getRevisionById(record.publishedRevisionId)
+    : null;
+  return live
+    ? blockContentIssues(collection, live.content, {
+        allowAdditionalFields: true,
+        skipLinkText: true,
+      })
+    : [];
+};
 
 /**
  * Delete a record and every revision it had.

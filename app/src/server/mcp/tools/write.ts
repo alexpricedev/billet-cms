@@ -168,6 +168,7 @@ const written = (
 export const registerWriteTools = (
   server: McpServer,
   actor: McpActor | null,
+  { draftsOnly }: { draftsOnly: boolean },
 ): void => {
   const actorId = actor?.id ?? null;
 
@@ -457,6 +458,7 @@ export const registerWriteTools = (
           url,
           title,
           seoDescription: seoDescription ?? null,
+          draftsOnly,
         });
         if (!result.ok) {
           return issuesResult(
@@ -671,14 +673,16 @@ export const registerWriteTools = (
           });
         }
 
+        // The saved draft address is what the editor shows, and passing the
+        // live one back would read as "revert the move" and clear it.
+        const nextUrl = settings?.url ?? page.draftUrl ?? page.url;
+
         const result = await savePage({
           pageId: page.id,
           page,
           settings: {
             pageType: settings?.pageType ?? page.pageType,
-            // The saved draft address is what the editor shows, and passing the
-            // live one back would read as "revert the move" and clear it.
-            url: settings?.url ?? page.draftUrl ?? page.url,
+            url: nextUrl,
             title: settings?.title ?? page.title,
             seoDescription:
               settings?.seoDescription !== undefined
@@ -693,6 +697,7 @@ export const registerWriteTools = (
           baseRevisionId,
           removedBlockIndexes,
           actorId,
+          draftsOnly,
         });
 
         if (result.ok) {
