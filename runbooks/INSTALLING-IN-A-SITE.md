@@ -845,6 +845,39 @@ After the first deploy of both sides:
 - Preview from the CMS shows the draft on the real page with the banner, and
   publishing shows within a few seconds.
 
+## Moving the site to its own domain
+
+A site often launches on a temporary address (a Railway one, say) and moves to
+its own domain later. When media is served from the site's domain, its address
+moves too. The CMS updates the media already uploaded when it starts, so there is
+no data to change by hand. In this order:
+
+1. Point the new domain at the site, and check that a media address works on it:
+   take an image's address from the live site and swap in the new domain.
+2. Set `MEDIA_PUBLIC_BASE_URL` to the new address on **both** the CMS and the
+   site, and `SITE_APP_URL` on the CMS.
+3. Restart the CMS, then deploy the site. As the CMS starts, it moves every saved
+   image size and PDF to the new address, and the site follows within a few
+   seconds. The CMS's log says how many it moved. In this order, visitors on the
+   new domain never meet an image the site's own `img-src` blocks.
+4. Open **Media** in the CMS. The images should show, with no warning about
+   images that can't be shown.
+5. Keep the old address working for as long as you can. Search engines, emails
+   and other sites may still link to media there. If someone pasted a full
+   media address into a link by hand, that link keeps the old address too: pick
+   the file or image in the CMS instead.
+
+Nothing needs republishing, because pages refer to images and files by id. A
+restart with the same address changes nothing. If the address was wrong, correct
+it and restart: the CMS moves everything again.
+
+The CMS moves only media it finds in its own bucket. Rows from `cms:pull`, or in a
+copied database, keep the address they came with. If media is on a bucket's own
+domain or a CDN, its address doesn't change with the site's and there is nothing
+to do. Don't add the old domain to `img-src`: it hides media that wasn't moved.
+
+This needs the CMS on 0.31.0 or later. The site's package can be older.
+
 ## Pulling content into local or preview
 
 An admin creates an export token in the CMS (**Export**). Then, in the local

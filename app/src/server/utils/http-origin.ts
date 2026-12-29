@@ -3,7 +3,7 @@
 // Three configured URLs are held to this one rule so they cannot drift: the
 // origin a preview link opens (`SITE_APP_URL`, in `services/content/preview.ts`),
 // the bucket origin the CSP adds to `img-src` (`MEDIA_PUBLIC_BASE_URL`, in
-// `utils/security-headers.ts`), and the public URL uploads are stored under
+// `utils/image-sources.ts`), and the public URL uploads are stored under
 // (`MEDIA_PUBLIC_BASE_URL` again, in `services/media/storage.ts`).
 //
 // `new URL` alone is not enough. It parses `ftp://bucket.example` happily and

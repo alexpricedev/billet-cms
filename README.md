@@ -88,6 +88,9 @@ in the image, `APP_URL` and `SITE_APP_URL` must be `https://`.
   `S3_SECRET_ACCESS_KEY` and `MEDIA_PUBLIC_BASE_URL` (plus `S3_REGION` /
   `S3_ENDPOINT` when the provider needs them). Uploads are refused, with a
   message, until they are set.
+- When the site moves to its own domain, change `MEDIA_PUBLIC_BASE_URL` and
+  restart the CMS: it moves the media already uploaded to the new address. See
+  [Moving the site to its own domain](runbooks/INSTALLING-IN-A-SITE.md#moving-the-site-to-its-own-domain).
 
 ## Installing the plugin in a site
 

@@ -3,7 +3,7 @@ import { log } from "../services/logger";
 import { indexingAllowed, SITE_NAME } from "../services/seo";
 import { withCompression } from "./compression";
 import { render500 } from "./errors";
-import { httpOrigin } from "./http-origin";
+import { mediaImageOrigin } from "./image-sources";
 import { maintenanceResponse } from "./maintenance";
 
 // Single source of truth for the security headers sent on every response —
@@ -13,15 +13,6 @@ import { maintenanceResponse } from "./maintenance";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-// The image source the media bucket adds to `img-src`, when one is configured.
-// It is read per request rather than fixed at module load because the CMS tests
-// set `MEDIA_PUBLIC_BASE_URL` on the process rather than in a .env file. The
-// url is held to the shared http(s)-origin rule (`./http-origin`), so a bare
-// host, a relative path or a non-http scheme contributes nothing rather than
-// breaking the header.
-const mediaImgOrigin = (): string | null =>
-  httpOrigin(process.env.MEDIA_PUBLIC_BASE_URL);
-
 // Content Security Policy. Enforcing and host-allowlist based: `script-src` is
 // `'self'` alone. The page's one inline script is the JSON-LD block, a
 // `type="application/ld+json"` data block the browser never executes and CSP
@@ -30,7 +21,7 @@ const mediaImgOrigin = (): string | null =>
 // also buys frame-ancestors (clickjacking), object-src/base-uri lockdown, a
 // tight source allowlist, and upgrade-insecure-requests.
 export const contentSecurityPolicy = (): string => {
-  const mediaOrigin = mediaImgOrigin();
+  const mediaOrigin = mediaImageOrigin();
   return [
     "default-src 'self'",
     "base-uri 'none'",

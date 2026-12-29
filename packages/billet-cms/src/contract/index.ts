@@ -227,7 +227,9 @@ export interface FocalPoint {
  *
  * `key` is the object key the CMS deletes; `url` is the public URL `<CmsImage>`
  * renders. Both are stored rather than derived so the site needs no bucket
- * configuration and an export carries working URLs.
+ * configuration and an export carries working URLs. The CMS rebuilds the URLs
+ * from the keys when its public media address changes, so read them from the
+ * row and never keep a copy.
  */
 export interface MediaVariant {
   width: number;

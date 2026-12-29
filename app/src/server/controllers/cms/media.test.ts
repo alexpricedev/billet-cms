@@ -7,6 +7,7 @@ import { seedBlockType, seedSlot } from "../../test-utils/content";
 import { testDatabase } from "../../test-utils/database";
 import { cleanupTestData, seedIdentity } from "../../test-utils/helpers";
 import { makeJpeg, svgBytes } from "../../test-utils/images";
+import { withSecurityHeaders } from "../../utils/security-headers";
 import { jsonbValue } from "../../utils/sql";
 
 const connection = testDatabase();
@@ -26,6 +27,7 @@ import {
   MEDIA_PICKER_LIMIT,
   type MediaRecord,
   setMediaStorageForTest,
+  updateMediaAddresses,
   updateMediaFocalPoint,
 } from "../../services/media";
 import { createAuthenticatedSession } from "../../services/sessions";
@@ -95,6 +97,68 @@ describe("Media controller", () => {
     if (!result.ok) throw new Error("seed upload failed");
     return result.media;
   };
+
+  // The whole of a site's move to its own domain, as an editor meets it: the
+  // preview has to load under the policy the same page is sent with.
+  test("an image uploaded on one domain previews after a move to another", async () => {
+    const OLD = "https://site.up.railway.app";
+    const LIVE = "https://www.example.com";
+    const before = createMemoryStorage({ publicBaseUrl: `${OLD}/cms-media` });
+    const after = createMemoryStorage({ publicBaseUrl: `${LIVE}/cms-media` });
+    const previous = process.env.MEDIA_PUBLIC_BASE_URL;
+    const show = async (path: string, id?: string) => {
+      const req = createBunRequest(
+        `${ORIGIN}${path}`,
+        { headers: { cookie: `cms_session=${sessionId}` } },
+        id ? { id } : {},
+      );
+      const res = withSecurityHeaders(
+        await (id ? media.form(req) : media.index(req)),
+      );
+      const policy = res.headers.get("Content-Security-Policy") ?? "";
+      const html = await res.text();
+      const src = /<img[^>]*src="(https:[^"]+)"/.exec(html)?.[1] ?? "";
+      const allowed = /img-src ([^;]+)/.exec(policy)?.[1].split(" ") ?? [];
+      return {
+        html,
+        src,
+        allowed,
+        shows: allowed.includes(new URL(src).origin),
+      };
+    };
+
+    try {
+      process.env.MEDIA_PUBLIC_BASE_URL = `${OLD}/cms-media`;
+      setMediaStorageForTest(before);
+      const photo = await upload("Moved");
+      expect((await show("/cms/media")).shows).toBe(true);
+
+      // The site moves. Same bucket, new address.
+      process.env.MEDIA_PUBLIC_BASE_URL = `${LIVE}/cms-media`;
+      for (const [key, object] of before.objects)
+        after.objects.set(key, object);
+      setMediaStorageForTest(after);
+      const blocked = await show("/cms/media");
+      expect(blocked.shows).toBe(false);
+      expect(blocked.html).toContain("1 image can't be shown in the CMS");
+      expect(blocked.html).toContain(OLD);
+
+      await updateMediaAddresses();
+      for (const page of [
+        await show("/cms/media"),
+        await show(`/cms/media/${photo.id}`, photo.id),
+      ]) {
+        expect(page.shows).toBe(true);
+        expect(page.src.startsWith(`${LIVE}/cms-media/media/`)).toBe(true);
+        expect(page.html).not.toContain("can't be shown in the CMS");
+        // The old domain is dropped from the policy, not added to it.
+        expect(page.allowed).toEqual(["'self'", "data:", "blob:", LIVE]);
+      }
+    } finally {
+      if (previous === undefined) delete process.env.MEDIA_PUBLIC_BASE_URL;
+      else process.env.MEDIA_PUBLIC_BASE_URL = previous;
+    }
+  });
 
   /** A multipart File from raw bytes, typed as BlobPart for TS 7. */
   const file = (bytes: Uint8Array, name: string, type: string): File =>

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.31.0
+
+**Images and PDFs follow a site to its new domain.**
+
+- **Moving domain.** The CMS saves each upload's full address, so media uploaded
+  before a move kept the old domain: its previews were blocked in the CMS, and
+  the live site went on loading it from there. Now, when `MEDIA_PUBLIC_BASE_URL`
+  changes, the CMS moves every saved image size and PDF to the new address as it
+  starts. Nothing needs republishing.
+- **What it leaves alone.** Media that isn't in the CMS's own bucket, such as rows
+  from `cms:pull`, keeps its address. The content security policy hasn't changed.
+- **Media** says when images can't be shown because they're saved on another
+  address, and which one.
+
+Check `MEDIA_PUBLIC_BASE_URL` before deploying: media in the CMS's bucket moves to
+that address the first time this version starts. "Moving the site to its own
+domain" in the install guide has the steps for a launch.
+
+Deploy the CMS to get it. No migration. The plugin itself hasn't changed, so
+sites don't need to update it. No change to the contract version.
+
 ## 0.29.0
 
 **The CMS opens on Drafts.**

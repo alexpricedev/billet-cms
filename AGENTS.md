@@ -173,7 +173,13 @@ repo. This file is only the invariants.
   rotation then strips all metadata (GPS included), and stores a WebP plus a
   fallback at every fixed width the source can fill (`MEDIA_WIDTHS`, never an
   upscale). The row keeps the object keys and the public URLs, so the site needs
-  no bucket configuration. `image()` guidance (`minWidth`, `aspect`) is enforced
+  no bucket configuration. **The key is the lasting part and the URL follows
+  `MEDIA_PUBLIC_BASE_URL`**: at boot and hourly, `updateMediaAddresses`
+  (`services/media/addresses.ts`) rebuilds any image or file URL that isn't the
+  key under the current setting, and bumps `content_version`. It moves only rows
+  whose objects are all in this CMS's bucket, because a `cms:pull` copy rightly
+  names the source's. Never fix a blocked preview by adding an old domain to
+  `img-src`. `image()` guidance (`minWidth`, `aspect`) is enforced
   when content is *saved*, not at upload — the same picture is a hero in one
   block and a thumbnail in another. Alt text is required, a use may override it,
   an image referenced by any **published** page or slot, or named as any page's

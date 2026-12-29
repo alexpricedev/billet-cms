@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, mock, test } from "bun:test";
 
-// The list's own entries are checked for shape, not run: the cleanup sweep has
-// its tests in cleanup.test.ts, and running it here would need a database.
+// The list's own entries are checked for shape, not run: each has tests of its
+// own (cleanup.test.ts, media/addresses.test.ts), and running one here would
+// need a database.
 mock.module("./cleanup", () => ({
   runCleanupSweep: async () => {},
+}));
+
+mock.module("./media/addresses", () => ({
+  updateMediaAddresses: async () => {},
 }));
 
 import { guarded, JOBS, type ScheduledJob, startJobs } from "./jobs";
