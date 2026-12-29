@@ -569,6 +569,35 @@ export const listGrants = async (): Promise<McpGrantSummary[]> => {
   }));
 };
 
+/** What a person has already given an app they are being asked about again. */
+export interface ExistingAccess {
+  /** This client's own live grant, which the approval reuses or replaces. */
+  scope: string | null;
+  /**
+   * Whether another live connection has the same name. An app that registers
+   * again is a new client, so approving it leaves the old connection working.
+   */
+  sameName: boolean;
+}
+
+export const getExistingAccess = async (
+  client: { clientId: string; clientName: string },
+  identityId: string,
+): Promise<ExistingAccess> => {
+  const rows = (await db`
+    SELECT g.client_id, g.scope
+    FROM cms_mcp_grants g
+    JOIN cms_mcp_clients c ON c.client_id = g.client_id
+    WHERE g.identity_id = ${identityId} AND g.revoked_at IS NULL
+      AND (g.client_id = ${client.clientId} OR c.client_name = ${client.clientName})
+  `) as { client_id: string; scope: string }[];
+  const own = rows.find((row) => row.client_id === client.clientId);
+  return {
+    scope: own?.scope ?? null,
+    sameName: rows.some((row) => row.client_id !== client.clientId),
+  };
+};
+
 /** Delete credentials nothing can use any more. Never touches live grants. */
 export const cleanupExpiredMcpCredentials = async (): Promise<void> => {
   await db`DELETE FROM cms_mcp_auth_requests WHERE expires_at <= CURRENT_TIMESTAMP`;

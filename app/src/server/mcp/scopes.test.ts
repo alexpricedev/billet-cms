@@ -6,6 +6,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { block, pageType, text } from "@alexpricedev/billet-cms/fields";
 import { createCmsPages } from "@alexpricedev/billet-cms/server";
+import { PROTOCOL_VERSION_META_KEY } from "@modelcontextprotocol/server";
 import { createBunRequest } from "../test-utils/bun-request";
 import { seedBlockType, seedPageType } from "../test-utils/content";
 import { testDatabase } from "../test-utils/database";
@@ -41,23 +42,35 @@ let session: string;
 
 const hero = block("hero", { label: "Hero" }, { heading: text() }, () => null);
 
+/** A new registration with the same name, which is a client of its own. */
+const registerAgain = async (): Promise<void> => {
+  const result = await registerClient({
+    client_name: "Night job",
+    redirect_uris: [REDIRECT],
+  });
+  if (!result.ok) throw new Error(result.description);
+  clientId = result.client.clientId;
+};
+
 beforeEach(async () => {
   process.env.MCP_ENABLED = "true";
   clearRateLimitLog();
   await cleanupTestData(db);
   identityId = (await seedIdentity(db, "editor@example.com")).id;
   session = await createAuthenticatedSession(identityId);
-  const client = await registerClient({
-    client_name: "Night job",
-    redirect_uris: [REDIRECT],
-  });
-  if (!client.ok) throw new Error(client.description);
-  clientId = client.client.clientId;
+  await registerAgain();
   await seedBlockType(db, hero);
   await seedPageType(db, pageType("landing", { allowedBlocks: [hero] }));
   await seedPageType(
     db,
     pageType("blog", { allowedBlocks: [hero], children: { order: "newest" } }),
+  );
+  await seedPageType(
+    db,
+    pageType("manual", {
+      allowedBlocks: [hero],
+      children: { order: "manual" },
+    }),
   );
 });
 
@@ -198,6 +211,27 @@ describe("the consent screen", () => {
   });
 });
 
+describe("connecting an app again", () => {
+  test("starts on drafts only when that is what it has", async () => {
+    expect(await consentPage()).not.toContain("It is connected now");
+    await connect("content:draft");
+    const html = await consentPage();
+    expect(html).toMatch(/value="content:draft"[^>]*checked/);
+    expect(html).not.toMatch(/value="content"[^>]*checked/);
+    expect(html).toContain("It is connected now");
+  });
+
+  test("warns that a second registration leaves the first working", async () => {
+    const full = (await connect("content")).access_token;
+    await registerAgain();
+    const html = await consentPage();
+    expect(html).toContain("You have another connection with this name");
+    expect(html).not.toContain("It is connected now");
+    await connect("content:draft");
+    expect((await rpc(full, "tools/list")).status).toBe(200);
+  });
+});
+
 describe("a full-access connection", () => {
   test("has every tool, each of them classified", async () => {
     const tokens = await connect("content");
@@ -234,6 +268,22 @@ describe("a drafts-only connection", () => {
       WHERE action = 'mcp.tool' AND detail->>'reason' = 'scope'
     `;
     expect(row.n).toBe(blocked.length);
+  });
+
+  test("is refused in a shape the 2026-07-28 revision accepts", async () => {
+    const { access_token } = await connect("content:draft");
+    const params = { name: "publish_page", arguments: {} };
+    const old = await rpc(access_token, "tools/call", params);
+    expect(old.result).not.toHaveProperty("resultType");
+    const versioned = await rpc(access_token, "tools/call", {
+      ...params,
+      _meta: { [PROTOCOL_VERSION_META_KEY]: "2026-07-28" },
+    });
+    expect(versioned.result).toMatchObject({
+      resultType: "complete",
+      isError: true,
+      structuredContent: { reason: "scope" },
+    });
   });
 
   test("saves a page draft, and the live page doesn't change", async () => {
@@ -293,6 +343,7 @@ describe("a drafts-only connection", () => {
     await call(full, "publish_page", { id: about.id });
     await publish("/blog/launch");
 
+    await registerAgain();
     const drafts = (await connect("content:draft")).access_token;
     const create = (url: string, type = "landing") =>
       call(drafts, "create_page", { pageType: type, url, title: "New" });
@@ -301,6 +352,11 @@ describe("a drafts-only connection", () => {
     expect((await create("old/")).data.reason).toBe("scope");
     // A type that orders its children would reorder the live page below.
     expect((await create("/blog", "blog")).data.reason).toBe("scope");
+
+    // The home page's type orders every page listed under it.
+    expect((await create("/", "blog")).data.reason).toBe("scope");
+    // Ordering by hand is what the site does with no page there.
+    expect((await create("/blog", "manual")).isError).toBe(false);
 
     const fresh = await create("/fresh");
     expect(fresh.isError).toBe(false);
@@ -313,6 +369,17 @@ describe("a drafts-only connection", () => {
     expect(moved.data.reason).toBe("scope");
 
     const pages = createCmsPages({ sql: connection, versionPollMs: 0 });
+    expect(await pages.getRedirect("/old")).toBe("/about");
+
+    // Off the site for now, the page still owns its old address.
+    const { data } = await call(full, "unpublish_page", { id: about.id });
+    await call(full, "unpublish_page", {
+      id: about.id,
+      confirm: true,
+      publishedRevisionId: (data.page as Data).publishedRevisionId,
+    });
+    expect((await create("/old")).data.reason).toBe("scope");
+    await call(full, "publish_page", { id: about.id });
     expect(await pages.getRedirect("/old")).toBe("/about");
   });
 

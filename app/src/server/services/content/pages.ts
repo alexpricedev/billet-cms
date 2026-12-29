@@ -30,6 +30,7 @@ import type { SQL } from "bun";
 import { UUID_PATTERN } from "../../utils/uuid";
 import { db } from "../database";
 import { getPageTypeByName, type PageTypeRecord } from "./definitions";
+import { refuseReorder, releaseAddress } from "./live-effect";
 import { placementIssue } from "./page-tree";
 import { bumpContentVersion } from "./publishing";
 import { createRevision, getLatestRevision } from "./revisions";
@@ -421,6 +422,8 @@ export const getPageByUrl = async (url: string): Promise<PageRecord | null> => {
 
 export interface CreatePageInput extends PageSettingsInput {
   pageType: string;
+  /** Throw a `LiveEffectError` rather than change what visitors see. */
+  draftsOnly?: boolean;
 }
 
 /**
@@ -454,7 +457,12 @@ export const createPage = async (
       // owner's Publish would fail later with a conflict. Refuse it here.
       const owner = await findPageHoldingUrl(tx, settings.url, id);
       if (owner) throw new PageUrlConflictError(settings.url, owner.title);
-      await tx`DELETE FROM cms_redirects WHERE from_path = ${settings.url}`;
+      const draftsOnly = input.draftsOnly ?? false;
+      if (draftsOnly) {
+        const next = { url: settings.url, pageType: input.pageType };
+        await refuseReorder(tx, next, null);
+      }
+      await releaseAddress(tx, settings.url, id, draftsOnly);
       const rows = (await tx`
         INSERT INTO cms_pages
           (id, page_type, url, title, seo_description, social_image_id)
@@ -609,6 +617,9 @@ const settingsDiffer = (
  * row (`applyRevisionSettings`). A never-published page has nothing live to
  * protect, so all of it is written straight away.
  *
+ * `draftsOnly` throws a `LiveEffectError` instead of writing anything the site
+ * would show, which only a page that isn't live can do.
+ *
  * Shared by `updatePageSettings` and the atomic page save, so the two can't
  * disagree about what a rename means.
  */
@@ -618,6 +629,7 @@ export const applyPageSettings = async (
   settings: PageSettingsValues,
   pageType: string,
   mode: PageSettingsMode,
+  { draftsOnly = false }: { draftsOnly?: boolean } = {},
 ): Promise<AppliedSettings> => {
   const locked = (await tx`
     SELECT id, page_type, url, draft_url, title, seo_description, social_image_id,
@@ -636,7 +648,14 @@ export const applyPageSettings = async (
   const drafting = mode === "draft" && previous.publishedRevisionId !== null;
 
   let nextUrl = previous.url;
-  let nextDraftUrl = previous.draftUrl;
+  // A move still waiting from when the page was live is settled by this save:
+  // its address is written now, and the old one must not come back at Publish.
+  let nextDraftUrl =
+    previous.publishedRevisionId === null ? null : previous.draftUrl;
+
+  if (draftsOnly && !drafting) {
+    await refuseReorder(tx, { url: settings.url, pageType }, previous);
+  }
 
   if (drafting) {
     // Typing the live address back abandons a pending move; any other address
@@ -652,7 +671,7 @@ export const applyPageSettings = async (
     nextUrl = settings.url;
     // A page now owns the new path, so any redirect from it goes: the catch-all
     // checks redirects first, and a stale one would shadow the page.
-    await tx`DELETE FROM cms_redirects WHERE from_path = ${settings.url}`;
+    await releaseAddress(tx, settings.url, pageId, draftsOnly);
     await tx`
       INSERT INTO cms_redirects (id, from_path, to_page_id)
       VALUES (${randomUUID()}, ${previous.url}, ${pageId})

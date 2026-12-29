@@ -51,8 +51,8 @@ A drafts-only connection is refused, with `reason: "scope"`, on everything else:
   address as soon as it lands. Drafts can use anything already in the libraries.
 
 It is also refused a `create_page` or `save_page` that would reach the site
-through a page that isn't live: one that takes an address now redirecting to a
-live page, or that reorders the live pages below it.
+through a page that isn't live: one that takes an address now redirecting to
+another page, or that reorders the live pages below it.
 
 `mcp/scopes.ts` lists every tool with what it does, and a tool that isn't listed
 is refused, so a new one has to be put there before a drafts-only connection can
@@ -62,7 +62,10 @@ leaves them out of `tools/list`.
 
 One connection has one scope. Approving the same app again with the other choice
 ends the old connection and its tokens and starts a new one, so a job already
-running never gains access from it. Connections made before 0.30.0 are `content`.
+running never gains access from it. That only holds for the same registration:
+an app that registers again (`claude mcp remove`, then `add`) is a new client,
+and its old connection works until someone disconnects it. The consent screen
+says so when the person has another connection with the same name. Connections made before 0.30.0 are `content`.
 
 **Rolling back below 0.30.0:** older versions don't check the scope, so a
 drafts-only connection would have full access. Disconnect every drafts-only app

@@ -51,7 +51,7 @@ export interface PagesView {
 const TABS: readonly { state: PageState["kind"] | null; label: string }[] = [
   { state: null, label: "All" },
   { state: "draft", label: "Draft changes" },
-  { state: "never", label: "Never published" },
+  { state: "never", label: "Not published" },
   { state: "live", label: "Live" },
 ];
 

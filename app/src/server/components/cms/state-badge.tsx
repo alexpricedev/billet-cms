@@ -28,7 +28,7 @@ export const StateBadge = ({
       {short ? "Draft" : `Draft since ${formatDate(state.since)}`}
     </span>
   ) : state.kind === "never" ? (
-    <span className="cms-slot-state cms-slot-state-never">Never published</span>
+    <span className="cms-slot-state cms-slot-state-never">Not published</span>
   ) : (
     <span className="cms-slot-state cms-slot-state-live">Live</span>
   );

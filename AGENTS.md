@@ -303,8 +303,8 @@ repo. This file is only the invariants.
   `mcp/scopes.ts` lists every tool as `read`, `draft` or `live`, and a
   `content:draft` grant gets the first two. An unlisted tool is refused. A new
   tool, or a save that starts to write something the site reads, has to be
-  weighed there; `unpublishedPageLiveEffect` covers the one save that already
-  can (a page that isn't live writes its address and type at once).
+  weighed there; `services/content/live-effect.ts` covers the one save that
+  already can (a page that isn't live writes its address and type at once).
 - **Page fields live in the page's revision**, as `{ blocks, fields }`. A page
   type's `fields` are validated like one more block whose issue paths start at
   `fields.`, and a value for a field a deploy removed is carried by a save.

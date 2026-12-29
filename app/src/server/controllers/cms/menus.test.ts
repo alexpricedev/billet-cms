@@ -149,7 +149,7 @@ describe("menu controllers", () => {
       expect(html).toContain(`href="/cms/menus/${menuId}"`);
       expect(html).toContain("<code>header</code>");
       expect(html).toContain("cms-slot-state-live");
-      expect(html).toContain("Never published");
+      expect(html).toContain("Not published");
       // A menu the site stopped declaring is not offered for editing.
       expect(html).not.toContain("Legacy");
     });

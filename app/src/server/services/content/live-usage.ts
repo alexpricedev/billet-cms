@@ -14,9 +14,8 @@
 import type { MenuItem } from "@alexpricedev/billet-cms/fields";
 import { db } from "../database";
 import { siteOrigin } from "../sign-in";
-import { getPageTypeByName } from "./definitions";
 import { menuItemsOf } from "./menus";
-import { listPageRedirects, normalisePageUrl, type PageRecord } from "./pages";
+import { listPageRedirects, type PageRecord } from "./pages";
 
 export interface LiveUse {
   kind: "page" | "slot" | "record" | "menu";
@@ -142,16 +141,21 @@ const isPageLink = (value: unknown, pageId: string): boolean =>
 const countItems = (items: readonly MenuItem[]): number =>
   items.reduce((total, item) => total + 1 + countItems(item.children ?? []), 0);
 
-/** How many items leave a menu when the page does: each link to it, and all under it. */
+/**
+ * How many items leave a menu when the page does: each link to it, all under
+ * it, and any heading left with nothing beneath, which the site doesn't draw.
+ */
 const droppedItems = (items: readonly MenuItem[], pageId: string): number =>
-  items.reduce(
-    (total, item) =>
-      total +
-      (isPageLink(item.link, pageId)
-        ? countItems([item])
-        : droppedItems(item.children ?? [], pageId)),
-    0,
-  );
+  items.reduce((total, item) => {
+    if (isPageLink(item.link, pageId)) return total + countItems([item]);
+    const children = item.children ?? [];
+    const dropped = droppedItems(children, pageId);
+    const emptied =
+      item.link === undefined &&
+      dropped > 0 &&
+      dropped === countItems(children);
+    return total + dropped + (emptied ? 1 : 0);
+  }, 0);
 
 export interface PageLinkUse extends LiveUse {
   /**
@@ -220,54 +224,4 @@ export const getLivePageUsage = async (
     menus: links.filter(({ kind }) => kind === "menu"),
     linkedFrom: links.filter(({ kind }) => kind !== "menu"),
   };
-};
-
-/**
- * How writing a page that isn't live would still change the site, as a message,
- * or `null` when it wouldn't.
- *
- * Such a page's address and type are written straight away, and two things on
- * the site read them: a redirect from that address is removed so the page can
- * have it, and the live pages below it take their order from its type. An
- * editor may do either; a drafts-only connection must not.
- */
-export const unpublishedPageLiveEffect = async (
-  next: { url: string; pageType: string },
-  current: Pick<PageRecord, "url" | "pageType"> | null = null,
-): Promise<string | null> => {
-  const normalised = normalisePageUrl(next.url);
-  // A bad address is the save's own refusal to make.
-  if (!normalised.ok) return null;
-  const url = normalised.url;
-  if (current?.url === url && current.pageType === next.pageType) return null;
-
-  if (current?.url !== url) {
-    const redirects = await db`
-      SELECT 1 FROM cms_redirects r
-      JOIN cms_pages p ON p.id = r.to_page_id
-      WHERE r.from_path = ${url} AND p.published_revision_id IS NOT NULL
-    `;
-    if (redirects.length > 0) {
-      return `${url} redirects to a live page, and a page there would stop the redirect.`;
-    }
-  }
-
-  const places = [
-    { url, pageType: next.pageType },
-    ...(current ? [current] : []),
-  ];
-  for (const place of places) {
-    const type = await getPageTypeByName(place.pageType);
-    if (!type?.children?.order) continue;
-    const below = await db`
-      SELECT 1 FROM cms_pages
-      WHERE published_revision_id IS NOT NULL
-        AND starts_with(url, ${`${place.url}/`})
-      LIMIT 1
-    `;
-    if (below.length > 0) {
-      return `Live pages sit under ${place.url}, and this would change the order the site lists them in.`;
-    }
-  }
-  return null;
 };

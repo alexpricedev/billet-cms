@@ -189,7 +189,7 @@ describe("PagesList", () => {
     expect(tabs(render(all, { pageStates: states }))).toEqual([
       "*All 4",
       "Draft changes 1",
-      "Never published 1",
+      "Not published 1",
       "Live 2",
     ]);
 
@@ -199,7 +199,7 @@ describe("PagesList", () => {
       view: { state: "never", search: "", reorder: null },
     });
     expect(titles(never)).toEqual(["Launch"]);
-    expect(tabs(never)).toContain("*Never published 1");
+    expect(tabs(never)).toContain("*Not published 1");
     expect(never).not.toContain("<details class");
     expect(never).not.toContain("Reorder");
   });

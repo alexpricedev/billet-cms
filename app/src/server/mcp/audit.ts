@@ -10,7 +10,10 @@
  * The response is cloned rather than consumed, so a streaming answer still
  * reaches the client exactly as the SDK produced it.
  */
-import type { AuthInfo } from "@modelcontextprotocol/server";
+import {
+  type AuthInfo,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import { recordAudit } from "../services/audit";
 import { log } from "../services/logger";
 import { actorFromAuthInfo, grantIdFromAuthInfo } from "./auth";
@@ -19,6 +22,8 @@ export interface ToolCall {
   name: string;
   arguments: Record<string, unknown>;
   id: string | number | null;
+  /** The request names its protocol version, as revision 2026-07-28 does. */
+  versioned: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -42,6 +47,8 @@ export const parseToolCall = (body: unknown): ToolCall | null => {
     name: params.name,
     arguments: isRecord(params.arguments) ? params.arguments : {},
     id,
+    versioned:
+      isRecord(params._meta) && PROTOCOL_VERSION_META_KEY in params._meta,
   };
 };
 

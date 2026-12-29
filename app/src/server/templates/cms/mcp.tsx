@@ -146,7 +146,8 @@ const ConnectGuide = ({ serverUrl }: { serverUrl: string }) => (
       </li>
       <li>
         To change what an app can do, connect it again and choose the other
-        option. The old connection stops working.
+        option. If it then shows twice below, disconnect the older one, which
+        still works until you do.
       </li>
       <li>
         <strong>Disconnect</strong> below stops an app straight away. Connect it

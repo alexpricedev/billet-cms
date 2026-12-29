@@ -59,6 +59,8 @@ interface Target {
   title: string;
   summary: Record<string, unknown>;
   publishedRevisionId: string | null;
+  /** The address a page moves to when its newest draft is published. */
+  draftUrl?: string | null;
   /** What the site would lose, and what that list can't include. */
   affected: () => Promise<{ affected: Record<string, unknown>; note: string }>;
   /** Why the live revision couldn't be published again as it is. */
@@ -71,7 +73,7 @@ const unpublish = async (
   target: Target,
   input: { confirm: boolean; publishedRevisionId?: string },
 ) => {
-  const { kind, publishedRevisionId: live } = target;
+  const { kind, publishedRevisionId: live, draftUrl } = target;
   const latest = await getLatestRevision(kind, target.id);
   const item = (published: string | null) => ({
     [kind]: {
@@ -84,8 +86,14 @@ const unpublish = async (
             : "published",
       publishedRevisionId: published,
       latestRevisionId: latest?.id ?? null,
+      ...(draftUrl ? { draftUrl } : {}),
     },
   });
+  // Publishing the newest revision also applies a waiting address change.
+  const putBack =
+    draftUrl && latest?.id === live
+      ? `A move to ${draftUrl} was waiting, so publish_page now brings it back there. To bring it back at its old address, first call save_page with that address as settings.url, then publish_page.`
+      : `To put back exactly what was live, call publish_${kind} with revisionId "${live}"; without a revisionId it publishes the newest draft.`;
   const stale = (publishedRevisionId: string) =>
     issuesResult(
       `Another version of this ${kind} is live now, so nothing was unpublished. Call unpublish_${kind} again without confirm, and check with the person before confirming.`,
@@ -143,7 +151,7 @@ const unpublish = async (
     contentVersion: result.contentVersion,
     ...item(null),
     previousRevisionId: live,
-    message: `"${target.title}" comes off the live site within seconds. Its drafts and history are kept. To put back exactly what was live, call publish_${kind} with revisionId "${live}"; without a revisionId it publishes the newest draft.`,
+    message: `"${target.title}" comes off the live site within seconds. Its drafts and history are kept. ${putBack}`,
   });
 };
 
@@ -180,6 +188,7 @@ export const registerUnpublishTools = (server: McpServer): void => {
             title: page.title,
             summary: { id: page.id, url: page.url, title: page.title },
             publishedRevisionId: page.publishedRevisionId,
+            draftUrl: page.draftUrl,
             affected: async () => ({
               affected: {
                 url: `${siteOrigin() ?? ""}${page.url}`,

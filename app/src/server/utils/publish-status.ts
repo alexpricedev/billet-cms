@@ -39,7 +39,7 @@ export const publishStatus = ({
   if (!latestRevisionAt) return { label: "Nothing saved yet", detail: null };
   const saved = `Saved ${formatWhen(latestRevisionAt)} UTC.`;
   if (!published || !publishedRevisionAt) {
-    return { label: "Draft saved, never published", detail: saved };
+    return { label: "Draft saved, not published", detail: saved };
   }
   const live = `Live since ${formatWhen(publishedRevisionAt)} UTC.`;
   return upToDate

@@ -444,6 +444,8 @@ export interface SavePageInput {
   /** Base-revision indices of flagged blocks the editor explicitly removed. */
   removedBlockIndexes?: number[];
   actorId: string | null;
+  /** Throw a `LiveEffectError` rather than change what visitors see. */
+  draftsOnly?: boolean;
 }
 
 /**
@@ -586,6 +588,7 @@ const writePage = async (
         settings,
         pageType.name,
         "draft",
+        { draftsOnly: input.draftsOnly },
       );
 
       const carried = await carryUnavailableBlocks(

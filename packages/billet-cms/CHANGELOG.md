@@ -12,7 +12,15 @@
   every app has had. Drafts only (the `content:draft` scope) can read content and
   save drafts, and is refused anything that changes the live site. The Apps screen
   shows which each app has. Connections already made keep full access.
-- **Connecting an app again** with the other choice ends its old connection.
+- **Connecting an app again** with the other choice ends its old connection. An
+  app that registers again counts as a new one: the consent screen says when an
+  older connection with the same name still works.
+- **Not published.** What the CMS called "Never published" now says "Not
+  published", since it may have been live once.
+- **Pull.** An export leaves out redirects to a page that isn't live, which used
+  to stop `cms:pull`.
+- **Address changes.** Saving a page that isn't live settles any move that was
+  waiting from when it was.
 
 Deploy the CMS to get it. No migration. The plugin itself hasn't changed, so
 sites don't need to update it. No change to the contract version.

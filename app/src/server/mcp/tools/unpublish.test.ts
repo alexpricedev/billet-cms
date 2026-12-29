@@ -336,6 +336,11 @@ describe("unpublish_page", () => {
           ],
         },
         { label: "Home", link: { type: "url", url: "/" } },
+        // A heading over nothing isn't drawn, so it goes with its only link.
+        {
+          label: "Company",
+          children: [{ link: { type: "page", pageId: about.id } }],
+        },
       ],
     });
     await ok("publish_menu", { menu: "header" });
@@ -350,7 +355,7 @@ describe("unpublish_page", () => {
     expect(affected.menus).toEqual([
       expect.objectContaining({
         detail: "header",
-        itemsDropped: 2,
+        itemsDropped: 4,
         typedLink: false,
       }),
     ]);
@@ -404,6 +409,29 @@ describe("unpublish_page", () => {
 
     await ok("publish_page", { id: about.id, revisionId: about.revisionId });
     expect((await site().pages.getPage("/about"))?.title).toBe("Page /about");
+  });
+
+  test("says where a waiting move would bring it back, and a save settles it", async () => {
+    const about = await page("/about", {});
+    // An address change alone waits without a newer revision.
+    await db`UPDATE cms_pages SET draft_url = '/studio' WHERE id = ${about.id}`;
+    const off = await ok("unpublish_page", {
+      id: about.id,
+      confirm: true,
+      publishedRevisionId: about.revisionId,
+    });
+    expect((off.page as Data).draftUrl).toBe("/studio");
+    expect(off.message).toContain("A move to /studio was waiting");
+
+    await ok("save_page", {
+      id: about.id,
+      baseRevisionId: about.revisionId,
+      settings: { url: "/about" },
+    });
+    await ok("publish_page", { id: about.id });
+    const { pages } = site();
+    expect((await pages.getPage("/about"))?.id).toBe(about.id);
+    expect(await pages.getPage("/studio")).toBeNull();
   });
 
   test("refuses an out-of-date revision", async () => {

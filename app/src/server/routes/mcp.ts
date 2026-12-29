@@ -164,7 +164,11 @@ const outOfScope = (call: ToolCall): Response =>
     {
       jsonrpc: "2.0",
       id: call.id,
-      result: errorResult(outOfScopeMessage(call.name), { reason: "scope" }),
+      result: {
+        // Required of every result since 2026-07-28, and unknown before it.
+        ...(call.versioned ? { resultType: "complete" } : {}),
+        ...errorResult(outOfScopeMessage(call.name), { reason: "scope" }),
+      },
     },
     { headers: JSON_HEADERS },
   );

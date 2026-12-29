@@ -34,7 +34,11 @@ import {
   getAuthRequest,
   type McpAuthRequest,
 } from "../../mcp/oauth/requests";
-import { createOrReuseGrant, mintToken } from "../../mcp/oauth/tokens";
+import {
+  createOrReuseGrant,
+  getExistingAccess,
+  mintToken,
+} from "../../mcp/oauth/tokens";
 import { getSessionContext } from "../../middleware/auth";
 import { csrfProtection } from "../../middleware/csrf";
 import { rateLimit } from "../../middleware/rate-limit";
@@ -111,7 +115,7 @@ const backToClient = (
 const renderConsent = async (
   request: McpAuthRequest,
   sessionId: string,
-  identityEmail: string,
+  user: { id: string; email: string },
 ): Promise<Response> => {
   const client = await getClientById(request.clientId);
   if (!client) {
@@ -129,7 +133,8 @@ const renderConsent = async (
       clientName={display.appName}
       connectionLabel={display.connectionLabel}
       redirectHost={new URL(request.redirectUri).host}
-      identityEmail={identityEmail}
+      identityEmail={user.email}
+      existing={await getExistingAccess(client, user.id)}
       requestId={request.id}
       requestedScope={request.scope}
       csrfToken={csrfToken}
@@ -225,7 +230,7 @@ export const authorize = {
       return redirect("/sign-in");
     }
 
-    return renderConsent(request, ctx.sessionId, ctx.user.email);
+    return renderConsent(request, ctx.sessionId, ctx.user);
   },
 
   /** Approve or deny the visible consent form. */
@@ -392,6 +397,6 @@ export const authorize = {
       return redirect("/sign-in");
     }
 
-    return renderConsent(request, ctx.sessionId, ctx.user.email);
+    return renderConsent(request, ctx.sessionId, ctx.user);
   },
 };

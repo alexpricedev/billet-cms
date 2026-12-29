@@ -216,7 +216,7 @@ describe("the Drafts page", () => {
     ]);
     expect(html).toContain("Changed: title, SEO description");
     expect(html).toContain("1 block changed (Hero).");
-    expect(html).toContain("Never published");
+    expect(html).toContain("Not published");
     // The sidebar's number.
     expect(html).toContain('<span class="nav-count">4</span>');
   });
