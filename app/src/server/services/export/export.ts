@@ -154,6 +154,7 @@ interface VideoRow extends FileRow {
   captions_url: string | null;
   captions_language: string | null;
   captions_label: string | null;
+  captions_version: number;
 }
 
 const toPage = (row: PageRow): ExportedPage => ({
@@ -276,6 +277,7 @@ const toVideo = (row: VideoRow): ExportedVideo => ({
           label: row.captions_label,
         }
       : null,
+  captionsVersion: row.captions_version,
 });
 
 /**
@@ -435,7 +437,7 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       SELECT id, name, filename, content_type, byte_size, content_sha256,
              object_key, url, version, width, height, duration_seconds,
              captions_key, captions_url, captions_language, captions_label,
-             created_at, updated_at
+             captions_version, created_at, updated_at
       FROM cms_videos
       ORDER BY created_at, id
     `) as VideoRow[];

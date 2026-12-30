@@ -55,7 +55,9 @@ describe("limitBodies", () => {
 
   test("a declared or chunked body over it is refused before the route runs", async () => {
     calls = 0;
-    expect((await post("/small/7", "x".repeat(LIMIT + 1))).status).toBe(413);
+    const refused = await post("/small/7", "x".repeat(LIMIT + 1));
+    expect(refused.status).toBe(413);
+    expect(refused.headers.get("content-security-policy")).toContain("default");
     expect((await post("/small/7", chunked(5000))).status).toBe(413);
     expect(calls).toBe(0);
   });

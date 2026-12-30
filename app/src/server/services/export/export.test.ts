@@ -179,11 +179,12 @@ const seed = async (actorId: string): Promise<Inserted> => {
   await db`
     INSERT INTO cms_videos (name, filename, content_type, byte_size,
       content_sha256, object_key, url, width, height, duration_seconds,
-      captions_key, captions_url, captions_language, captions_label)
+      captions_key, captions_url, captions_language, captions_label,
+      captions_version)
     VALUES ('Demo', 'demo.mp4', 'video/mp4', 4096, ${"d".repeat(64)},
       'videos/x/1/demo.mp4', 'https://bucket.example/videos/x/1/demo.mp4',
       1920, 1080, 61.5, 'videos/x/captions/1/en.vtt',
-      'https://bucket.example/videos/x/captions/1/en.vtt', 'en', 'English')
+      'https://bucket.example/videos/x/captions/1/en.vtt', 'en', 'English', 3)
   `;
 
   return {
@@ -292,6 +293,7 @@ describe("export document", () => {
           language: "en",
           label: "English",
         },
+        captionsVersion: 3,
       }),
     ]);
   });

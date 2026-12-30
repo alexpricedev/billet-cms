@@ -84,6 +84,7 @@ const createSender = (root: HTMLElement) => {
     new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
       current = xhr;
+      cancel.disabled = false;
       xhr.open("POST", url);
       xhr.setRequestHeader("Accept", "application/json");
       xhr.setRequestHeader(CSRF_HEADER, root.dataset[tokenKey] ?? "");
@@ -97,7 +98,11 @@ const createSender = (root: HTMLElement) => {
         const percent = Math.round((event.loaded / event.total) * 100);
         bar.value = percent;
         // Once it has all been sent, the server is checking and storing it.
-        if (percent === 100) say("Checking the file…");
+        // Too late to cancel: stopping the request wouldn't stop that.
+        if (percent === 100) {
+          cancel.disabled = true;
+          say("Checking the file…");
+        }
       });
 
       const fail = (message: string): void => {

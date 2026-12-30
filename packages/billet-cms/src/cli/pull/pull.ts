@@ -187,7 +187,7 @@ export const applyExport = async (
           ${video.url}, ${video.version}, ${video.width}, ${video.height},
           ${video.durationSeconds}, ${captions?.objectKey ?? null},
           ${captions?.url ?? null}, ${captions?.language ?? null},
-          ${captions?.label ?? null}, ${captions ? 1 : 0},
+          ${captions?.label ?? null}, ${video.captionsVersion},
           ${new Date(video.createdAt)}, ${new Date(video.updatedAt)}
         )
       `;

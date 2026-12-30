@@ -206,6 +206,40 @@ describe("the video field's upload control", () => {
     expect($("[data-video-progress]").hidden).toBe(true);
   });
 
+  test("cancel is off once the whole file is sent, and back for the next one", async () => {
+    render();
+    const cancel = $<HTMLButtonElement>("[data-video-cancel]");
+    pick("[data-video-file]", new File(["bytes"], "a.mp4"));
+    sent[0].progress(50, 100);
+    expect(cancel.disabled).toBe(false);
+    sent[0].progress(100, 100);
+    expect(cancel.disabled).toBe(true);
+    await sent[0].answer(422, { issues: [{ message: "No." }] });
+    pick("[data-video-file]", new File(["bytes"], "b.mp4"));
+    expect(cancel.disabled).toBe(false);
+  });
+
+  test("an optional group nobody touched stays out of the content", () => {
+    document.body.innerHTML = `<form data-cms-form>${renderToString(
+      <FieldControl
+        field={{
+          name: "promo",
+          kind: "group",
+          required: false,
+          fields: [
+            { name: "clip", kind: "video", required: true, upload: true },
+            { name: "cta", kind: "link", required: true },
+          ],
+        }}
+        value={undefined}
+        videoLibrary={library}
+        uploadCsrfToken="image-token"
+      />,
+    )}</form>`;
+    init();
+    expect(content().promo).toBeUndefined();
+  });
+
   test("a video from the library, then back to a link, without losing the title", () => {
     render({ url: "https://youtu.be/dQw4w9WgXcQ", title: "A talk" });
     const select = $<HTMLSelectElement>("[data-video-library]");

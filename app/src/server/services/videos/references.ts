@@ -78,6 +78,10 @@ export const collectUploadedVideos = (
 /**
  * An issue for each uploaded video that isn't in the library, on the field that
  * names it. Content with no uploads costs no query.
+ *
+ * Inside a transaction the rows stay locked until it ends, so a delete waits for
+ * the save or publish, then counts its use (as `lockReferencedMedia` does for
+ * images).
  */
 export const missingVideoIssues = async (
   sources: readonly VideoSource[],
@@ -88,7 +92,10 @@ export const missingVideoIssues = async (
   const rows =
     ids.length === 0
       ? []
-      : ((await sql`SELECT id FROM cms_videos WHERE id IN ${inList(ids)}`) as {
+      : ((await sql`
+          SELECT id FROM cms_videos WHERE id IN ${inList(ids)}
+          ORDER BY id FOR SHARE
+        `) as {
           id: string;
         }[]);
   const known = new Set(rows.map(({ id }) => id));

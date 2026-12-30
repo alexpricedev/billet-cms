@@ -55,6 +55,7 @@ import {
   getVideoUsage,
   listVideos,
   MISSING_VIDEO_MESSAGE,
+  missingVideoIssues,
   receiveVideo,
   removeVideoCaptions,
   renameVideo,
@@ -342,6 +343,33 @@ describe("the video library", () => {
       expect(deleted.ok).toBe(true);
       expect(storage.objects.size).toBe(0);
       expect((await site.resolveVideos([stored.id])).size).toBe(0);
+    });
+
+    test("a delete waits for a save that is using the video", async () => {
+      const { id } = await seedVideo(storage);
+      let deleting: ReturnType<typeof deleteVideo> | undefined;
+      let settled = false;
+      await db.begin(async (tx) => {
+        const issues = await missingVideoIssues(
+          [
+            {
+              fields: [
+                { name: "clip", kind: "video", required: true, upload: true },
+              ],
+              content: { clip: { provider: "upload", id, title: "Demo" } },
+            },
+          ],
+          tx,
+        );
+        expect(issues).toEqual([]);
+        deleting = deleteVideo(id, { storage });
+        deleting.then(() => {
+          settled = true;
+        });
+        await Bun.sleep(150);
+        expect(settled).toBe(false);
+      });
+      expect((await deleting)?.ok).toBe(true);
     });
 
     test("a publish refuses a draft whose video was deleted since", async () => {

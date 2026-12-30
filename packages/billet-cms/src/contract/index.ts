@@ -847,6 +847,11 @@ export interface ExportedVideo {
   height: number;
   durationSeconds: number;
   captions: ExportedCaptions | null;
+  /**
+   * How many captions files it has had. It names the next one's key, so a copy
+   * has to carry on from it rather than reuse a key.
+   */
+  captionsVersion: number;
   createdAt: string;
   updatedAt: string;
 }

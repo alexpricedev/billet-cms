@@ -14,18 +14,20 @@
  */
 import type { BunRequest } from "bun";
 import { MAX_REQUEST_BODY_BYTES } from "./request-body";
+import { withSecurityHeaders } from "./security-headers";
 
 type RouteHandler = (req: BunRequest) => Response | Promise<Response>;
 
 const tooLarge = (): Response =>
-  new Response("That request is too large.", {
-    status: 413,
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  withSecurityHeaders(
+    new Response("That request is too large.", {
+      status: 413,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    }),
+  );
 
 /** The body's bytes, or `null` once there are more than `limit` of them. */
 const readUpTo = async (

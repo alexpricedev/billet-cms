@@ -219,6 +219,7 @@ const document: CmsExport = {
         language: "en",
         label: "English",
       },
+      captionsVersion: 3,
       createdAt: "2026-10-01T00:00:00.000Z",
       updatedAt: "2026-10-03T00:00:00.000Z",
     },
@@ -444,7 +445,7 @@ describe("cms:pull", () => {
 
       const videos = (await sql`
         SELECT id, url, width, height, duration_seconds, captions_url,
-               captions_label
+               captions_label, captions_version
         FROM cms_videos
       `) as Record<string, unknown>[];
       expect(videos).toEqual([
@@ -456,6 +457,7 @@ describe("cms:pull", () => {
           duration_seconds: 61.5,
           captions_url: "https://bucket.example/videos/en.vtt",
           captions_label: "English",
+          captions_version: 3,
         },
       ]);
 
