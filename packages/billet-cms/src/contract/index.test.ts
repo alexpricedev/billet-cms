@@ -25,11 +25,11 @@ describe("CONTRACT_VERSION", () => {
     expect(CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
-  // 0.23.0 adds menu item descriptions: an older CMS has no
-  // `cms_menus.descriptions` for a site's publish to write, and an older
-  // site's reader refuses a menu holding one, so both sides move together.
-  test("is the version with menu item descriptions", () => {
-    expect(CONTRACT_VERSION).toBe("0.23.0");
+  // 0.24.0 adds uploaded videos: an older CMS has no `cms_videos` to keep them
+  // in, and an older site can't turn the id a value stores into a video, so
+  // both sides move together.
+  test("is the version with uploaded videos", () => {
+    expect(CONTRACT_VERSION).toBe("0.24.0");
   });
 });
 
@@ -82,6 +82,7 @@ describe("TABLES", () => {
       tags: "cms_tags",
       menus: "cms_menus",
       files: "cms_files",
+      videos: "cms_videos",
       sidebarLinks: "cms_sidebar_links",
     });
   });

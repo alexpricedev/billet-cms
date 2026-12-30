@@ -198,6 +198,32 @@ const document: CmsExport = {
       updatedAt: "2026-10-03T00:00:00.000Z",
     },
   ],
+  videos: [
+    {
+      id: "88888888-8888-4888-8888-888888888888",
+      name: "Demo",
+      filename: "demo.mp4",
+      contentType: "video/mp4",
+      byteSize: 4096,
+      contentSha256: "c".repeat(64),
+      objectKey: "videos/88888888-8888-4888-8888-888888888888/1/demo.mp4",
+      url: "https://bucket.example/videos/demo.mp4",
+      version: 1,
+      width: 1920,
+      height: 1080,
+      durationSeconds: 61.5,
+      captions: {
+        objectKey:
+          "videos/88888888-8888-4888-8888-888888888888/captions/1/en.vtt",
+        url: "https://bucket.example/videos/en.vtt",
+        language: "en",
+        label: "English",
+      },
+      captionsVersion: 3,
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-03T00:00:00.000Z",
+    },
+  ],
 };
 
 const servers: ReturnType<typeof Bun.serve>[] = [];
@@ -307,6 +333,7 @@ describe("cms:pull", () => {
         redirects: 1,
         media: 1,
         files: 1,
+        videos: 1,
         contentVersion: Number(before[0].content_version) + 1,
       });
 
@@ -413,6 +440,24 @@ describe("cms:pull", () => {
           id: "77777777-7777-4777-8777-777777777777",
           url: "https://bucket.example/files/77777777-7777-4777-8777-777777777777/2/annual-report.pdf",
           version: 2,
+        },
+      ]);
+
+      const videos = (await sql`
+        SELECT id, url, width, height, duration_seconds, captions_url,
+               captions_label, captions_version
+        FROM cms_videos
+      `) as Record<string, unknown>[];
+      expect(videos).toEqual([
+        {
+          id: "88888888-8888-4888-8888-888888888888",
+          url: "https://bucket.example/videos/demo.mp4",
+          width: 1920,
+          height: 1080,
+          duration_seconds: 61.5,
+          captions_url: "https://bucket.example/videos/en.vtt",
+          captions_label: "English",
+          captions_version: 3,
         },
       ]);
 

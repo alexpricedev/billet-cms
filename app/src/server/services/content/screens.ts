@@ -37,6 +37,7 @@ export interface DeclaredScreens {
   tags: boolean;
   media: boolean;
   files: boolean;
+  videos: boolean;
 }
 
 /**
@@ -52,6 +53,9 @@ export const ALL_SCREENS: DeclaredScreens = {
   tags: true,
   media: true,
   files: true,
+  // Off until a field asks for it, unlike the rest: a site that never turned
+  // uploads on should see nothing about them, whatever state its schema is in.
+  videos: false,
 };
 
 type Source = "block" | "pageType" | "collection" | "slot" | "menu";
@@ -70,6 +74,14 @@ const collectKinds = (fields: FieldMetadata[], into: Set<FieldKind>): void => {
     if (field.fields) collectKinds(field.fields, into);
   }
 };
+
+/** Whether any of these fields, at any depth, takes an uploaded video. */
+export const takesVideoUploads = (fields: readonly FieldMetadata[]): boolean =>
+  fields.some(
+    (field) =>
+      (field.kind === "video" && field.upload === true) ||
+      takesVideoUploads(field.of ? [field.of] : (field.fields ?? [])),
+  );
 
 /**
  * Decide the screens from the live definitions. Pure, so every rule can be
@@ -92,6 +104,7 @@ export const screensFor = (rows: readonly DefinitionRow[]): DeclaredScreens => {
     media: pages || kinds.has("image"),
     // A link field, a rich text link and a menu item can each name a file.
     files: menus || kinds.has("link") || kinds.has("richText"),
+    videos: rows.some((row) => takesVideoUploads(row.fields)),
   };
   return Object.values(screens).some(Boolean) ? screens : ALL_SCREENS;
 };

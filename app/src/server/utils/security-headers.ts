@@ -34,6 +34,9 @@ export const contentSecurityPolicy = (): string => {
     mediaOrigin
       ? `img-src 'self' data: blob: ${mediaOrigin}`
       : "img-src 'self' data: blob:",
+    // An uploaded video plays inside the editor, from the same bucket. Without
+    // this it falls back to `default-src 'self'` and is blocked.
+    mediaOrigin ? `media-src 'self' ${mediaOrigin}` : "media-src 'self'",
     "font-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self'",
@@ -123,7 +126,7 @@ export const withSecurityHeaders = (res: Response): Response => {
     }
   }
   // The CSP is rebuilt per response so the bucket's origin, when configured,
-  // lands in `img-src` without a module-load-time dependency on the environment.
+  // lands in `img-src` and `media-src` without a module-load-time dependency on the environment.
   if (!res.headers.has("Content-Security-Policy")) {
     res.headers.set("Content-Security-Policy", contentSecurityPolicy());
   }

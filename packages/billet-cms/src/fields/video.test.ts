@@ -4,6 +4,7 @@ import {
   parseVideoUrl,
   VIDEO_TITLE_MESSAGE,
   VIDEO_URL_MESSAGE,
+  VIDEO_URL_OR_UPLOAD_MESSAGE,
   type VideoProvider,
   videoEmbedUrl,
 } from "./video";
@@ -358,5 +359,43 @@ describe("normaliseVideoContent", () => {
     };
     normaliseVideoContent([clip], content);
     expect(content.clip.url).toBe(`https://youtu.be/${YOUTUBE}`);
+  });
+});
+
+describe("uploaded videos", () => {
+  const field = { name: "clip", kind: "video", required: true, upload: true };
+  const upload = {
+    provider: "upload",
+    id: "7c1f7b0e-7c1c-4b57-9d0b-0a3b1f5b2c11",
+    title: "How it works",
+  } as const;
+
+  test("have no embed address", () => {
+    expect(videoEmbedUrl(upload)).toBe("");
+  });
+
+  test("pass through as they are stored", () => {
+    expect(normaliseVideoContent([field], { clip: upload })).toEqual({
+      content: { clip: upload },
+      issues: [],
+    });
+  });
+
+  test("ask for a missing title on its own box", () => {
+    const { issues } = normaliseVideoContent([field], {
+      clip: { ...upload, title: " " },
+    });
+    expect(issues).toEqual([
+      { path: "clip.title", message: VIDEO_TITLE_MESSAGE },
+    ]);
+  });
+
+  test("are offered in the message for a blank required field", () => {
+    const { issues } = normaliseVideoContent([field], {
+      clip: { url: "", title: "" },
+    });
+    expect(issues).toEqual([
+      { path: "clip.url", message: VIDEO_URL_OR_UPLOAD_MESSAGE },
+    ]);
   });
 });

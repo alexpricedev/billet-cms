@@ -20,6 +20,7 @@ import { registerReadTools } from "./tools/read";
 import { registerRecordTools } from "./tools/records";
 import { registerTagTools } from "./tools/tags";
 import { registerUnpublishTools } from "./tools/unpublish";
+import { registerVideoTools } from "./tools/videos";
 import { registerWriteTools } from "./tools/write";
 
 const INSTRUCTIONS = `${SITE_NAME} holds four kinds of content, and the tags records carry:
@@ -58,7 +59,11 @@ Files are PDFs a link can point at: list_files for ids, upload_file (base64 byte
 one. A link field or menu link takes {type: "file", fileId}; a rich text link mark takes
 {type: "link", attrs: {fileId}} instead of an href. Links store the id, so replace_file
 puts a new version behind every link at once, live within about a second with no publish.
-delete_file refuses while content links to the file; show the person what does first.`;
+delete_file refuses while content links to the file; show the person what does first.
+
+A video field takes {url, title} with a YouTube or Vimeo link. One whose definition says
+upload: true also takes a video from the library: {provider: "upload", id, title}, with the
+id from list_videos. Videos are uploaded, replaced and deleted by a person in the CMS.`;
 
 const DRAFTS_ONLY = `This connection can read content and save drafts only. It has no tools that publish,
 unpublish, discard, delete, upload, or change tags, images or files. When a change is ready,
@@ -101,6 +106,7 @@ const handler = createMcpHandler(
     registerTagTools(server, actor);
     registerMediaTools(server, actor);
     registerFileTools(server, actor);
+    registerVideoTools(server);
 
     return server;
   },

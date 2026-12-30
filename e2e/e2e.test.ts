@@ -207,7 +207,7 @@ beforeAll(async () => {
   await sql`
     TRUNCATE TABLE
       cms_audit, cms_export_tokens,
-      cms_media, cms_redirects, cms_pages,
+      cms_media, cms_videos, cms_redirects, cms_pages,
       cms_preview_tokens, cms_handoff_tokens, cms_revisions,
       cms_user_tokens, cms_sessions,
       cms_block_types, cms_page_types, cms_slots, cms_menus, cms_page_sections,
@@ -723,6 +723,52 @@ describe("the ticket's Done when, end to end", () => {
       "Collect the requirements Ask what the site has to do.",
       "Sketch the layout Draw it before building it.",
     ]);
+  }, 30_000);
+
+  test("an uploaded video plays on the site until it is deleted", async () => {
+    const id = crypto.randomUUID();
+    const url = `https://bucket.example/videos/${id}/1/demo.mp4`;
+    // Uploads need a bucket; the row is what one leaves behind.
+    await ctx.sql`
+      INSERT INTO cms_videos (
+        id, name, filename, content_type, byte_size, content_sha256,
+        object_key, url, width, height, duration_seconds
+      ) VALUES (
+        ${id}, 'Demo', 'demo.mp4', 'video/mp4', 1000, ${"0".repeat(64)},
+        ${`videos/${id}/1/demo.mp4`}, ${url}, 1280, 720, 60
+      )
+    `;
+    const link = (title: string) => ({
+      url: "https://youtu.be/dQw4w9WgXcQ",
+      title,
+    });
+
+    const pageId = await createPage({ url: "/films", title: "Films" });
+    await savePageDraft(pageId, [
+      {
+        type: "feature",
+        heading: "Films",
+        clip: link("A link"),
+        trailer: { provider: "upload", id, title: "How it works" },
+        clips: [link("Another link")],
+        media: { heading: "In a group", clip: link("A third link") },
+      },
+    ]);
+    await publishPageDraft(pageId);
+    ctx.site.invalidate();
+
+    const live = await siteHtml("/films");
+    expect(live).toContain(`<video src="${url}" aria-label="How it works"`);
+    expect(live.match(/<iframe /g)).toHaveLength(3);
+
+    await ctx.sql`DELETE FROM cms_videos WHERE id = ${id}`;
+    await ctx.sql`
+      UPDATE cms_meta SET content_version = content_version + 1 WHERE id = 1
+    `;
+    ctx.site.invalidate();
+    const after = await siteHtml("/films");
+    expect(after).not.toContain("<video");
+    expect(after.match(/<iframe /g)).toHaveLength(3);
   }, 30_000);
 
   // The CMS has no menu editor yet, so the revision is written the way a

@@ -24,6 +24,7 @@ import {
   lockReferencedMedia,
   referencedMediaIds,
 } from "../media/guidance";
+import { missingVideoIssues } from "../videos/references";
 import { type DiscardDraftResult, discardDraft } from "./discard";
 import {
   blockContentIssues,
@@ -384,7 +385,14 @@ export const saveRecordDraft = async (
     }
 
     const refs = await refIssues(collection.fields, content, previous, tx);
-    if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+    const missing = await missingVideoIssues(
+      [{ fields: collection.fields, content }],
+      tx,
+    );
+    const unknown = [...refs, ...missing];
+    if (unknown.length > 0) {
+      return { kind: "invalid" as const, issues: unknown };
+    }
 
     // Removed fields (Q4) ride along from the revision this save replaces,
     // exactly as a slot's do: the form has no control for them, and accepting
@@ -539,16 +547,22 @@ export const publishRecord = async (
     }
 
     const existingMedia = await lockReferencedMedia(tx, revision.content);
-    const deletedImages = findDeletedImageIssues(
-      collection.fields,
-      revision.content,
-      existingMedia,
-    );
-    if (deletedImages.length > 0) {
+    const deleted = [
+      ...findDeletedImageIssues(
+        collection.fields,
+        revision.content,
+        existingMedia,
+      ),
+      ...(await missingVideoIssues(
+        [{ fields: collection.fields, content: revision.content }],
+        tx,
+      )),
+    ];
+    if (deleted.length > 0) {
       return {
         ok: false as const,
         reason: "invalid" as const,
-        issues: deletedImages,
+        issues: deleted,
       };
     }
     const guidance = findImageGuidance(

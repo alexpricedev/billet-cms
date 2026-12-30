@@ -31,6 +31,7 @@ import {
   lockReferencedMedia,
   referencedMediaIds,
 } from "../media/guidance";
+import { missingVideoIssues } from "../videos/references";
 import {
   type BlockTypeRecord,
   getPageTypeByName,
@@ -196,6 +197,14 @@ const blockDeletedImageIssues = (
     ),
   );
 
+/** Issues for the uploaded videos a page names that aren't in the library. */
+export const missingPageVideoIssues = (
+  pageType: PageTypeRecord,
+  blockTypes: Map<string, BlockTypeRecord>,
+  content: PageContent,
+): Promise<FieldIssue[]> =>
+  missingVideoIssues(fieldSources(pageType, blockTypes, content));
+
 export type SavePageDraftResult =
   | {
       ok: true;
@@ -298,7 +307,7 @@ const carryUnavailableBlocks = async (
  * Issues for the refs across a page's blocks that name no record in their
  * collection, skipping ids the revision this save replaces already held.
  */
-const pageRefIssues = async (
+const pageLinkIssues = async (
   pageType: PageTypeRecord,
   blockTypes: Map<string, BlockTypeRecord>,
   content: PageContent,
@@ -318,7 +327,13 @@ const pageRefIssues = async (
       : []
     ).map(({ id }) => id),
   );
-  return missingRefIssues(uses(content), carried, sql);
+  return [
+    ...(await missingRefIssues(uses(content), carried, sql)),
+    ...(await missingVideoIssues(
+      fieldSources(pageType, blockTypes, content),
+      sql,
+    )),
+  ];
 };
 
 /**
@@ -370,7 +385,7 @@ export const savePageDraft = async (
       return { kind: "conflict" as const, newer: latest };
     }
 
-    const refs = await pageRefIssues(
+    const refs = await pageLinkIssues(
       pageType,
       blockTypes,
       content,
@@ -573,7 +588,7 @@ const writePage = async (
         return { kind: "conflict" as const, newer: latest };
       }
 
-      const refs = await pageRefIssues(
+      const refs = await pageLinkIssues(
         pageType,
         blockTypes,
         input.content,
@@ -792,17 +807,24 @@ export const publishPage = async (
       // publish is refused with a message on the block and nothing goes live.
       // Saving the same draft stayed legal, so the editor can still choose another.
       const existingMedia = await lockReferencedMedia(tx, revision.content);
-      const deletedImages = blockDeletedImageIssues(
-        pageType,
-        blockTypes,
-        asPageContent(revision.content),
-        existingMedia,
-      );
-      if (deletedImages.length > 0) {
+      // An uploaded video can be deleted while a draft waits in just the same way.
+      const deleted = [
+        ...blockDeletedImageIssues(
+          pageType,
+          blockTypes,
+          asPageContent(revision.content),
+          existingMedia,
+        ),
+        ...(await missingVideoIssues(
+          fieldSources(pageType, blockTypes, asPageContent(revision.content)),
+          tx,
+        )),
+      ];
+      if (deleted.length > 0) {
         return {
           ok: false as const,
           reason: "invalid" as const,
-          issues: deletedImages,
+          issues: deleted,
         };
       }
 

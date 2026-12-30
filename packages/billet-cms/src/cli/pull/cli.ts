@@ -60,8 +60,9 @@ try {
       `${summary.tags} tag${summary.tags === 1 ? "" : "s"}, ` +
       `${summary.revisions} revision${summary.revisions === 1 ? "" : "s"}, ` +
       `${summary.redirects} redirect${summary.redirects === 1 ? "" : "s"}, ` +
-      `${summary.media} media row${summary.media === 1 ? "" : "s"} and ` +
-      `${summary.files} file${summary.files === 1 ? "" : "s"}. ` +
+      `${summary.media} media row${summary.media === 1 ? "" : "s"}, ` +
+      `${summary.files} file${summary.files === 1 ? "" : "s"} and ` +
+      `${summary.videos} video${summary.videos === 1 ? "" : "s"}. ` +
       `Local content version ${summary.contentVersion}.`,
   );
 } catch (error) {

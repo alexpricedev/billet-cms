@@ -25,7 +25,12 @@ import { assertName } from "./name";
 import { assertMinMax, assertNonNegativeInteger } from "./options";
 import { type RichTextDocument, richTextSchema } from "./rich-text";
 import { URL_PATTERN, URL_PATTERN_MESSAGE } from "./url";
-import { VIMEO_ID_PATTERN, type VideoValue, YOUTUBE_ID_PATTERN } from "./video";
+import {
+  type AnyVideoValue,
+  VIMEO_ID_PATTERN,
+  type VideoValue,
+  YOUTUBE_ID_PATTERN,
+} from "./video";
 
 export interface FieldOptions {
   label?: string;
@@ -119,6 +124,28 @@ export interface ImageOptions extends FieldOptions {
   /** The preferred aspect ratio, e.g. `"16:9"`. */
   aspect?: string;
 }
+
+export interface VideoOptions extends FieldOptions {
+  /**
+   * Let editors upload a video as well as paste a link. Off by default.
+   *
+   * Turn it on only once the site can play one: the field's value may then be
+   * `{ provider: "upload", id, title }`, which has no player address of its own.
+   * Resolve the id with `resolveCmsVideos`, and add the media origin to the
+   * site's `media-src`.
+   */
+  upload?: boolean;
+}
+
+/**
+ * What a `video()` field holds, given its options: the two services alone
+ * unless `upload` might be on.
+ */
+export type VideoFieldValue<O> = "upload" extends keyof O
+  ? O["upload"] extends false | undefined
+    ? VideoValue
+    : AnyVideoValue
+  : VideoValue;
 
 export interface ListOptions extends FieldOptions {
   /** The fewest entries allowed. */
@@ -301,23 +328,49 @@ const vimeoVideo = z.strictObject({
   title: z.string().min(1).max(MAX_ALT_LENGTH),
 });
 
+/** An uploaded video names its `cms_videos` row, so its id is a UUID. */
+const uploadedVideo = z.strictObject({
+  provider: z.literal("upload"),
+  id: z.uuid(),
+  title: z.string().min(1).max(MAX_ALT_LENGTH),
+});
+
 const videoValue = z.discriminatedUnion("provider", [youTubeVideo, vimeoVideo]);
 
+const videoOrUploadValue = z.discriminatedUnion("provider", [
+  youTubeVideo,
+  vimeoVideo,
+  uploadedVideo,
+]);
+
 /**
- * A video hosted on YouTube or Vimeo.
+ * A video hosted on YouTube or Vimeo or, with `upload: true`, uploaded to the
+ * CMS.
  *
  * The value keeps the service and the video id, never the address an editor
  * pasted: the site asks `videoEmbedUrl` for the player's address, so the
  * privacy-friendly host is decided once rather than by every site. `title` is
  * the iframe's accessible name and is required, like an image's alt text.
+ *
+ * Uploads are off unless a field asks for them, and a field that doesn't ask
+ * publishes exactly what it did before they existed. See `VideoOptions.upload`.
  */
-export const video = <O extends FieldOptions = DefaultOptions>(
+export const video = <O extends VideoOptions = DefaultOptions>(
   options: O = {} as O,
-): Field<FieldValue<VideoValue, O>> => ({
+): Field<FieldValue<VideoFieldValue<O>, O>> => ({
   kind: "video",
   required: options.required !== false,
-  schema: optional(videoValue, options),
-  metadata: (name) => baseMetadata(name, "video", options),
+  schema: optional(
+    (options.upload === true
+      ? videoOrUploadValue
+      : videoValue) as unknown as z.ZodType<VideoFieldValue<O>>,
+    options,
+  ),
+  metadata: (name) => {
+    const metadata = baseMetadata(name, "video", options);
+    if (options.upload === true) metadata.upload = true;
+    return metadata;
+  },
 });
 
 const pageLink = z.strictObject({

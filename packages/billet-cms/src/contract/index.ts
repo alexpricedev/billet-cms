@@ -103,8 +103,15 @@ import { createHash } from "node:crypto";
  * site's `menu()` declared them) and `description` on a menu item. An older
  * CMS has no column for the publish step to write, and an older site's reader
  * refuses a menu holding a description and draws it empty.
+ * 0.24.0 adds uploaded videos: `cms_videos` (the MP4s editors upload, each with
+ * its size, length, captions, current object key and public URL), and a third
+ * kind of video value, `{ provider: "upload", id, title }`, which only a
+ * `video({ upload: true })` field takes. An older CMS has no table to keep
+ * videos in and no control that offers one; an older site has no way to turn
+ * the id into something a page can play. The export document moves to version 6
+ * to carry the videos.
  */
-export const CONTRACT_VERSION = "0.23.0";
+export const CONTRACT_VERSION = "0.24.0";
 
 /**
  * Every relation the CMS creates is prefixed with this, so a CMS instance can
@@ -192,8 +199,29 @@ export const MAX_FILE_UPLOAD_BYTES = 25 * 1024 * 1024;
  */
 export const FILE_CONTENT_TYPE = "application/pdf";
 
-/** The longest display name a file may have, in characters. */
+/** The longest display name a file or a video may have, in characters. */
 export const MAX_FILE_NAME_LENGTH = 200;
+
+/**
+ * The largest video the CMS accepts, in bytes — 100 MB.
+ *
+ * A minute of good 1080p is usually well under it. The CMS never holds a video
+ * in memory, so this is about the bucket and a visitor's connection.
+ */
+export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+/**
+ * The one type of video the CMS stores: an MP4 holding H.264 video and AAC
+ * audio, or no audio. Read from the bytes, never from the browser's claim or
+ * the file's extension.
+ */
+export const VIDEO_CONTENT_TYPE = "video/mp4";
+
+/** The largest captions file the CMS accepts, in bytes — 1 MB. */
+export const MAX_CAPTIONS_UPLOAD_BYTES = 1024 * 1024;
+
+/** The one type of captions the CMS stores: WebVTT, read from the bytes. */
+export const CAPTIONS_CONTENT_TYPE = "text/vtt; charset=utf-8";
 
 /**
  * The longest alt text the CMS stores or accepts, in characters.
@@ -309,6 +337,11 @@ export interface MediaVariant {
  * new key, the same id) moves every link to the new URL without touching a
  * revision.
  *
+ * `videos` is the video library: one row per uploaded MP4, with its display
+ * name, its size and length, the object key and public URL of its current bytes,
+ * and those of its captions when it has any. An uploaded `video()` value stores
+ * only the row's id, for the same reason a link stores a file's.
+ *
  * `sidebar_links` holds what a deploy publishes for `sidebarLinks`: one row per
  * link, in declaration order, with its label, its site path and its icon. A
  * link has no content and nothing points at it, so a publish that changes the
@@ -338,6 +371,7 @@ export const TABLES = {
   tags: "cms_tags",
   menus: "cms_menus",
   files: "cms_files",
+  videos: "cms_videos",
   sidebarLinks: "cms_sidebar_links",
 } as const;
 
@@ -367,8 +401,8 @@ export type TableName = (typeof TABLES)[keyof typeof TABLES];
  *   renders;
  * - the CMS, on a page or slot publish, a page create / rename / settings change
  *   / delete, a media alt-text or focal-point edit, a tag create, edit or
- *   delete, a file upload, replace, rename or delete, and a move of saved media
- *   to a new address.
+ *   delete, a file or video upload, replace, rename or delete, a change to a
+ *   video's captions, and a move of saved media to a new address.
  */
 export const META_KEYS = {
   contractVersion: "contract_version",
@@ -523,6 +557,12 @@ export interface FieldMetadata {
   collection?: string;
   /** Present for image fields: the upload guidance. */
   image?: ImageGuidance;
+  /**
+   * Present for video fields that take an uploaded video as well as a link.
+   * Absent, not `false`, when a field takes links only, so a field that never
+   * turned uploads on publishes the same document it always has.
+   */
+  upload?: true;
   /** Present for list fields: the metadata of the repeated item. */
   of?: FieldMetadata;
   /** Present for group fields: the metadata of each child, in declared order. */
@@ -726,16 +766,16 @@ export const readPageSettings = (
  * the pull replaces local `cms_` content with what came back. It is one-way —
  * nothing is ever pushed back — and it carries **published content only**:
  * pages, slots, menus, the published revisions those point at, redirects,
- * media and file rows, and published collection records. Drafts, users, sessions, tokens
+ * media, file and video rows, and published collection records. Drafts, users, sessions, tokens
  * and definitions are never in it.
  *
  * The shape is fixed here rather than in either service so the CMS's writer and
  * the pull's reader cannot drift. Every field is camelCase and every timestamp
  * an ISO-8601 string, because JSON has no dates.
  *
- * Images and files are exported as their stored rows, whose URLs point at the
- * production bucket, so a pulled site keeps serving production images and
- * files without copying a byte.
+ * Images, files and videos are exported as their stored rows, whose URLs point
+ * at the production bucket, so a pulled site keeps serving production media
+ * without copying a byte.
  */
 export const EXPORT_FORMAT = "billet-cms/export";
 
@@ -744,10 +784,11 @@ export const EXPORT_FORMAT = "billet-cms/export";
  * pages and slots that show them. Version 3 added `tags`, which records' tag
  * fields point at by id. Version 4 added `menus`, with their published
  * revisions among the others. Version 5 added `files`, which file links point
- * at by id. An older document is refused by a pull, which is also refused on
+ * at by id. Version 6 added `videos`, which uploaded video values point at by
+ * id. An older document is refused by a pull, which is also refused on
  * the contract version it carries.
  */
-export const EXPORT_FORMAT_VERSION = 5;
+export const EXPORT_FORMAT_VERSION = 6;
 
 /** A `cms_media` row, as the export carries it. */
 export interface ExportedMedia {
@@ -777,6 +818,40 @@ export interface ExportedFile {
   objectKey: string;
   url: string;
   version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Where a video's captions are, and what a player calls them. */
+export interface ExportedCaptions {
+  objectKey: string;
+  url: string;
+  /** A language tag, e.g. `en` or `cy`. */
+  language: string;
+  /** What the player's menu shows, e.g. "English". */
+  label: string;
+}
+
+/** A `cms_videos` row, as the export carries it. Every video is exported. */
+export interface ExportedVideo {
+  id: string;
+  name: string;
+  filename: string;
+  contentType: string;
+  byteSize: number;
+  contentSha256: string;
+  objectKey: string;
+  url: string;
+  version: number;
+  width: number;
+  height: number;
+  durationSeconds: number;
+  captions: ExportedCaptions | null;
+  /**
+   * How many captions files it has had. It names the next one's key, so a copy
+   * has to carry on from it rather than reuse a key.
+   */
+  captionsVersion: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -889,13 +964,14 @@ export interface CmsExport {
   redirects: ExportedRedirect[];
   media: ExportedMedia[];
   files: ExportedFile[];
+  videos: ExportedVideo[];
 }
 
 /**
  * Read a value that claims to be an export document, or `null`.
  *
  * Deliberately shallow: it proves the envelope — the format marker, the version
- * and the nine arrays — so a pull fails with a clear message on a wrong URL, an
+ * and the ten arrays — so a pull fails with a clear message on a wrong URL, an
  * HTML error page or an incompatible CMS, without re-validating every row (the
  * CMS wrote those). A caller that gets `null` should report the URL it fetched,
  * not the value.
@@ -915,6 +991,7 @@ export const asCmsExport = (value: unknown): CmsExport | null => {
     "redirects",
     "media",
     "files",
+    "videos",
   ] as const;
   if (!arrays.every((key) => Array.isArray(record[key]))) return null;
   return value as CmsExport;

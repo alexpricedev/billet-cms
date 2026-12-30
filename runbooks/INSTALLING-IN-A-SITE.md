@@ -516,6 +516,37 @@ PDFs are served from the media bucket under `files/<id>/<version>/<name>.pdf`
 with the type `application/pdf`, so the browser opens them inline. A link
 navigates rather than embeds, so the site's CSP needs no change for them.
 
+### Uploaded videos
+
+A `video()` field takes YouTube and Vimeo links. To let editors upload a file
+too, do these in order:
+
+1. Allow the media origin in the site's `media-src` (step 8).
+2. If the site serves its own media with `createStorageHandler`, use
+   `@alexpricedev/billet-storage` 0.2.0 or later, so it answers byte ranges.
+   Safari won't play a video without them. Any compression step must leave a
+   `206` response, and one with `Content-Range`, untouched.
+3. Resolve the ids and pass the result when rendering:
+
+```ts
+import { renderCmsVideo, resolveCmsVideos } from "@alexpricedev/billet-cms/server";
+
+const uploads = await resolveCmsVideos(
+  db,
+  video.provider === "upload" ? [video.id] : [],
+);
+const html = renderCmsVideo(video, uploads.get(video.id)); // "" once deleted
+```
+
+4. Turn it on: `video({ label: "Video", upload: true })`, and deploy.
+
+Check it with `curl -s -o /dev/null -D - -H "Range: bytes=0-99" <video url>`: it
+should answer `206` with a `Content-Length` of 100.
+
+Captions load from the same place as the video. If that isn't the site's own
+address, the bucket must allow the site's origin with CORS, and `renderCmsVideo`
+needs `{ crossOrigin: true }` as its third argument.
+
 **Preview on a page you render yourself.** Read the access once per request and
 pass it to each slot:
 
@@ -783,6 +814,8 @@ const mediaOrigin = (): string => {
 const CONTENT_SECURITY_POLICY = [
   // …
   `img-src 'self' data:${mediaOrigin() ? ` ${mediaOrigin()}` : ""}`,
+  // Only if a `video()` field takes uploads.
+  `media-src 'self'${mediaOrigin() ? ` ${mediaOrigin()}` : ""}`,
   // …
 ];
 ```
@@ -792,8 +825,8 @@ produce a malformed header, and an unset or unparseable value contributes
 nothing rather than breaking the policy. The CMS does the same thing for its own
 policy, in `app/src/server/utils/security-headers.ts`.
 
-Set `Cache-Control: public, max-age=31536000, immutable` on `media/*` and
-`files/*` as a bucket rule. Object keys carry a UUID per upload, and a file's
+Set `Cache-Control: public, max-age=31536000, immutable` on `media/*`,
+`files/*` and `videos/*` as a bucket rule. Object keys carry a UUID per upload, and a file's
 also its version, and are never rewritten, so a cached image or PDF can never
 go stale: a replaced file moves to a new key and every link follows it.
 Deleting an image or a file removes the object but does not purge a CDN edge;
@@ -808,7 +841,7 @@ On the site:
 |---|---|
 | `CMS_URL` | The CMS origin, e.g. `https://cms.example.com`. The Edit content link, the sign-in route and the preview banner's editor link are hidden or disabled without it. |
 | `DATABASE_URL` | The shared Postgres. The same value the CMS is given. |
-| `MEDIA_PUBLIC_BASE_URL` | The bucket's public base URL, used here only to build `img-src`. Optional; without it, no CMS images. |
+| `MEDIA_PUBLIC_BASE_URL` | The bucket's public base URL, used here only to build `img-src` and `media-src`. Optional; without it, no CMS images. |
 | `CMS_EXPORT_TOKEN` | Only for `cms:pull` in local or preview environments. Never in production. |
 
 On the CMS (see [Deploying the CMS](../README.md#deploying-the-cms)): its own
@@ -857,7 +890,7 @@ no data to change by hand. In this order:
 2. Set `MEDIA_PUBLIC_BASE_URL` to the new address on **both** the CMS and the
    site, and `SITE_APP_URL` on the CMS.
 3. Restart the CMS, then deploy the site. As the CMS starts, it moves every saved
-   image size and PDF to the new address, and the site follows within a few
+   image size, PDF and video to the new address, and the site follows within a few
    seconds. The CMS's log says how many it moved. In this order, visitors on the
    new domain never meet an image the site's own `img-src` blocks.
 4. Open **Media** in the CMS. The images should show, with no warning about

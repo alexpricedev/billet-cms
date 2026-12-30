@@ -1,9 +1,9 @@
 /**
  * Keeping saved media on the address the CMS serves media from now.
  *
- * Every image rendition and every PDF is stored with its object key *and* its
- * whole public URL (`cms_media.variants`, `cms_files.url`), so a site can
- * render one with no bucket configuration. The URL is the key under whatever
+ * Every image rendition, PDF, video and captions file is stored with its object
+ * key *and* its whole public URL (`cms_media.variants`, `cms_files.url`,
+ * `cms_videos.url` and `captions_url`), so a site can render one with no bucket configuration. The URL is the key under whatever
  * `MEDIA_PUBLIC_BASE_URL` was at the upload, so when a site moves to its own
  * domain everything uploaded before the move still names the old one: the
  * CMS's `img-src` blocks its preview, and the live site goes on loading it from
@@ -24,7 +24,7 @@
  * instance's address in `cms_meta.media_address`; a later run moves nothing
  * unless that is still its own.
  *
- * Content names images and files by id, so no page, draft or revision changes.
+ * Content names images, files and videos by id, so no page, draft or revision changes.
  */
 import type { MediaVariant } from "@alexpricedev/billet-cms/contract";
 import type { SQL } from "bun";
@@ -49,14 +49,19 @@ export interface UpdateAddressesResult {
   images: number;
   /** PDFs that now have the current address. */
   files: number;
+  /** Videos that now have the current address, their captions with them. */
+  videos: number;
   /** Rows on another address whose objects this CMS's bucket didn't confirm. */
   left: number;
 }
 
+/** The order rows are written in, so two instances can't deadlock. */
+const KINDS = ["images", "files", "videos"] as const;
+
 /** A row on an old address: the objects it names, and how to move it. */
 interface StaleRow {
   id: string;
-  kind: "images" | "files";
+  kind: (typeof KINDS)[number];
   keys: string[];
   /** Write the new address. False when the row changed or went meanwhile. */
   move: (tx: SQL) => Promise<boolean>;
@@ -156,6 +161,51 @@ const staleFiles = async (
   });
 };
 
+const staleVideos = async (
+  sql: SQL,
+  storage: MediaStorage,
+): Promise<StaleRow[]> => {
+  const rows = (await sql`
+    SELECT id, object_key, url, captions_key, captions_url FROM cms_videos
+  `) as {
+    id: string;
+    object_key: string;
+    url: string;
+    captions_key: string | null;
+    captions_url: string | null;
+  }[];
+  return rows.flatMap((row) => {
+    const { id, object_key: key, captions_key: captionsKey } = row;
+    let url: string;
+    let captionsUrl: string | null;
+    try {
+      url = storage.publicUrl(key);
+      captionsUrl = captionsKey && storage.publicUrl(captionsKey);
+    } catch {
+      return [];
+    }
+    if (url === row.url && captionsUrl === row.captions_url) return [];
+    return [
+      {
+        id,
+        kind: "videos" as const,
+        keys: captionsKey ? [key, captionsKey] : [key],
+        // Only what was read is moved, as with a file: new bytes or captions
+        // since then came with the current address.
+        move: async (tx) => {
+          const moved = await tx`
+            UPDATE cms_videos SET url = ${url}, captions_url = ${captionsUrl}
+            WHERE id = ${id} AND object_key = ${key}
+              AND captions_key IS NOT DISTINCT FROM ${captionsKey}::text
+            RETURNING id
+          `;
+          return moved.length > 0;
+        },
+      },
+    ];
+  });
+};
+
 /** True when the bucket holds every one of `keys`. */
 const holdsAll = async (
   storage: MediaStorage,
@@ -181,7 +231,12 @@ class AddressChanged extends Error {}
 export const updateMediaAddresses = async (
   options: UpdateAddressesOptions = {},
 ): Promise<UpdateAddressesResult> => {
-  const result: UpdateAddressesResult = { images: 0, files: 0, left: 0 };
+  const result: UpdateAddressesResult = {
+    images: 0,
+    files: 0,
+    videos: 0,
+    left: 0,
+  };
   const storage =
     options.storage === undefined ? getMediaStorage() : options.storage;
   if (!storage) return result;
@@ -200,6 +255,7 @@ export const updateMediaAddresses = async (
   const stale = [
     ...(await staleImages(sql, storage)),
     ...(await staleFiles(sql, storage)),
+    ...(await staleVideos(sql, storage)),
   ];
   if (stale.length === 0) return result;
 
@@ -223,19 +279,18 @@ export const updateMediaAddresses = async (
   // instance starting with this one. Any other order here could deadlock.
   held.sort(
     (a, b) =>
-      Number(a.kind === "files") - Number(b.kind === "files") ||
-      (a.id < b.id ? -1 : 1),
+      KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.id < b.id ? -1 : 1),
   );
 
   if (held.length > 0) {
-    const moved = { images: 0, files: 0 };
+    const moved = { images: 0, files: 0, videos: 0 };
     try {
       await sql.begin(async (tx) => {
         for (const row of held) {
           if (await row.move(tx)) moved[row.kind] += 1;
         }
-        if (moved.images + moved.files === 0) return;
-        // Sites cache images and files against `content_version`, so without
+        if (moved.images + moved.files + moved.videos === 0) return;
+        // Sites cache what they read here against `content_version`, so without
         // the bump they would go on rendering the old address. The check is
         // part of the same write, so an instance starting with another address
         // either sees these rows or stops them.
@@ -252,11 +307,10 @@ export const updateMediaAddresses = async (
       if (error instanceof AddressChanged) return result;
       throw error;
     }
-    result.images = moved.images;
-    result.files = moved.files;
+    Object.assign(result, moved);
     log.info(
       "media",
-      `Moved ${result.images} images and ${result.files} files to the current MEDIA_PUBLIC_BASE_URL.`,
+      `Moved ${moved.images} images, ${moved.files} files and ${moved.videos} videos to the current MEDIA_PUBLIC_BASE_URL.`,
     );
   }
 
@@ -265,8 +319,8 @@ export const updateMediaAddresses = async (
     log.warn(
       "media",
       failure === null
-        ? `Left ${result.left} images or files on another address: they aren't in this CMS's bucket.`
-        : `Left ${result.left} images or files on another address; the bucket could not be checked for some: ${failure instanceof Error ? failure.message : String(failure)}`,
+        ? `Left ${result.left} images, files or videos on another address: they aren't in this CMS's bucket.`
+        : `Left ${result.left} images, files or videos on another address; the bucket could not be checked for some: ${failure instanceof Error ? failure.message : String(failure)}`,
     );
   }
   return result;

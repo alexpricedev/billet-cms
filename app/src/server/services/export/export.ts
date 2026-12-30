@@ -4,7 +4,7 @@
  * `GET /export` answers with everything a local or preview environment needs to
  * serve the same published site, and nothing it shouldn't have: published pages,
  * slots and menus, published collection records, the revisions those point at,
- * redirects, and media and file rows. Drafts,
+ * redirects, and media, file and video rows. Drafts,
  * users, sessions, tokens and definitions are never selected, so the query set
  * here is also the scope guarantee — there is no flag to widen it.
  *
@@ -15,7 +15,7 @@
  * guardrail — export never writes — and `REPEATABLE READ` is the least isolation
  * that gives one stable snapshot, without `SERIALIZABLE`'s serialization
  * failures. The reads are ordered (pages by URL, slots and menus by position
- * then name, revisions by id, redirects by path, media and files by creation)
+ * then name, revisions by id, redirects by path, media, files and videos by creation)
  * so two exports of the same content are identical apart from `exportedAt`.
  */
 
@@ -32,6 +32,7 @@ import {
   type ExportedRevision,
   type ExportedSlot,
   type ExportedTag,
+  type ExportedVideo,
   type MediaVariant,
 } from "@alexpricedev/billet-cms/contract";
 import type { SQL, TransactionSQL } from "bun";
@@ -145,6 +146,17 @@ interface FileRow {
   updated_at: Date;
 }
 
+interface VideoRow extends FileRow {
+  width: number;
+  height: number;
+  duration_seconds: number;
+  captions_key: string | null;
+  captions_url: string | null;
+  captions_language: string | null;
+  captions_label: string | null;
+  captions_version: number;
+}
+
 const toPage = (row: PageRow): ExportedPage => ({
   id: row.id,
   pageType: row.page_type,
@@ -246,6 +258,26 @@ const toFile = (row: FileRow): ExportedFile => ({
   version: row.version,
   createdAt: iso(row.created_at),
   updatedAt: iso(row.updated_at),
+});
+
+const toVideo = (row: VideoRow): ExportedVideo => ({
+  ...toFile(row),
+  width: row.width,
+  height: row.height,
+  durationSeconds: Number(row.duration_seconds),
+  captions:
+    row.captions_key &&
+    row.captions_url &&
+    row.captions_language &&
+    row.captions_label
+      ? {
+          objectKey: row.captions_key,
+          url: row.captions_url,
+          language: row.captions_language,
+          label: row.captions_label,
+        }
+      : null,
+  captionsVersion: row.captions_version,
 });
 
 /**
@@ -400,9 +432,19 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       ORDER BY created_at, id
     `) as FileRow[];
 
+    // Every video too, on the same terms.
+    const videoRows = (await tx`
+      SELECT id, name, filename, content_type, byte_size, content_sha256,
+             object_key, url, version, width, height, duration_seconds,
+             captions_key, captions_url, captions_language, captions_label,
+             captions_version, created_at, updated_at
+      FROM cms_videos
+      ORDER BY created_at, id
+    `) as VideoRow[];
+
     log.info(
       "export",
-      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${menuRows.length} menus, ${recordRows.length} records, ${mediaRows.length} media, ${fileRows.length} files`,
+      `Export document built: ${pageRows.length} pages, ${slotRows.length} slots, ${menuRows.length} menus, ${recordRows.length} records, ${mediaRows.length} media, ${fileRows.length} files, ${videoRows.length} videos`,
     );
 
     return {
@@ -420,5 +462,6 @@ export const buildExport = async (sql: SQL = db): Promise<CmsExport> =>
       redirects: redirectRows.map(toRedirect),
       media: mediaRows.map(toMedia),
       files: fileRows.map(toFile),
+      videos: videoRows.map(toVideo),
     };
   });

@@ -25,13 +25,14 @@ import {
 import type { SQL } from "bun";
 import { CMS_SIGN_IN_PATH } from "../packages/billet-cms/src/contract/index.ts";
 import type {
+  AnyVideoValue,
   RichTextDocument,
-  VideoValue,
 } from "../packages/billet-cms/src/fields/index.ts";
 import type {
   CmsMediaReader,
   CmsPageBlock,
   CmsPagesReader,
+  CmsVideosReader,
   ContentReader,
   MenuEntry,
 } from "../packages/billet-cms/src/server/index.ts";
@@ -39,6 +40,7 @@ import {
   createCmsMedia,
   createCmsPageRoute,
   createCmsPages,
+  createCmsVideos,
   createContentReader,
   renderCmsImage,
   renderCmsVideo,
@@ -105,7 +107,7 @@ const html = (body: string, status = 200): Response =>
 const STYLE =
   "body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#222}" +
   "header,main,footer{max-width:48rem;margin:0 auto;padding:1rem}" +
-  "nav a{margin-right:1rem}img{max-width:100%;height:auto}" +
+  "nav a{margin-right:1rem}img,video{max-width:100%;height:auto}" +
   "section{margin:2rem 0}h1{overflow-wrap:anywhere}";
 
 /**
@@ -148,6 +150,7 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
   const reader: ContentReader = createContentReader({ sql });
   const mediaReader: CmsMediaReader = createCmsMedia({ sql });
   const pagesReader: CmsPagesReader = createCmsPages({ sql });
+  const videosReader: CmsVideosReader = createCmsVideos({ sql });
 
   /**
    * The site's own login: a form that signs a known site user in. A real site
@@ -219,6 +222,18 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
     return renderCmsImage(media, photo.alt ? { alt: photo.alt } : {});
   };
 
+  /**
+   * A video field's value: an embed for YouTube and Vimeo, and for an upload a
+   * player, or "" once the video has been deleted.
+   */
+  const renderVideo = async (value: unknown): Promise<string> => {
+    const clip = value as AnyVideoValue | undefined;
+    if (!clip) return "";
+    if (clip.provider !== "upload") return renderCmsVideo(clip);
+    const uploads = await videosReader.resolveVideos([clip.id]);
+    return renderCmsVideo(clip, uploads.get(clip.id));
+  };
+
   /** A stored link as an anchor, or "" when its page is gone. */
   const renderLink = async (
     value: unknown,
@@ -277,14 +292,14 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
         return (
           `<section data-block="feature"><h2>` +
           `${escapeHtml(heading)}</h2>` +
-          `${renderCmsVideo(block.clip as VideoValue)}` +
-          `${renderCmsVideo(block.trailer as VideoValue)}` +
+          `${await renderVideo(block.clip)}` +
+          `${await renderVideo(block.trailer)}` +
           `<ul class="cms-video-clips">` +
-          `${clips
-            .map((clip) => `<li>${renderCmsVideo(clip as VideoValue)}</li>`)
+          `${(await Promise.all(clips.map(renderVideo)))
+            .map((clip) => `<li>${clip}</li>`)
             .join("")}</ul>` +
           `<h3>${escapeHtml(String(media.heading ?? ""))}</h3>` +
-          `${renderCmsVideo(media.clip as VideoValue)}</section>`
+          `${await renderVideo(media.clip)}</section>`
         );
       }
       case "steps": {
@@ -414,6 +429,7 @@ export const createSite = (sql: SQL, options: E2eSiteOptions = {}): E2eSite => {
       reader.invalidate();
       mediaReader.invalidate();
       pagesReader.invalidate();
+      videosReader.invalidate();
     },
   };
 };

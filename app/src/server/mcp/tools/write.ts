@@ -29,6 +29,7 @@ import {
   getSlotById,
   getSlotByName,
   listBlockTypes,
+  missingPageVideoIssues,
   movePage,
   normaliseBlockContent,
   type PageBlock,
@@ -48,6 +49,7 @@ import {
   getMediaById,
   type ImageGuidance,
 } from "../../services/media";
+import { missingVideoIssues } from "../../services/videos";
 import type { McpActor } from "../auth";
 import {
   errorResult,
@@ -146,6 +148,14 @@ const TOO_LARGE_MESSAGE =
 const tooLarge = (value: unknown): boolean =>
   Buffer.byteLength(JSON.stringify(value), "utf8") > MAX_CONTENT_BYTES;
 
+/** A video id that names nothing in the library. */
+const missingVideos = (issues: { path: string; message: string }[]) =>
+  issuesResult(
+    `The content names ${issues.length} uploaded video(s) that aren't in the library. Use list_videos to get an id.`,
+    "invalid",
+    { issues },
+  );
+
 const tooLargeResult = () =>
   issuesResult(TOO_LARGE_MESSAGE, "invalid", {
     issues: [{ path: "(content)", message: TOO_LARGE_MESSAGE }],
@@ -229,6 +239,11 @@ export const registerWriteTools = (
           );
         }
 
+        const missing = await missingVideoIssues([
+          { fields: blockType.fields, content: videos.content },
+        ]);
+        if (missing.length > 0) return missingVideos(missing);
+
         const guidance = await checkImageGuidance(
           blockType.fields,
           videos.content,
@@ -301,6 +316,13 @@ export const registerWriteTools = (
             { issues: validation.issues },
           );
         }
+
+        const missing = await missingPageVideoIssues(
+          pageType,
+          blockTypes,
+          validation.content,
+        );
+        if (missing.length > 0) return missingVideos(missing);
 
         const guidance = await pageImageGuidance(
           blockTypes,

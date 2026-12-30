@@ -18,7 +18,8 @@ editor has something to show:
 - Blocks: `hero` (heading, photo), `text` (rich text), `gallery` (list of
   images, 1–6), `quote` (text, attribution, link), `cta` (heading, link),
   `feature` (heading; a required video clip and an optional trailer; a list of
-  clips; a group with a heading and a clip).
+  clips; a group with a heading and a clip). The trailer and the clips in the
+  list also take uploads.
 - Slots: `home.hero`, `footer.cta`.
 - Menu: `header`, published (a "Studio" heading over two page links, then
   `/work`).

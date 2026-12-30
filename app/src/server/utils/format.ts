@@ -51,3 +51,22 @@ export const formatTime = (date: Date): string =>
     minute: "2-digit",
     timeZone: "UTC",
   });
+
+const MB = 1024 * 1024;
+
+/** A byte count as an editor reads it: "820 KB", "3.4 MB". */
+export const formatFileSize = (bytes: number): string =>
+  bytes < MB
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / MB).toFixed(1)} MB`;
+
+/** A video's length as a player shows it: "0:07", "12:34", "1:02:03". */
+export const formatDuration = (seconds: number): string => {
+  const total = Math.max(0, Math.round(seconds));
+  const two = (value: number): string => String(value).padStart(2, "0");
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor(total / 60) % 60;
+  return hours > 0
+    ? `${hours}:${two(minutes)}:${two(total % 60)}`
+    : `${minutes}:${two(total % 60)}`;
+};

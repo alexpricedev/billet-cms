@@ -22,8 +22,10 @@ mock.module("../database", () => ({
   },
 }));
 
+import { seedVideo } from "../../test-utils/videos";
 import { db } from "../database";
 import { createFile, getFileById, replaceFile } from "../files";
+import { getVideoById, setVideoCaptions } from "../videos";
 import { updateMediaAddresses } from "./addresses";
 import { createMedia, getMediaById, type MediaRecord } from "./media";
 
@@ -90,6 +92,7 @@ describe("updateMediaAddresses", () => {
     ).toEqual({
       images: 1,
       files: 1,
+      videos: 0,
       left: 0,
     });
 
@@ -112,9 +115,44 @@ describe("updateMediaAddresses", () => {
     ).toEqual({
       images: 0,
       files: 0,
+      videos: 0,
       left: 0,
     });
     expect(await contentVersion()).toBe(before + 1);
+  });
+
+  test("moves a video and its captions together", async () => {
+    const video = await seedVideo(old);
+    const captioned = await setVideoCaptions(video.id, {
+      bytes: new TextEncoder().encode(
+        "WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n",
+      ),
+      language: "en",
+      actorId: null,
+      storage: old,
+    });
+    if (!captioned.ok) throw new Error("captions failed");
+    const live = servedFrom(LIVE, old);
+
+    expect(
+      await updateMediaAddresses({ starting: true, storage: live }),
+    ).toEqual({ images: 0, files: 0, videos: 1, left: 0 });
+
+    const moved = await getVideoById(video.id);
+    expect(moved?.url).toBe(`${LIVE}/${video.objectKey}`);
+    expect(moved?.captions?.url).toBe(
+      `${LIVE}/${captioned.video.captions?.objectKey}`,
+    );
+    expect(moved?.updatedAt).toEqual(captioned.video.updatedAt);
+  });
+
+  test("leaves a video whose bytes aren't in this bucket", async () => {
+    const video = await seedVideo(old);
+    const elsewhere = createMemoryStorage({ publicBaseUrl: LIVE });
+    expect(
+      await updateMediaAddresses({ starting: true, storage: elsewhere }),
+    ).toEqual({ images: 0, files: 0, videos: 0, left: 1 });
+    expect((await getVideoById(video.id))?.url).toBe(video.url);
   });
 
   test("a running site shows the new domain without a republish", async () => {
@@ -172,7 +210,7 @@ describe("updateMediaAddresses", () => {
         starting: true,
         storage: servedFrom(LIVE, old),
       }),
-    ).toEqual({ images: 1, files: 0, left: 2 });
+    ).toEqual({ images: 1, files: 0, videos: 0, left: 2 });
 
     expect(urlsOf(await getMediaById(media.id))).toEqual(before);
     expect((await getFileById(file.id))?.url).toBe(file.url);
@@ -191,6 +229,7 @@ describe("updateMediaAddresses", () => {
     ).toEqual({
       images: 0,
       files: 0,
+      videos: 0,
       left: 1,
     });
     expect(urlsOf(await getMediaById(media.id))).toEqual(urlsOf(media));
@@ -226,6 +265,7 @@ describe("updateMediaAddresses", () => {
     expect(await updateMediaAddresses({ starting: true, storage })).toEqual({
       images: 0,
       files: 1,
+      videos: 0,
       left: 1,
     });
     expect((await getFileById(fine.id))?.url.startsWith(LIVE)).toBe(true);
@@ -265,6 +305,7 @@ describe("updateMediaAddresses", () => {
     expect(await updateMediaAddresses({ storage: old })).toEqual({
       images: 0,
       files: 0,
+      videos: 0,
       left: 0,
     });
     expect(urlsOf(await getMediaById(media.id))[0]).toStartWith(LIVE);
@@ -291,6 +332,7 @@ describe("updateMediaAddresses", () => {
     expect(await updateMediaAddresses({ starting: true, storage })).toEqual({
       images: 0,
       files: 0,
+      videos: 0,
       left: 0,
     });
     expect(urlsOf(await getMediaById(media.id))[0]).toStartWith(LIVE);
@@ -339,6 +381,7 @@ describe("updateMediaAddresses", () => {
     ).toEqual({
       images: 0,
       files: 0,
+      videos: 0,
       left: 0,
     });
     await db`UPDATE cms_media SET variants = '[{"width": 480}]'::jsonb WHERE id = ${media.id}`;
@@ -347,6 +390,6 @@ describe("updateMediaAddresses", () => {
         starting: true,
         storage: servedFrom(LIVE, old),
       }),
-    ).toEqual({ images: 0, files: 0, left: 0 });
+    ).toEqual({ images: 0, files: 0, videos: 0, left: 0 });
   });
 });

@@ -3,6 +3,7 @@ import { DiscardDraft } from "../../components/cms/discard-draft";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
 import { SaveBar } from "../../components/cms/save-bar";
+import type { VideoLibrary } from "../../components/cms/video-upload";
 import { Flash, type FlashField } from "../../components/flash";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
@@ -51,6 +52,8 @@ export interface SlotFormProps {
    * id. One map serves the top-level fields and every list row.
    */
   pickerImages: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   /** The records a `ref` field offers, keyed by collection name. */
   refOptions?: RecordOptions;
   /** The files a `link` field and a rich text link may point at. */
@@ -87,6 +90,7 @@ export const SlotForm = ({
   publishedRevisionAt,
   removedFieldNames,
   pickerImages,
+  videoLibrary,
   refOptions,
   files,
   uploadCsrfToken,
@@ -271,6 +275,7 @@ export const SlotForm = ({
           content={content}
           errorsByField={errorsByField}
           pickerImages={pickerImages}
+          videoLibrary={videoLibrary}
           refOptions={refOptions}
           files={files}
           uploadCsrfToken={uploadCsrfToken}
@@ -308,6 +313,9 @@ export const SlotForm = ({
 
       <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
       <script type="module" src={getAssetUrl("/assets/image-picker.js")} />
+      {videoLibrary && (
+        <script type="module" src={getAssetUrl("/assets/video-upload.js")} />
+      )}
     </Layout>
   );
 };

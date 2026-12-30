@@ -105,6 +105,7 @@ Everything has a fixed id and timestamp; loading twice gives identical rows
 | 09 Clear out a used image | `team` detail, Zofia | `team` on two pages; `office` unused |
 | 10 Pull content | `/cms/export`, Ade | one live and one revoked token |
 | 11 Preview what I just typed | `home.hero`, Leo | nothing extra — the story is what happens when you *don't* save first |
+| 18 Upload a video | `/about` editor, Leo | the Feature block's Trailer and Clips take uploads; bring your own MP4 |
 
 ## Uploads without a bucket
 
@@ -113,7 +114,8 @@ objects to a directory instead, and `MEDIA_PUBLIC_BASE_URL` names where they are
 served: the fixture site serves the directory at `/media/*`. It is for
 development and tests only: with `NODE_ENV=production` the CMS ignores
 `MEDIA_LOCAL_DIR` (with a warning), so the no-bucket refusal stays. The site's
-CSP `img-src` picks the site's origin up from `MEDIA_PUBLIC_BASE_URL`.
+CSP `img-src` and `media-src` pick the site's origin up from
+`MEDIA_PUBLIC_BASE_URL`.
 
 ## The guards
 

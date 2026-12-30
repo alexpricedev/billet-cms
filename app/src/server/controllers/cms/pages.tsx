@@ -63,6 +63,7 @@ import {
   warningsParam,
 } from "./params";
 import { previewRedirect } from "./preview";
+import { loadVideoLibrary } from "./video-library";
 
 /**
  * A one-line outcome shown above a page form after a save, publish or restore.
@@ -444,11 +445,15 @@ export const renderPageForm = async (
   // and every block type the page type allows, so a block added in the
   // browser has its options too.
   const allowed = new Set(pageType.allowedBlocks);
-  const refOptions = await loadRecordOptions([
+  const formFields = [
     ...pageType.fields,
     ...blockTypes
       .filter((blockType) => allowed.has(blockType.name))
       .flatMap((blockType) => blockType.fields),
+  ];
+  const [refOptions, videoLibrary] = await Promise.all([
+    loadRecordOptions(formFields),
+    loadVideoLibrary(sessionId, formFields),
   ]);
 
   const settingsErrors = new Map<string, FieldError[]>();
@@ -500,6 +505,7 @@ export const renderPageForm = async (
       pages={pages}
       files={files}
       pickerImages={pickerImages}
+      videoLibrary={videoLibrary}
       socialImage={socialImage}
       uploadCsrfToken={uploadCsrfToken}
       settingsErrors={settingsErrors}

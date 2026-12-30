@@ -64,6 +64,7 @@ const RESET_TABLES = [
   "cms_audit",
   "cms_export_tokens",
   "cms_media",
+  "cms_videos",
   "cms_redirects",
   "cms_pages",
   "cms_records",

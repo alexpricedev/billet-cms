@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.32.0
+
+**Editors can upload a video file to a video field.**
+
+- **Opt in per field.** `video({ upload: true })` takes an uploaded MP4 as well as
+  a YouTube or Vimeo link. It's off by default, and a field without it looks and
+  works as before. Existing values don't change.
+- **In the form.** An editor uploads a video or chooses one from the library, sees
+  the upload's progress, and plays it before saving. Changing between an upload
+  and a link keeps the title. Captions are optional, as a WebVTT (`.vtt`) file.
+- **What's accepted.** H.264 MP4 with AAC or no audio, up to 100 MB, checked from
+  the file itself. Anything else is refused with a message that says what to do.
+  Nothing is transcoded.
+- **Videos.** A new screen to rename, replace, caption and delete videos, showing
+  where each one is used. It appears once a published field has `upload: true`.
+- **On the site.** `resolveCmsVideos` turns stored ids into addresses, sizes and
+  captions, and `renderCmsVideo` takes the result. A deleted video reads as no
+  video. Uploads have their own type, `AnyVideoValue`; `VideoValue` is unchanged.
+- **Elsewhere.** Export, `cms:pull` and a domain change carry videos and captions.
+  AI apps can list videos and set one on a field, but not upload one.
+
+**Deploy the CMS and the site together.** The contract version is now `0.24.0`, and
+the CMS adds a `cms_videos` table when it starts.
+
+Before turning uploads on for a site:
+
+- Add the media origin to the site's `media-src`, or the browser blocks the video.
+- If the site serves its own media with `createStorageHandler`, update
+  `@alexpricedev/billet-storage` to 0.2.0, which answers the byte ranges Safari
+  needs. Check that the site's compression leaves `206` responses alone.
+- If captions come from another origin, allow the site's origin with CORS on the
+  bucket and pass `crossOrigin` to `renderCmsVideo`.
+
 ## 0.31.0
 
 **Images and PDFs follow a site to its new domain.**

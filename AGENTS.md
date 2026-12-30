@@ -86,7 +86,7 @@ repo. This file is only the invariants.
   round 4 removed it). A session stores the site user's id and re-reads the view
   on every request, so a site that removes an account ends the session at the
   next request. There is no CMS account to provision.
-- **Three recorded exceptions to server-rendered interaction, and no more.**
+- **Four recorded exceptions to server-rendered interaction, and no more.**
   `src/client/components/preview-guard.ts` is the smaller one: Preview mints a
   token for the last *saved* revision, so pressed with unsaved edits on screen
   it shows older words and says nothing about why. The guard marks the form
@@ -145,6 +145,13 @@ repo. This file is only the invariants.
   of its own — it is the staged-tile state around `upload-shared.ts`.
   `boundaries.test.ts` allows those departures in those files under their own
   byte budgets; keep them there.
+
+  The fourth: **the video upload.** `src/client/video-upload.ts` is loaded only
+  by a form with a `video({ upload: true })` field and by the Videos screens. It
+  XHRs the raw file to the two upload routes for progress and Cancel, posts
+  captions, and swaps a field between a link and an upload. The library itself
+  is a server-rendered `<select>`, and the video's id sits in a hidden input that
+  `cms-form.ts` serialises, so a stored upload submits unchanged without it.
 - **Preview is a token row, not an API.** `cms_preview_tokens` holds a hashed,
   30-minute, single-page token. The CMS mints
   one and opens `<SITE_APP_URL><path>?cms_preview=…`; the plugin
@@ -209,7 +216,7 @@ repo. This file is only the invariants.
   `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `MEDIA_PUBLIC_BASE_URL` (plus
   `S3_REGION` / `S3_ENDPOINT` when the provider needs them); uploads are simply
   refused, with a message, until they are set. A site's CSP `img-src` must
-  allow the bucket host.
+  allow the bucket host, and `media-src` too if it plays uploaded videos.
 
   The MCP `upload_media` tool calls the same `createMedia` with
   `reuseIdentical`: every upload records `cms_media.content_sha256` (the bytes
@@ -325,7 +332,7 @@ repo. This file is only the invariants.
   nothing. Dates compare as text with `COLLATE "C"`, which is why a stored date
   is fixed-width wall-clock text with no zone.
 - **A video is a stored provider and id, never a URL.** `video()` records
-  `{provider: "youtube" | "vimeo", id, title}`, and the title is required and
+  `{provider: "youtube" | "vimeo", id, title}` (or `"upload"`, below), and the title is required and
   capped like alt text. The form posts the pasted link; `normaliseVideoContent`
   in `fields/video.ts` parses it before validation at every write path — slot
   and page drafts and the MCP tools — walking the metadata tree through a
@@ -337,6 +344,25 @@ repo. This file is only the invariants.
   `https://www.youtube-nocookie.com` and `https://player.vimeo.com`; the CMS's
   own headers allow the same two so the editor sees the saved video in the
   form.
+- **Uploaded videos are opt-in per field, behind `cms_videos`.**
+  `video({ upload: true })` also takes `{provider: "upload", id, title}`. It is
+  off by default and has types of its own (`AnyVideoValue`), so a site that
+  can't play uploads is never handed one. Migration `036` adds the table. The
+  rules live in `services/videos/`: the MP4 is read from its bytes (`mp4.ts`),
+  H.264 with AAC or no audio only, at most `MAX_VIDEO_UPLOAD_BYTES` (100 MB),
+  with the `moov` box moved to the front. A stored video is
+  `videos/<id>/<version>/<slug>.mp4`; identical bytes answer with the video that
+  holds them, and a replace works like a file's. One captions track belongs to
+  the video, not to the place that uses it, and is live at once. Every save and
+  publish refuses an upload id that isn't in the library
+  (`missingVideoIssues`); the site reads a deleted one as no video.
+- **A video is never held in memory, and only its routes take a large body.**
+  `Bun.serve` has one `maxRequestBodySize`, sized for a video. `limitBodies`
+  (`utils/body-limit.ts`) wraps every other route at `MAX_REQUEST_BODY_BYTES`;
+  `videoUploadRoutes` is mounted outside it in `main.ts`. Those routes check the
+  session, then the CSRF header, and only then stream the body to a temporary
+  file, which is always removed. Add a route to the main table, not to
+  `videoUploadRoutes`. MCP can list videos and set one, never upload one.
 - **The sandbox and fixtures are dev-only.** The loader is the one thing besides the
   e2e suite that writes the site's `users`. `bun run sandbox`, `bun run fixtures` and
   `scripts/persona-session.ts` load Northwind Studio's people and content onto a

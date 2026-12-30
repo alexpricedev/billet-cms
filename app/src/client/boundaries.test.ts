@@ -18,11 +18,14 @@ const SERVER = "src/server";
 // drop zone cannot be a server-rendered form. `upload-shared.ts` holds that
 // exception's upload half for the picker and the Media page's staged tiles; it
 // is confined to `POST /cms/media`. Both build every tile with
-// createElement/textContent.
+// createElement/textContent. `video-upload.ts` is the same exception for a
+// video, which takes long enough to need progress and a way to stop: three
+// upload routes, and one `<option>` built the same way.
 const NETWORK_AND_MARKUP_ALLOWED = new Set([
   `${CLIENT}/reactive/request.ts`,
   `${CLIENT}/image-picker.ts`,
   `${CLIENT}/upload-shared.ts`,
+  `${CLIENT}/video-upload.ts`,
 ]);
 
 // Minified bytes for the main entry point. It is 5,292 bytes (5.17 KiB) at the
@@ -162,7 +165,8 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // destination is read like a page's, and the rich text toolbar's File menu
 // wraps the selection in an anchor to `#cms-file-<id>` that the serializer
 // reads back as `attrs.fileId`, since a file link stores the id and never a
-// URL a replace would break. It measured 22,378 before and 22,828 after.
+// URL a replace would break. It measured 22,378 before and 22,828 after. An
+// uploaded video's id is read the same way, which took it to 22,895.
 const CMS_FORM_BUNDLE_BUDGET_BYTES = 23_000;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
@@ -196,6 +200,13 @@ const IMAGE_PICKER_BUNDLE_BUDGET_BYTES = 10_000;
 // this script or in the server that renders the page. See
 // `media-upload.test.ts` for what the client is expected to do.
 const MEDIA_UPLOAD_BUNDLE_BUDGET_BYTES = 10_000;
+
+// Minified bytes for `video-upload.ts`, including what it takes from
+// `upload-shared.ts`. It is 5,814 bytes at the time of writing. The server
+// renders both states of the field and the library's list, so this is only the
+// sending, the player swap and the captions; a feature that doesn't fit here
+// belongs in that markup.
+const VIDEO_UPLOAD_BUNDLE_BUDGET_BYTES = 6_500;
 
 // Minified bytes for the page editor's presentation, `page-editor.ts`: the
 // folded blocks' lines, Open all, the search preview, and opening whatever hides
@@ -412,6 +423,22 @@ describe("client boundaries", () => {
       bundle?.size ?? Number.POSITIVE_INFINITY,
       "media-upload.js is over budget — the Media page's tiles stage one shared upload, not a second application.",
     ).toBeLessThan(MEDIA_UPLOAD_BUNDLE_BUDGET_BYTES);
+  });
+
+  test("the video upload bundle stays under its byte budget", async () => {
+    const result = await Bun.build({
+      entrypoints: [`${CLIENT}/video-upload.ts`],
+      minify: true,
+      target: "browser",
+    });
+    expect(result.success).toBe(true);
+    const bundle = result.outputs.find(
+      (output) => output.kind === "entry-point",
+    );
+    expect(
+      bundle?.size ?? Number.POSITIVE_INFINITY,
+      "video-upload.js is over budget — it sends a file and swaps server-rendered markup, nothing more.",
+    ).toBeLessThan(VIDEO_UPLOAD_BUNDLE_BUDGET_BYTES);
   });
 
   test("the page editor bundle stays under its byte budget", async () => {

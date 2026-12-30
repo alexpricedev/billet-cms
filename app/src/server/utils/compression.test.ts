@@ -110,6 +110,21 @@ describe("withCompression", () => {
     expect(res.headers.has("Content-Encoding")).toBe(false);
   });
 
+  test("does not compress part of a file, whose bytes its range names", async () => {
+    const res = await withCompression(
+      brReq(),
+      new Response(LARGE_HTML, {
+        status: 206,
+        headers: {
+          "Content-Type": "text/vtt",
+          "Content-Range": `bytes 0-${LARGE_HTML.length - 1}/99999`,
+        },
+      }),
+    );
+    expect(res.headers.has("Content-Encoding")).toBe(false);
+    expect(await res.text()).toBe(LARGE_HTML);
+  });
+
   test("appends Accept-Encoding to an existing Vary without clobbering it", async () => {
     const res = await withCompression(
       brReq(),

@@ -450,13 +450,15 @@ const isEmptyVideoValue = (value: unknown): boolean => {
  *
  * It reads the group's controls, never its fields: reading a field back would
  * meet the same link controls and recurse. A radio is not content — one is
- * checked by default in every link — and the link's own controls are skipped.
+ * checked by default in every link — nor is the captions language, which always
+ * has one chosen, and the link's own controls are skipped.
  */
 const groupHasContent = (group: Element, link: Element): boolean =>
   Array.from(
     group.querySelectorAll("input, textarea, select, [contenteditable]"),
   ).some((el) => {
-    if (link.contains(el)) return false;
+    if (link.contains(el) || el.matches("[data-video-captions-language]"))
+      return false;
     if (el instanceof HTMLInputElement) {
       if (el.type === "radio") return false;
       if (el.type === "checkbox") return el.checked;
@@ -490,6 +492,9 @@ const videoValue = (control: Element): unknown => {
     control.querySelector<HTMLTextAreaElement>("[data-video-title]")?.value ??
       "",
   ).trim();
+  // An uploaded video is its id; while one is chosen the link box is hidden.
+  const id = inputIn(control, "[data-video-upload-id]");
+  if (id) return { provider: "upload", id, title };
   if (url !== "" || title !== "") return { url, title };
 
   const optionalGroup = control.closest(".cms-field-group-optional");

@@ -18,3 +18,8 @@ export const CSRF_FIELD = "_csrf";
 // `cms-form.ts` reads such an anchor back as the id: a file link stores no
 // URL, because a replace gives the file a new one.
 export const FILE_LINK_PREFIX = "#cms-file-";
+
+// A video upload's body is the file itself, not a form around it, so that the
+// server can write it to the disk as it arrives. Its name travels beside it in
+// this header, percent-encoded because a header holds only ASCII.
+export const UPLOAD_NAME_HEADER = "X-Upload-Name";
