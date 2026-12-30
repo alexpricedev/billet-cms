@@ -132,6 +132,9 @@ export const banner = block(
  * The video vocabulary in every placement it can take: a required video and an
  * optional one at the top level, a list of videos, and a group holding one.
  *
+ * The optional one and the list also take uploads; the other two are links only,
+ * so both kinds of control are on one form.
+ *
  * The fixture page carries all four so the sandbox shows the control's saved,
  * empty and refused states in the page the story starts from, and the site's
  * renderer turns each stored `{provider, id, title}` into the same embed a real
@@ -143,8 +146,8 @@ export const feature = block(
   {
     heading: text({ max: 120, label: "Heading" }),
     clip: video({ label: "Clip" }),
-    trailer: video({ label: "Trailer", required: false }),
-    clips: list(video({ label: "Clip" }), {
+    trailer: video({ label: "Trailer", required: false, upload: true }),
+    clips: list(video({ label: "Clip", upload: true }), {
       label: "Clips",
       min: 1,
       max: 3,

@@ -476,6 +476,63 @@ focal-point or alt change shows within about a second.
 > (a mistaken upload of something private), purge the `media/<id>/…` paths in the
 > CDN by hand as well as deleting the row.
 
+## Videos
+
+`video()` takes a YouTube or Vimeo link. With `upload: true` an editor can also
+upload an MP4, or choose one uploaded before:
+
+```ts
+video({ label: "Video", upload: true });
+```
+
+It is off by default: turn it on once the site can play an upload. The stored
+value is then `AnyVideoValue`, one of:
+
+```ts
+{ provider: "youtube" | "vimeo", id: "…", title: "…" }
+{ provider: "upload", id: "<uuid>", title: "…" }
+```
+
+An upload stores the id, never a URL, so replacing the file changes no content.
+Resolve ids in one read, then render:
+
+```ts
+import { renderCmsVideo, resolveCmsVideos } from "@alexpricedev/billet-cms/server";
+
+const uploads = await resolveCmsVideos(
+  sql,
+  video.provider === "upload" ? [video.id] : [],
+);
+const html = renderCmsVideo(video, uploads.get(video.id));
+```
+
+`renderCmsVideo` returns a `<video controls playsinline preload="metadata">` for
+an upload, with a captions track when it has one, and `""` when the video has
+been deleted. To build your own player, each entry in the map has `url`,
+`contentType`, `width`, `height`, `durationSeconds` and, with captions,
+`captions: { url, language, label }`. `videoEmbedUrl` returns `""` for an upload,
+since there is no iframe address. Reads are cached against
+`cms_meta.content_version` like everything else.
+
+Editors manage uploads on the CMS's **Videos** screen, which appears once a
+published field has `upload: true`. A video is an H.264 MP4 with AAC or no audio,
+up to 100 MB. Nothing is transcoded.
+
+> **CSP:** the site's `media-src` must allow the host that serves the videos (the
+> origin in `MEDIA_PUBLIC_BASE_URL`), or the browser blocks them.
+>
+> **Captions from another origin:** a browser reads a captions file across origins
+> only if the bucket allows the site's origin with CORS and the player has a
+> `crossorigin` attribute: pass `{ crossOrigin: true }` as
+> `renderCmsVideo`'s third argument. Do that only once CORS is set, because it
+> applies to the video too. Media served from the site's own address needs
+> neither.
+>
+> **Byte ranges:** Safari plays a video only from a server that answers `Range`
+> requests, and every browser needs them to skip through one. Buckets do. A site
+> that serves its own media with `createStorageHandler` needs
+> `@alexpricedev/billet-storage` 0.2.0 or later.
+
 ## Files
 
 Editors upload PDFs to the CMS's **Files** screen (or with the MCP
@@ -655,7 +712,8 @@ auto-install peers leaves it out, and the server will not boot without it.
   until the CMS has set it up.
 - **The site's CSP `img-src` must allow the media bucket's host** (the origin in
   `MEDIA_PUBLIC_BASE_URL`, which the CMS sets). Without it the browser blocks
-  every `<CmsImage>`.
+  every `<CmsImage>`. If any `video()` field takes uploads, `media-src` must allow
+  the same host.
 - On Railway, the CMS is its own service from this repo, connected to the site's
   Postgres. See the root `README.md`.
 

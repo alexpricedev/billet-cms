@@ -235,9 +235,9 @@ no deeper than its declared `depth` and no bigger than its `max`; like a slot it
 has no preview. A **page** is a document created
 against a page type and served at a URL; its page type may declare typed fields
 of its own. A **record** is one entry in a collection (`faqs`, `people`), which
-pages show and `ref` fields point at. Beside the content sit two libraries: the
-**media** library of images and the **files** library of PDFs a link can point
-at.
+pages show and `ref` fields point at. Beside the content sit three libraries: the
+**media** library of images, the **files** library of PDFs a link can point
+at, and the **videos** library, for video fields that take uploads.
 
 | Tool | What it does |
 |---|---|
@@ -255,6 +255,7 @@ at.
 | `replace_file` | Give a file new bytes under the same `fileId`. Every link follows within a second, with no publish; the file gets a new URL. |
 | `rename_file` | Change a file's display name. Its URL and links stay as they are. |
 | `delete_file` | Delete a file. Refused with `reason: "in-use"` and `usedBy` while anything links to it; `force: true` deletes anyway, and is meant for after the person has seen that list. |
+| `list_videos`, `get_video` | The videos library, for `{provider: "upload", id, title}` in a video field whose definition says `upload: true`. `get_video` adds `usedBy`. Read only: a person uploads, replaces and deletes videos in the CMS. |
 | `get_preview_url` | A 30-minute link that renders a page's draft on the real site. Slots, menus and records have none. |
 | `validate_slot`, `validate_page` | Check content without writing a revision. |
 | `create_page` | Create an empty page of a published page type at a new URL. It has no draft and isn't live until `save_page` and `publish_page`. |
@@ -382,7 +383,8 @@ await call("publish_record", { id });
   development seam, not a product. OAuth grants are per-person and revocable at
   `/cms/mcp`.
 - Images and PDFs only. `upload_media` takes JPEG, PNG and WebP, as the web
-  upload does, and `upload_file` takes PDF; no other file type has a library.
+  upload does, and `upload_file` takes PDF. Videos can be listed and used, but not uploaded:
+  base64 in a JSON call is the wrong way to send one.
 - `upload_media` and `upload_file` carry the file inline as base64, about a
   third larger than the file. Fine for a script; there is no upload URL to hand
   a large file to.
