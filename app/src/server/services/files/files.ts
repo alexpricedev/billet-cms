@@ -38,6 +38,7 @@ import type { SQL } from "bun";
 import { inList } from "../../utils/sql";
 import { filterUuids } from "../../utils/uuid";
 import { bumpContentVersion } from "../content/publishing";
+import { type ContentUsage, findContentUsage } from "../content/usage";
 import { db } from "../database";
 import { log } from "../logger";
 import { getMediaStorage, type MediaStorage } from "../media/storage";
@@ -539,96 +540,19 @@ export const listFileOptions = async (sql: SQL = db): Promise<FileOption[]> =>
     filename,
   }));
 
-export interface FileUsage {
-  kind: "page" | "slot" | "record" | "menu";
-  id: string;
-  /** A page's title, a slot's or menu's label (or name), a record's title. */
-  label: string;
-  /** A page's URL, a slot's or menu's name, or a record's collection. */
-  detail: string;
-  /** The live content links to the file. */
-  published: boolean;
-  /** The newest draft, not yet published, links to the file. */
-  draft: boolean;
-}
-
-interface UsageRow {
-  kind: FileUsage["kind"];
-  id: string;
-  label: string;
-  detail: string;
-  in_published: boolean;
-  in_draft: boolean;
-}
+/** A page, slot, record or menu that links to a file. */
+export type FileUsage = ContentUsage;
 
 /**
- * Everything that links to a file: the pages, slots, records and menus whose
- * published content, or newest unpublished draft, names it.
- *
- * There is no usage index to keep in step: a file link is a `fileId` wherever
- * it sits — a link field's value, a rich text mark's attrs, a menu item's link
- * — so one `jsonb_path_exists` over the stored revisions finds every kind.
- * Drafts count here, unlike for images, because deleting a file is allowed:
- * this is the warning, and a draft about to be published deserves one too.
+ * Everything that links to a file. A file link is a `fileId` wherever it sits —
+ * a link field's value, a rich text mark's attrs, a menu item's link — so one
+ * path finds every kind.
  */
-export const getFileUsage = async (
+export const getFileUsage = (
   fileId: string,
   sql: SQL = db,
-): Promise<FileUsage[]> => {
-  const rows = (await sql`
-    WITH targets AS (
-      SELECT 'page' AS kind, p.id, p.title AS label, p.url AS detail,
-             p.published_revision_id AS published_id
-      FROM cms_pages p
-      UNION ALL
-      SELECT 'slot', s.id, COALESCE(s.label, s.name), s.name,
-             s.published_revision_id
-      FROM cms_slots s
-      UNION ALL
-      SELECT 'record', rec.id, rec.title, rec.collection,
-             rec.published_revision_id
-      FROM cms_records rec
-      UNION ALL
-      SELECT 'menu', m.id, COALESCE(m.label, m.name), m.name,
-             m.published_revision_id
-      FROM cms_menus m
-    ),
-    checked AS (
-      SELECT t.kind, t.id, t.label, t.detail,
-             EXISTS (
-               SELECT 1 FROM cms_revisions r
-               WHERE r.id = t.published_id
-                 AND jsonb_path_exists(r.content, '$.**.fileId ? (@ == $fileId)',
-                       jsonb_build_object('fileId', ${fileId}::text))
-             ) AS in_published,
-             EXISTS (
-               SELECT 1 FROM (
-                 SELECT r.id, r.content FROM cms_revisions r
-                 WHERE r.target_type = t.kind AND r.target_id = t.id
-                 ORDER BY r.created_at DESC, r.id DESC
-                 LIMIT 1
-               ) latest
-               WHERE latest.id IS DISTINCT FROM t.published_id
-                 AND jsonb_path_exists(latest.content,
-                       '$.**.fileId ? (@ == $fileId)',
-                       jsonb_build_object('fileId', ${fileId}::text))
-             ) AS in_draft
-      FROM targets t
-    )
-    SELECT kind, id, label, detail, in_published, in_draft
-    FROM checked
-    WHERE in_published OR in_draft
-    ORDER BY kind, lower(label), id
-  `) as UsageRow[];
-  return rows.map((row) => ({
-    kind: row.kind,
-    id: row.id,
-    label: row.label,
-    detail: row.detail,
-    published: row.in_published,
-    draft: row.in_draft,
-  }));
-};
+): Promise<FileUsage[]> =>
+  findContentUsage("$.**.fileId ? (@ == $id)", fileId, sql);
 
 export type DeleteFileResult =
   | { ok: true; file: FileRecord }

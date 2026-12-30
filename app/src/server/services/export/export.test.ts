@@ -175,6 +175,17 @@ const seed = async (actorId: string): Promise<Inserted> => {
       'https://bucket.example/files/x/3/price-list.pdf', 3)
   `;
 
+  // Videos are exported on the same terms, captions and all.
+  await db`
+    INSERT INTO cms_videos (name, filename, content_type, byte_size,
+      content_sha256, object_key, url, width, height, duration_seconds,
+      captions_key, captions_url, captions_language, captions_label)
+    VALUES ('Demo', 'demo.mp4', 'video/mp4', 4096, ${"d".repeat(64)},
+      'videos/x/1/demo.mp4', 'https://bucket.example/videos/x/1/demo.mp4',
+      1920, 1080, 61.5, 'videos/x/captions/1/en.vtt',
+      'https://bucket.example/videos/x/captions/1/en.vtt', 'en', 'English')
+  `;
+
   return {
     slotId,
     pageId,
@@ -200,7 +211,7 @@ describe("export document", () => {
 
     // Envelope.
     expect(document.format).toBe("billet-cms/export");
-    expect(document.version).toBe(5);
+    expect(document.version).toBe(6);
     // The constant, not a literal: the assertion is that the export stamps the
     // contract it was written against, and pinning the number here only means
     // a bump fails a test about something else.
@@ -222,6 +233,7 @@ describe("export document", () => {
       "slots",
       "tags",
       "version",
+      "videos",
     ]);
 
     // Only the published page, not the draft-only one.
@@ -265,6 +277,21 @@ describe("export document", () => {
         byteSize: 2048,
         version: 3,
         url: "https://bucket.example/files/x/3/price-list.pdf",
+      }),
+    ]);
+    expect(document.videos).toEqual([
+      expect.objectContaining({
+        name: "Demo",
+        url: "https://bucket.example/videos/x/1/demo.mp4",
+        width: 1920,
+        height: 1080,
+        durationSeconds: 61.5,
+        captions: {
+          objectKey: "videos/x/captions/1/en.vtt",
+          url: "https://bucket.example/videos/x/captions/1/en.vtt",
+          language: "en",
+          label: "English",
+        },
       }),
     ]);
   });

@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { ContentFields } from "../../components/cms/content-fields";
 import type { FieldError } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
+import type { VideoLibrary } from "../../components/cms/video-upload";
 import { Flash } from "../../components/flash";
 import { Icon } from "../../components/icons";
 import type {
@@ -46,6 +47,8 @@ export interface PageBlocksProps {
    * id. One map serves every block and list row.
    */
   pickerImages?: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   /** The records a `ref` field offers, keyed by collection name. */
   refOptions?: RecordOptions;
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
@@ -255,6 +258,7 @@ const EditableBlock = ({
   pages,
   files,
   pickerImages,
+  videoLibrary,
   refOptions,
   uploadCsrfToken,
 }: {
@@ -269,6 +273,8 @@ const EditableBlock = ({
   /** The files a `link` field and a rich text link may point at. */
   files?: FileOption[];
   pickerImages?: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   refOptions?: RecordOptions;
   uploadCsrfToken: string;
 }) => {
@@ -301,6 +307,7 @@ const EditableBlock = ({
         pages={pages}
         files={files}
         pickerImages={pickerImages}
+        videoLibrary={videoLibrary}
         refOptions={refOptions}
         uploadCsrfToken={uploadCsrfToken}
         idPrefix={`cms-block-${index}-${blockType.name}`}
@@ -334,6 +341,7 @@ export const PageBlocks = ({
   pages,
   files,
   pickerImages,
+  videoLibrary,
   refOptions,
   uploadCsrfToken,
   states,
@@ -392,6 +400,7 @@ export const PageBlocks = ({
               pages={pages}
               files={files}
               pickerImages={pickerImages}
+              videoLibrary={videoLibrary}
               refOptions={refOptions}
               uploadCsrfToken={uploadCsrfToken}
             />
@@ -427,6 +436,7 @@ export const PageBlocks = ({
             pages={pages}
             files={files}
             pickerImages={pickerImages}
+            videoLibrary={videoLibrary}
             refOptions={refOptions}
             uploadCsrfToken={uploadCsrfToken}
           />

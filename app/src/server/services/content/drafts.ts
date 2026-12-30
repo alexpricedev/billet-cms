@@ -34,6 +34,7 @@ import type { SQL } from "bun";
 import { findUserById } from "../auth";
 import { db } from "../database";
 import { checkImageGuidance } from "../media/guidance";
+import { missingVideoIssues } from "../videos/references";
 import { type BlockTypeRecord, getBlockTypeByName } from "./definitions";
 import { withoutEmptyOptionalGroups } from "./optional-groups";
 import { refIssues } from "./refs";
@@ -483,7 +484,16 @@ export const saveSlotDraft = async (
       latest?.content ?? null,
       tx,
     );
-    if (refs.length > 0) return { kind: "invalid" as const, issues: refs };
+    // An uploaded video has to be in the library, with nothing carried over: a
+    // deleted one shows nothing, so the editor is asked to choose again.
+    const missing = await missingVideoIssues(
+      [{ fields: blockType.fields, content }],
+      tx,
+    );
+    const unknown = [...refs, ...missing];
+    if (unknown.length > 0) {
+      return { kind: "invalid" as const, issues: unknown };
+    }
 
     const stored = await carryRemovedFields(
       content,

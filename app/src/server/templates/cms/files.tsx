@@ -2,13 +2,18 @@ import {
   MAX_FILE_NAME_LENGTH,
   MAX_FILE_UPLOAD_BYTES,
 } from "@alexpricedev/billet-cms/contract";
+import {
+  FilenameChip,
+  UsageList,
+  usageSummary,
+} from "../../components/cms/usage-list";
 import { Flash } from "../../components/flash";
 import { Layout } from "../../components/layouts";
 import { PageHeader } from "../../components/page-header";
 import type { FileIssue, FileRecord, FileUsage } from "../../services/files";
 import { SITE_NAME } from "../../services/seo";
 import type { User } from "../../services/users";
-import { formatDay, formatWhen } from "../../utils/format";
+import { formatDay, formatFileSize, formatWhen } from "../../utils/format";
 
 /** A one-line outcome, shown above the screen's content. */
 export interface FileNotice {
@@ -18,87 +23,10 @@ export interface FileNotice {
 
 const MB = 1024 * 1024;
 
-/** A byte count as an editor reads it: "820 KB", "3.4 MB". */
-export const formatFileSize = (bytes: number): string =>
-  bytes < MB
-    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / MB).toFixed(1)} MB`;
-
 const CAP = `PDF up to ${Math.round(MAX_FILE_UPLOAD_BYTES / MB)} MB`;
 
 const issueFor = (issues: FileIssue[] | undefined, field: FileIssue["field"]) =>
   issues?.find((issue) => issue.field === field)?.message ?? null;
-
-const USAGE_PATHS: Record<FileUsage["kind"], string> = {
-  page: "pages",
-  slot: "slots",
-  record: "records",
-  menu: "menus",
-};
-
-const USAGE_KINDS: Record<FileUsage["kind"], [string, string]> = {
-  page: ["page", "pages"],
-  slot: ["slot", "slots"],
-  record: ["record", "records"],
-  menu: ["menu", "menus"],
-};
-
-/** "1 page", "2 pages and 1 menu": a kind with no uses is left out. */
-const usageSummary = (usage: FileUsage[]): string => {
-  const parts = (Object.keys(USAGE_KINDS) as FileUsage["kind"][])
-    .map((kind) => {
-      const count = usage.filter((entry) => entry.kind === kind).length;
-      const [one, many] = USAGE_KINDS[kind];
-      return count > 0 ? `${count} ${count === 1 ? one : many}` : null;
-    })
-    .filter((part): part is string => part !== null);
-  return parts.length <= 2
-    ? parts.join(" and ")
-    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-};
-
-/** Where a use is: live, in a draft, or both. */
-const usageState = (entry: FileUsage): string =>
-  entry.published && entry.draft
-    ? "Published and draft"
-    : entry.published
-      ? "Published"
-      : "Draft";
-
-/** The list of everything linking to a file, shared by detail and delete. */
-/**
- * A filename that ellipsises from the middle when it is too long for its row:
- * the stem shortens and the extension stays, so a list of PDFs still says
- * which is which. The full name is the chip's title.
- */
-const FilenameChip = ({ filename }: { filename: string }) => {
-  const dot = filename.lastIndexOf(".");
-  const split = dot > 0 && filename.length - dot <= 6;
-  return (
-    <code className="cms-file-filename" title={filename}>
-      <span className="cms-file-stem">
-        {split ? filename.slice(0, dot) : filename}
-      </span>
-      {split && filename.slice(dot)}
-    </code>
-  );
-};
-
-const UsageList = ({ usage }: { usage: FileUsage[] }) => (
-  <ul className="cms-delete-list">
-    {usage.map((entry) => (
-      <li key={`${entry.kind}:${entry.id}`}>
-        <span>
-          <a href={`/cms/${USAGE_PATHS[entry.kind]}/${entry.id}`}>
-            {entry.label}
-          </a>{" "}
-          <code>{entry.detail}</code>
-        </span>
-        <span className="cms-file-use-state">{usageState(entry)}</span>
-      </li>
-    ))}
-  </ul>
-);
 
 export interface FilesListProps {
   user: User;

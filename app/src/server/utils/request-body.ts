@@ -1,6 +1,7 @@
 import {
   MAX_FILE_UPLOAD_BYTES,
   MAX_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_BYTES,
 } from "@alexpricedev/billet-cms/contract";
 
 /**
@@ -36,10 +37,10 @@ export const MAX_MCP_REQUEST_BODY_BYTES =
   base64Length(LARGEST_UPLOAD_BYTES) + JSON_RPC_OVERHEAD_BYTES;
 
 /**
- * The largest request body the server will read, set as `Bun.serve`'s
- * `maxRequestBodySize`.
+ * The largest request body any route but the video upload will read, applied by
+ * `limitBodies` (`./body-limit`).
  *
- * Bun's default is 128 MB, so without this one request could buffer several
+ * Without it one request could buffer several
  * times the upload cap before `services/media` or `services/files` ever sees
  * the file. The upload caps (`MAX_UPLOAD_BYTES`, `MAX_FILE_UPLOAD_BYTES`) stay
  * the limits the editor is told about; this is
@@ -51,4 +52,18 @@ export const MAX_MCP_REQUEST_BODY_BYTES =
 export const MAX_REQUEST_BODY_BYTES = Math.max(
   LARGEST_UPLOAD_BYTES + MULTIPART_OVERHEAD_BYTES,
   MAX_MCP_REQUEST_BODY_BYTES,
+);
+
+/**
+ * The largest request body the server accepts at all, set as `Bun.serve`'s
+ * `maxRequestBodySize`: a video at its cap.
+ *
+ * Only the video upload routes are let near it. They check who is asking before
+ * they read anything and write the body to the disk as it arrives, so it is never
+ * held in memory. A little over the cap is let through so that a video just past
+ * it is refused by the route, in words, rather than by a bare 413.
+ */
+export const MAX_SERVER_BODY_BYTES = Math.max(
+  MAX_VIDEO_UPLOAD_BYTES + 1024 * 1024,
+  MAX_REQUEST_BODY_BYTES,
 );

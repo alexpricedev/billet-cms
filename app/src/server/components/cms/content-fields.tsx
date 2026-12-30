@@ -4,6 +4,7 @@ import {
   type FieldError,
 } from "../../components/cms/field-control";
 import type { PickerImage } from "../../components/cms/image-picker";
+import type { VideoLibrary } from "../../components/cms/video-upload";
 import type { PageOption } from "../../services/content/pages";
 import type { RecordOptions } from "../../services/content/record-options";
 import type { FileOption } from "../../services/files";
@@ -24,6 +25,8 @@ export interface ContentFieldsProps {
    * map serves every field (and every list row) on the form.
    */
   pickerImages?: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   /** The CSRF token bound to `POST /cms/media`, for the pickers' drop zones. */
   uploadCsrfToken: string;
   /**
@@ -49,6 +52,7 @@ export const ContentFields = ({
   files,
   refOptions,
   pickerImages,
+  videoLibrary,
   uploadCsrfToken,
   idPrefix = "cms-field",
 }: ContentFieldsProps) => (
@@ -69,6 +73,7 @@ export const ContentFields = ({
         files={files}
         refOptions={refOptions}
         pickerImages={pickerImages}
+        videoLibrary={videoLibrary}
         uploadCsrfToken={uploadCsrfToken}
       />
     ))}

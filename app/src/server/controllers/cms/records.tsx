@@ -39,6 +39,7 @@ import {
   warningsParam,
 } from "./params";
 import { formNotice, type Notice } from "./slot";
+import { loadVideoLibrary } from "./video-library";
 
 type SignedIn = SessionContext & {
   user: NonNullable<SessionContext["user"]>;
@@ -136,10 +137,11 @@ const renderRecordForm = async (
       createCsrfToken(ctx.sessionId, "POST", "/cms/media"),
       navToken(ctx),
     ]);
-  const [pickerMedia, refOptions, files] = await Promise.all([
+  const [pickerMedia, refOptions, files, videoLibrary] = await Promise.all([
     listPickerImages(declaredContent),
     loadRecordOptions(collection.fields),
     listFileOptions(),
+    loadVideoLibrary(ctx.sessionId, collection.fields),
   ]);
 
   return render(
@@ -167,6 +169,7 @@ const renderRecordForm = async (
       pickerImages={
         new Map(pickerMedia.map((media) => [media.id, pickerOptionJson(media)]))
       }
+      videoLibrary={videoLibrary}
       refOptions={refOptions}
       files={files}
       errors={extras.errors}

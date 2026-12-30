@@ -22,6 +22,7 @@ import {
   lockReferencedMedia,
   referencedMediaIds,
 } from "../media/guidance";
+import { missingVideoIssues } from "../videos/references";
 import { type BlockTypeRecord, getBlockTypeByName } from "./definitions";
 import { blockContentIssues, type FieldIssue } from "./drafts";
 import { buildExcerpt, firstTextField } from "./history-excerpt";
@@ -252,16 +253,23 @@ export const publishSlot = async (
     // publish is refused with a message on the block and nothing goes live.
     // Saving the same draft stayed legal, so the editor can still choose another.
     const existingMedia = await lockReferencedMedia(tx, revision.content);
-    const deletedImages = findDeletedImageIssues(
-      blockType.fields,
-      revision.content,
-      existingMedia,
-    );
-    if (deletedImages.length > 0) {
+    // An uploaded video can be deleted while a draft waits in just the same way.
+    const deleted = [
+      ...findDeletedImageIssues(
+        blockType.fields,
+        revision.content,
+        existingMedia,
+      ),
+      ...(await missingVideoIssues(
+        [{ fields: blockType.fields, content: revision.content }],
+        tx,
+      )),
+    ];
+    if (deleted.length > 0) {
       return {
         ok: false as const,
         reason: "invalid" as const,
-        issues: deletedImages,
+        issues: deleted,
       };
     }
 

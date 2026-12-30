@@ -114,6 +114,7 @@ describe("Nav", () => {
             tags: false,
             media: true,
             files: false,
+            videos: false,
           },
         }}
       />,

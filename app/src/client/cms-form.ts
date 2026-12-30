@@ -490,6 +490,9 @@ const videoValue = (control: Element): unknown => {
     control.querySelector<HTMLTextAreaElement>("[data-video-title]")?.value ??
       "",
   ).trim();
+  // An uploaded video is its id; while one is chosen the link box is hidden.
+  const id = inputIn(control, "[data-video-upload-id]");
+  if (id) return { provider: "upload", id, title };
   if (url !== "" || title !== "") return { url, title };
 
   const optionalGroup = control.closest(".cms-field-group-optional");

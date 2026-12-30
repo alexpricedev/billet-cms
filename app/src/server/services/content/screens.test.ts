@@ -51,6 +51,7 @@ const NONE: DeclaredScreens = {
   tags: false,
   media: false,
   files: false,
+  videos: false,
 };
 
 const plain = block(

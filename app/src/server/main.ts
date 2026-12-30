@@ -1,17 +1,19 @@
 import { ensureIdentitiesView } from "./database/identity-view";
 import { runMigrations } from "./database/migrate";
 import { setIpSource } from "./middleware/client-ip";
+import { setTimeoutSource } from "./middleware/idle-timeout";
 import { apiRoutes } from "./routes/api";
-import { appRoutes } from "./routes/app";
+import { appRoutes, videoUploadRoutes } from "./routes/app";
 import { mcpRoutes } from "./routes/mcp";
 import { initAssets, warnOnMissingDevBundles } from "./services/assets";
 import { closeDatabase } from "./services/database";
 import { startJobs } from "./services/jobs";
 import { linksSupported, log, prettyLogs } from "./services/logger";
+import { limitBodies, refuseLargeBody } from "./utils/body-limit";
 import { validateEnv } from "./utils/env";
 import { render500 } from "./utils/errors";
 import { handleFallback } from "./utils/fallback";
-import { MAX_REQUEST_BODY_BYTES } from "./utils/request-body";
+import { MAX_SERVER_BODY_BYTES } from "./utils/request-body";
 import {
   handleGuarded,
   secureRoutes,
@@ -37,24 +39,30 @@ const stopJobs = startJobs();
 const server = Bun.serve({
   port: Number(process.env.PORT),
   idleTimeout: 30,
-  // The upload cap plus its framing — multipart from the web, base64 JSON from
-  // MCP `upload_media` (`MAX_REQUEST_BODY_BYTES`) — so an oversized body is
-  // refused with a 413 before it is buffered rather than reaching the media
-  // service.
-  maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
+  // Sized for a video, which only `videoUploadRoutes` may send. Everything else
+  // is held to `MAX_REQUEST_BODY_BYTES` by `limitBodies`, so an oversized body
+  // is still refused with a 413 before it is buffered.
+  maxRequestBodySize: MAX_SERVER_BODY_BYTES,
   routes: {
     // The MCP endpoint and its OAuth discovery surface are machine-facing and
     // live outside `secureRoutes`: they answer JSON-RPC errors, not the CMS's
     // HTML 500, and nothing may buffer their streams. The consent pages inside
     // it opt back in to `handleGuarded`. See `routes/mcp.ts`.
-    ...mcpRoutes,
-    ...secureRoutes({
-      ...appRoutes,
-      ...apiRoutes,
+    ...limitBodies({
+      ...mcpRoutes,
+      ...secureRoutes({
+        ...appRoutes,
+        ...apiRoutes,
+      }),
     }),
+    // The one place a larger body is accepted: they check who is asking before
+    // they read it, and never hold it in memory.
+    ...secureRoutes(videoUploadRoutes),
   },
   async fetch(req) {
-    return handleGuarded(req, handleFallback);
+    return (
+      (await refuseLargeBody(req)) ?? (await handleGuarded(req, handleFallback))
+    );
   },
   // Last-resort backstop for anything the guarded pipeline doesn't catch (e.g.
   // an error thrown in routing itself). Overriding Bun's default also stops its
@@ -75,6 +83,7 @@ const server = Bun.serve({
 // The rate limiter can't key on the socket address until it can reach
 // requestIP, which only exists on the server instance.
 setIpSource(server);
+setTimeoutSource(server);
 
 registerShutdown({ stopJobs, server, db: { close: closeDatabase } });
 

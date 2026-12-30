@@ -2,7 +2,7 @@ import type { StoredSidebarLink } from "@alexpricedev/billet-cms/contract";
 import type { ComponentChildren } from "preact";
 import { isMcpEnabled } from "../mcp/config";
 
-import type { DeclaredScreens } from "../services/content/screens";
+import { ALL_SCREENS, type DeclaredScreens } from "../services/content/screens";
 import { SITE_NAME } from "../services/seo";
 import type { User } from "../services/users";
 import { CsrfField } from "./csrf-field";
@@ -83,6 +83,13 @@ const CONTENT_ITEMS: readonly NavItem[] = [
     screen: "files",
   },
   {
+    href: "/cms/videos",
+    label: "Videos",
+    match: "/cms/videos",
+    icon: "video",
+    screen: "videos",
+  },
+  {
     href: "/cms/tags",
     label: "Tags",
     match: "/cms/tags",
@@ -110,7 +117,7 @@ const APPS_ITEM: NavItem = {
 // Absent screens (a User built from an identity alone) show everything.
 const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
   CONTENT_ITEMS.filter(
-    (item) => !item.screen || screens?.[item.screen] !== false,
+    (item) => !item.screen || (screens ?? ALL_SCREENS)[item.screen] !== false,
   );
 
 /** One link in the Site group, already resolved against the site's address. */

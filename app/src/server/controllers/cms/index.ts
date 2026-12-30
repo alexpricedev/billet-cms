@@ -13,3 +13,4 @@ export { collections, records } from "./records";
 export { slotForm } from "./slot";
 export { slots } from "./slots";
 export { tags } from "./tags";
+export { videos } from "./videos";

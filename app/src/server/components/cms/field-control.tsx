@@ -18,6 +18,7 @@ import type { FileOption } from "../../services/files";
 import { Icon } from "../icons";
 import { ImagePicker, type PickerImage } from "./image-picker";
 import { RichTextView } from "./rich-text";
+import { type VideoLibrary, VideoUpload } from "./video-upload";
 
 /**
  * One CMS form control, generated from the field metadata a site published.
@@ -113,6 +114,8 @@ export interface FieldControlProps {
    * it.
    */
   pickerImages?: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   /**
    * The CSRF token bound to `POST /cms/media`, for the pickers' drop zones.
    * Required: an omitted token would render pickers that only fail at upload
@@ -597,6 +600,7 @@ const ListItemControl = ({
   files,
   refOptions,
   pickerImages,
+  videoLibrary,
   uploadCsrfToken,
 }: {
   field: FieldMetadata;
@@ -616,6 +620,8 @@ const ListItemControl = ({
   files?: FileOption[];
   refOptions?: RecordOptions;
   pickerImages?: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   uploadCsrfToken: string;
 }): JSX.Element => (
   <div
@@ -635,6 +641,7 @@ const ListItemControl = ({
       files={files}
       refOptions={refOptions}
       pickerImages={pickerImages}
+      videoLibrary={videoLibrary}
       uploadCsrfToken={uploadCsrfToken}
     />
     {/* Up and Down move the row; the client reads rows in DOM order, so a
@@ -703,6 +710,7 @@ export const FieldControl = ({
   files,
   refOptions,
   pickerImages,
+  videoLibrary,
   uploadCsrfToken,
 }: FieldControlProps): JSX.Element => {
   const required = field.required;
@@ -953,6 +961,10 @@ export const FieldControl = ({
           : null;
       const videoId = asString(video.id);
       const title = asString(video.title);
+      // Uploads are offered only where the site's field asked for them; without
+      // that the control is exactly the link and title boxes it always was.
+      const uploads = field.upload ? videoLibrary : undefined;
+      const uploadedId = video.provider === "upload" ? videoId : "";
       // The embed address for a stored value. `videoEmbedUrl` checks the id
       // against its provider's pattern, so a hand-edited row gets no player and
       // no address of its own.
@@ -980,8 +992,12 @@ export const FieldControl = ({
       // whole.
       const urlErrors = partErrors(errors, field.name, "url");
       const titleErrors = partErrors(errors, field.name, "title");
+      const idErrors = uploads ? partErrors(errors, field.name, "id") : [];
       const groupErrors = (errors ?? []).filter(
-        (error) => !urlErrors.includes(error) && !titleErrors.includes(error),
+        (error) =>
+          !urlErrors.includes(error) &&
+          !titleErrors.includes(error) &&
+          !idErrors.includes(error),
       );
       const urlErrorId = idFor("url-error");
       const titleErrorId = idFor("title-error");
@@ -1029,7 +1045,11 @@ export const FieldControl = ({
                 dangerouslySetInnerHTML={{ __html: embedHtml }}
               />
             )}
-            <div className="cms-video-part">
+            <div
+              className="cms-video-part"
+              data-video-link-part={uploads ? "" : undefined}
+              hidden={uploads && uploadedId !== "" ? true : undefined}
+            >
               <SubControlLabel htmlFor={idFor("url")}>
                 Video link
               </SubControlLabel>
@@ -1052,6 +1072,14 @@ export const FieldControl = ({
                 A YouTube or Vimeo link.
               </span>
             </div>
+            {uploads && (
+              <VideoUpload
+                library={uploads}
+                value={uploadedId}
+                errors={idErrors.map(({ message }) => message)}
+                idFor={idFor}
+              />
+            )}
             <div className="cms-video-part">
               <SubControlLabel htmlFor={idFor("title")}>Title</SubControlLabel>
               {/* Two rows so a long title wraps and stays readable; the saved
@@ -1765,6 +1793,7 @@ export const FieldControl = ({
             files={files}
             refOptions={refOptions}
             pickerImages={pickerImages}
+            videoLibrary={videoLibrary}
             uploadCsrfToken={uploadCsrfToken}
           />
         );
@@ -1909,6 +1938,7 @@ export const FieldControl = ({
                 files={files}
                 refOptions={refOptions}
                 pickerImages={pickerImages}
+                videoLibrary={videoLibrary}
                 uploadCsrfToken={uploadCsrfToken}
               />
             ))}
@@ -1985,6 +2015,7 @@ export const FieldControl = ({
                 files={files}
                 refOptions={refOptions}
                 pickerImages={pickerImages}
+                videoLibrary={videoLibrary}
                 uploadCsrfToken={uploadCsrfToken}
               />
             ))}
@@ -2001,6 +2032,7 @@ export const FieldControl = ({
               files={files}
               refOptions={refOptions}
               pickerImages={pickerImages}
+              videoLibrary={videoLibrary}
               uploadCsrfToken={uploadCsrfToken}
             />
           </template>

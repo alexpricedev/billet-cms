@@ -103,6 +103,10 @@ export const withCompression = async (
   if (res.body === null) return res;
   if (res.headers.has("Content-Encoding")) return res;
   if (res.status === 204 || res.status === 304) return res;
+  // A part of a file names the bytes it holds in `Content-Range`. Compressing it
+  // would send other bytes under that name, and the player joining the parts
+  // back together would get a broken file.
+  if (res.status === 206) return res;
   // A HEAD response carries the headers of its GET but no body to encode.
   if (req.method === "HEAD") return res;
   if (!compressibleType(res.headers.get("Content-Type"))) return res;

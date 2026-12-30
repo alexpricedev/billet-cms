@@ -38,6 +38,8 @@ export const TOOL_ACCESS: ReadonlyMap<string, ToolAccess> = new Map([
   ["list_tags", "read"],
   ["list_files", "read"],
   ["get_file", "read"],
+  ["list_videos", "read"],
+  ["get_video", "read"],
   ["validate_slot", "read"],
   ["validate_page", "read"],
 

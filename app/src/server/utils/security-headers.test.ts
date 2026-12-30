@@ -115,7 +115,7 @@ describe("Content-Security-Policy img-src", () => {
       ) ?? "";
 
     expect(csp).toContain(
-      "img-src 'self' data: blob: https://bucket.railway.app",
+      "img-src 'self' data: blob: https://bucket.railway.app; media-src 'self' https://bucket.railway.app;",
     );
   });
 

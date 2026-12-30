@@ -9,6 +9,7 @@ import {
 } from "../../components/cms/image-picker";
 import { SaveBar } from "../../components/cms/save-bar";
 import { StateBadge } from "../../components/cms/state-badge";
+import type { VideoLibrary } from "../../components/cms/video-upload";
 import { Flash, type FlashField } from "../../components/flash";
 import { Icon } from "../../components/icons";
 import { Layout } from "../../components/layouts";
@@ -83,6 +84,8 @@ export interface PageFormProps {
    * id. One map serves every block, list row and slot field on the form.
    */
   pickerImages: Map<string, PickerImage>;
+  /** Set only when a field here takes uploaded videos. */
+  videoLibrary?: VideoLibrary;
   /** The current social image, read on the server for the picker's closed field. */
   socialImage?: PickerImage | null;
   /** The CSRF token bound to `POST /cms/media`, for the picker's drop zone. */
@@ -298,6 +301,7 @@ export const PageForm = ({
   pages,
   files,
   pickerImages,
+  videoLibrary,
   socialImage,
   uploadCsrfToken,
   settingsErrors,
@@ -615,6 +619,7 @@ export const PageForm = ({
                     pages={pages}
                     files={files}
                     pickerImages={pickerImages}
+                    videoLibrary={videoLibrary}
                     refOptions={refOptions}
                     uploadCsrfToken={uploadCsrfToken}
                     idPrefix="cms-page-field"
@@ -650,6 +655,7 @@ export const PageForm = ({
                     pages={pages}
                     files={files}
                     pickerImages={pickerImages}
+                    videoLibrary={videoLibrary}
                     refOptions={refOptions}
                     uploadCsrfToken={uploadCsrfToken}
                     states={blockStates}
@@ -869,6 +875,12 @@ export const PageForm = ({
           <script type="module" src={getAssetUrl("/assets/cms-form.js")} />
           <script type="module" src={getAssetUrl("/assets/page-editor.js")} />
           <script type="module" src={getAssetUrl("/assets/image-picker.js")} />
+          {videoLibrary && (
+            <script
+              type="module"
+              src={getAssetUrl("/assets/video-upload.js")}
+            />
+          )}
         </>
       )}
     </Layout>

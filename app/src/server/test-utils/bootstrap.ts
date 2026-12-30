@@ -43,6 +43,7 @@ export async function bootstrap() {
     await db`DROP TABLE IF EXISTS cms_menus CASCADE`;
     await db`DROP TABLE IF EXISTS cms_sidebar_links CASCADE`;
     await db`DROP TABLE IF EXISTS cms_files CASCADE`;
+    await db`DROP TABLE IF EXISTS cms_videos CASCADE`;
     await db`DROP TABLE IF EXISTS cms_revisions CASCADE`;
     await db`DROP TABLE IF EXISTS cms_user_tokens CASCADE`;
     await db`DROP TABLE IF EXISTS cms_user_preferences CASCADE`;

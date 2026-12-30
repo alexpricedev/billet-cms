@@ -31,6 +31,7 @@ import {
   warningsFrom,
   warningsParam,
 } from "./params";
+import { loadVideoLibrary } from "./video-library";
 
 /**
  * A one-line outcome shown above the form after a save, a publish or a restore.
@@ -175,6 +176,7 @@ export const renderSlotForm = async (
     pickerMedia,
     refOptions,
     files,
+    videoLibrary,
   ] = await Promise.all([
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}`),
     createCsrfToken(sessionId, "POST", `/cms/slots/${slot.id}/publish`),
@@ -186,6 +188,7 @@ export const renderSlotForm = async (
     listPickerImages(declaredContent),
     loadRecordOptions(blockType.fields),
     listFileOptions(),
+    loadVideoLibrary(sessionId, blockType.fields),
   ]);
 
   // An image field's closed picker is drawn from the upload the stored content
@@ -212,6 +215,7 @@ export const renderSlotForm = async (
       publishedRevisionAt={published?.createdAt ?? null}
       removedFieldNames={removed.names}
       pickerImages={pickerImages}
+      videoLibrary={videoLibrary}
       refOptions={refOptions}
       files={files}
       uploadCsrfToken={uploadCsrfToken}
