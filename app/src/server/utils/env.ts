@@ -197,6 +197,16 @@ export function validateEnv(exit: (code: number) => void = process.exit): void {
     );
   }
 
+  // A typo here would hide the Videos screen without saying why.
+  const videoUploads = process.env.VIDEO_UPLOADS_ENABLED;
+  if (videoUploads !== undefined && !["true", "false"].includes(videoUploads)) {
+    log.error(
+      "env",
+      `VIDEO_UPLOADS_ENABLED must be one of: true, false (got "${videoUploads}")`,
+    );
+    exit(1);
+  }
+
   // The MCP endpoint is OAuth-first now. In production the only credential is
   // an OAuth access token; the development token is a local seam and is ignored
   // by `mcp/auth.ts` when NODE_ENV is production. Non-production may use either,

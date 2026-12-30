@@ -1,3 +1,4 @@
+import type { BunRequest } from "bun";
 import {
   landing,
   llmsTxt,
@@ -29,7 +30,17 @@ import {
   tags,
   videos,
 } from "../controllers/cms";
+import { isVideoUploadsEnabled } from "../services/videos/config";
+import { render404 } from "../utils/errors";
 import { createRouteHandler } from "../utils/route-handler";
+
+type Handler = (req: BunRequest) => Response | Promise<Response>;
+
+/** Answer 404 for the whole video library while this CMS has uploads off. */
+const videoRoute =
+  (handler: Handler): Handler =>
+  (req) =>
+    isVideoUploadsEnabled() ? handler(req) : render404();
 
 // `/health` is not here: it is answered by the catch-all fallback so it stays
 // up when the database is down. See `handleFallback`.
@@ -196,16 +207,22 @@ export const appRoutes = {
   }),
   // The video library. The two routes that take a video are in
   // `videoUploadRoutes`; captions are small, so they are here.
-  "/cms/videos": videos.index,
-  "/cms/videos/captions": createRouteHandler({ POST: videos.captions }),
-  "/cms/videos/:id": createRouteHandler({
-    GET: videos.show,
-    POST: videos.rename,
-  }),
-  "/cms/videos/:id/delete": createRouteHandler({
-    GET: videos.confirmDelete,
-    POST: videos.destroy,
-  }),
+  "/cms/videos": videoRoute(videos.index),
+  "/cms/videos/captions": videoRoute(
+    createRouteHandler({ POST: videos.captions }),
+  ),
+  "/cms/videos/:id": videoRoute(
+    createRouteHandler({
+      GET: videos.show,
+      POST: videos.rename,
+    }),
+  ),
+  "/cms/videos/:id/delete": videoRoute(
+    createRouteHandler({
+      GET: videos.confirmDelete,
+      POST: videos.destroy,
+    }),
+  ),
   // Tags: one set every collection shares. Each tag's save and delete is its
   // own path, so its CSRF token is bound to that action alone.
   "/cms/tags": createRouteHandler({
@@ -250,6 +267,8 @@ export const appRoutes = {
  * and never holds that body in memory.
  */
 export const videoUploadRoutes = {
-  "/cms/videos/upload": createRouteHandler({ POST: videos.upload }),
-  "/cms/videos/:id/replace": createRouteHandler({ POST: videos.replace }),
+  "/cms/videos/upload": videoRoute(createRouteHandler({ POST: videos.upload })),
+  "/cms/videos/:id/replace": videoRoute(
+    createRouteHandler({ POST: videos.replace }),
+  ),
 };

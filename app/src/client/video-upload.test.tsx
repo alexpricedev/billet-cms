@@ -120,6 +120,27 @@ const title = (value: string) => {
   $<HTMLTextAreaElement>("[data-video-title]").value = value;
 };
 
+describe("a saved upload on a CMS with uploads off", () => {
+  test("posts back unless a link replaces it", () => {
+    document.body.innerHTML = `<form data-cms-form>${renderToString(
+      <FieldControl
+        field={{ name: "clip", kind: "video", required: true, upload: true }}
+        value={{ provider: "upload", id: OLD.id, title: "Demo" }}
+        uploadCsrfToken="image-token"
+      />,
+    )}</form>`;
+    expect(document.querySelector("[data-video-upload]")).toBeNull();
+    expect(content().clip).toEqual({
+      provider: "upload",
+      id: OLD.id,
+      title: "Demo",
+    });
+    const url = "https://vimeo.com/76979871";
+    $<HTMLInputElement>("[data-video-url]").value = url;
+    expect(content().clip).toEqual({ url, title: "Demo" });
+  });
+});
+
 describe("the video field's upload control", () => {
   beforeEach(() => {
     sent = [];

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.33.0
+
+**Video uploads are switched on per CMS.**
+
+- **Off by default.** A CMS takes uploaded videos only with
+  `VIDEO_UPLOADS_ENABLED=true`. Without it there's no Videos screen, no upload
+  control and no video tools for AI apps, whatever the site's fields say. YouTube
+  and Vimeo links work as before.
+- **Nothing is deleted.** With uploads off, videos already on the site keep
+  playing, and one stays on its page through other edits until a link replaces it.
+- **Spacing.** The id on a video, file or image's page has room above it.
+
+**If editors already upload videos, set `VIDEO_UPLOADS_ENABLED=true` on the CMS
+before deploying this version**, or they lose the upload controls until you do. Any
+value other than `true` or `false` stops the CMS at boot.
+
+Deploy the CMS to get it. The plugin itself hasn't changed, so sites don't need to
+update it. No migration, and no change to the contract version.
+
 ## 0.32.0
 
 **Editors can upload a video file to a video field.**

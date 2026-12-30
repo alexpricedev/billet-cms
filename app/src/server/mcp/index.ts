@@ -10,6 +10,7 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { savingThrough } from "../services/content";
 import { SITE_NAME } from "../services/seo";
+import { isVideoUploadsEnabled } from "../services/videos/config";
 import { MAX_MCP_REQUEST_BODY_BYTES } from "../utils/request-body";
 import { actorFromAuthInfo, connectorFromAuthInfo } from "./auth";
 import { canChangeLiveSite, canUseTool } from "./scopes";
@@ -61,7 +62,9 @@ one. A link field or menu link takes {type: "file", fileId}; a rich text link ma
 puts a new version behind every link at once, live within about a second with no publish.
 delete_file refuses while content links to the file; show the person what does first.
 
-A video field takes {url, title} with a YouTube or Vimeo link. One whose definition says
+A video field takes {url, title} with a YouTube or Vimeo link.`;
+
+const VIDEO_INSTRUCTIONS = ` A video field whose definition says
 upload: true also takes a video from the library: {provider: "upload", id, title}, with the
 id from list_videos. Videos are uploaded, replaced and deleted by a person in the CMS.`;
 
@@ -91,9 +94,13 @@ const handler = createMcpHandler(
   ({ authInfo }) => {
     const scopes = authInfo?.scopes ?? [];
     const fullAccess = canChangeLiveSite(scopes);
+    const uploads = isVideoUploadsEnabled();
+    const instructions = uploads
+      ? INSTRUCTIONS + VIDEO_INSTRUCTIONS
+      : INSTRUCTIONS;
     const server = new McpServer(
       { name: SITE_NAME, version: "0.1.0" },
-      { instructions: fullAccess ? INSTRUCTIONS : DRAFTS_ONLY + INSTRUCTIONS },
+      { instructions: fullAccess ? instructions : DRAFTS_ONLY + instructions },
     );
     limitTools(server, scopes);
 
@@ -106,7 +113,7 @@ const handler = createMcpHandler(
     registerTagTools(server, actor);
     registerMediaTools(server, actor);
     registerFileTools(server, actor);
-    registerVideoTools(server);
+    if (uploads) registerVideoTools(server);
 
     return server;
   },

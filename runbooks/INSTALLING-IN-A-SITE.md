@@ -538,7 +538,12 @@ const uploads = await resolveCmsVideos(
 const html = renderCmsVideo(video, uploads.get(video.id)); // "" once deleted
 ```
 
-4. Turn it on: `video({ label: "Video", upload: true })`, and deploy.
+4. Set `VIDEO_UPLOADS_ENABLED=true` on the CMS. It's off by default, and editors
+   aren't offered uploads without it.
+5. Turn it on for the field: `video({ label: "Video", upload: true })`, and deploy.
+
+Turning the variable off later hides uploads from editors. Videos already on the
+site keep playing.
 
 Check it with `curl -s -o /dev/null -D - -H "Range: bytes=0-99" <video url>`: it
 should answer `206` with a `Content-Length` of 100.

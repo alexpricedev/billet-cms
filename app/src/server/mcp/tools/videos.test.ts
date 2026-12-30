@@ -80,6 +80,15 @@ const callTool = async (
   return parsed.result;
 };
 
+const original = process.env.VIDEO_UPLOADS_ENABLED;
+beforeEach(() => {
+  process.env.VIDEO_UPLOADS_ENABLED = "true";
+});
+afterEach(() => {
+  if (original === undefined) delete process.env.VIDEO_UPLOADS_ENABLED;
+  else process.env.VIDEO_UPLOADS_ENABLED = original;
+});
+
 describe("the video tools", () => {
   let storage: ReturnType<typeof createMemoryStorage>;
 
@@ -135,6 +144,11 @@ describe("the video tools", () => {
     expect(read.structuredContent?.usedBy).toEqual([
       expect.objectContaining({ kind: "slot", draft: true, published: false }),
     ]);
+  });
+
+  test("aren't there while uploads are off", async () => {
+    process.env.VIDEO_UPLOADS_ENABLED = "false";
+    await expect(callTool("list_videos", {})).rejects.toThrow("list_videos");
   });
 
   test("refuses a video that isn't in the library", async () => {

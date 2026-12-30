@@ -130,6 +130,11 @@
   font-size: 11.5px;
 }
 
+/* An upload's id, under the line saying where it is used. */
+.cms-intro + .cms-media-meta {
+  margin-top: var(--space-3);
+}
+
 /* ---- Badges -------------------------------------------------------------
    One badge shape; the tones below and the legacy .cms-* badge classes all
    inherit it. Status always carries words, never colour alone. */

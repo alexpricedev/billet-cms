@@ -493,7 +493,10 @@ const videoValue = (control: Element): unknown => {
       "",
   ).trim();
   // An uploaded video is its id; while one is chosen the link box is hidden.
-  const id = inputIn(control, "[data-video-upload-id]");
+  // With uploads off, one already saved stays until a link replaces it.
+  const id =
+    inputIn(control, "[data-video-upload-id]") ||
+    (!url.trim() && inputIn(control, "[data-video-kept-id]"));
   if (id) return { provider: "upload", id, title };
   if (url !== "" || title !== "") return { url, title };
 

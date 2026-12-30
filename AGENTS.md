@@ -356,6 +356,11 @@ repo. This file is only the invariants.
   the video, not to the place that uses it, and is live at once. Every save and
   publish refuses an upload id that isn't in the library
   (`missingVideoIssues`); the site reads a deleted one as no video.
+- **A CMS takes uploads only with `VIDEO_UPLOADS_ENABLED=true`.** Without it
+  (`services/videos/config.ts`) the Videos screen, its routes, the upload
+  control and the MCP video tools are gone, whatever the fields say. Links are
+  unaffected. Stored uploads keep playing, and the form posts a saved one back
+  (`data-video-kept-id`) so an unrelated save can't drop it.
 - **A video is never held in memory, and only its routes take a large body.**
   `Bun.serve` has one `maxRequestBodySize`, sized for a video. `limitBodies`
   (`utils/body-limit.ts`) wraps every other route at `MAX_REQUEST_BODY_BYTES`;
