@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { MAX_ALT_LENGTH } from "../contract";
-import type { VideoValue } from "../fields/video";
+import type { UploadedVideoValue, VideoValue } from "../fields/video";
 import { renderCmsVideo } from "./video";
+import type { CmsVideo } from "./videos";
 
 const youtube: VideoValue = {
   provider: "youtube",
@@ -90,5 +91,51 @@ describe("renderCmsVideo", () => {
   test("renders nothing for a missing value", () => {
     expect(renderCmsVideo(undefined as unknown as VideoValue)).toBe("");
     expect(renderCmsVideo(null as unknown as VideoValue)).toBe("");
+  });
+});
+
+describe("renderCmsVideo with an uploaded video", () => {
+  const value: UploadedVideoValue = {
+    provider: "upload",
+    id: "7c1f7b0e-7c1c-4b57-9d0b-0a3b1f5b2c11",
+    title: 'How the "calculator" works',
+  };
+  const file: CmsVideo = {
+    url: "https://media.example/videos/a/1/demo.mp4",
+    contentType: "video/mp4",
+    width: 1280,
+    height: 720,
+    durationSeconds: 61.5,
+  };
+
+  test("renders the browser's player, named by the title", () => {
+    expect(renderCmsVideo(value, file)).toBe(
+      '<video src="https://media.example/videos/a/1/demo.mp4" aria-label="How the &quot;calculator&quot; works" controls playsinline preload="metadata" width="1280" height="720" style="aspect-ratio:1280/720;width:100%;height:auto"></video>',
+    );
+  });
+
+  test("adds a captions track, and CORS only when asked", () => {
+    const captions = {
+      url: "/cms-media/videos/a/captions/1/demo.vtt",
+      language: "en",
+      label: "English",
+    };
+    const html = renderCmsVideo(value, { ...file, captions });
+    expect(html).toContain(
+      '<track kind="captions" src="/cms-media/videos/a/captions/1/demo.vtt" srclang="en" label="English">',
+    );
+    expect(html).not.toContain("crossorigin");
+    expect(
+      renderCmsVideo(value, { ...file, captions }, { crossOrigin: true }),
+    ).toContain('crossorigin="anonymous"');
+  });
+
+  test("renders nothing for a deleted video or a URL it can't trust", () => {
+    expect(renderCmsVideo(value)).toBe("");
+    expect(renderCmsVideo(value, null)).toBe("");
+    for (const url of ["javascript:alert(1)", "//evil.example/a.mp4", ""]) {
+      expect(renderCmsVideo(value, { ...file, url })).toBe("");
+    }
+    expect(renderCmsVideo({ ...value, title: " " }, file)).toBe("");
   });
 });

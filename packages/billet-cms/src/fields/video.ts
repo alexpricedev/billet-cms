@@ -13,7 +13,13 @@
  * answer about what counts as a video link.
  */
 
-/** The services a video field can name. */
+/**
+ * The services a pasted link can name.
+ *
+ * An uploaded video is not one of them: it is `UploadedVideoValue`, a type of
+ * its own that only a `video({ upload: true })` field produces. A site whose
+ * code knows these two is never handed a third by upgrading the package.
+ */
 export type VideoProvider = "youtube" | "vimeo";
 
 /** The part of a video value an embed needs: which service, which video. */
@@ -27,8 +33,32 @@ export interface VideoValue extends VideoRef {
   title: string;
 }
 
+/**
+ * A reference to a video uploaded to the CMS: a `cms_videos` row's id.
+ *
+ * The id and never the URL, as a file link does, so replacing the video or
+ * moving the site to another domain changes no content. A site turns ids into
+ * URLs with `resolveCmsVideos`.
+ */
+export interface UploadedVideoRef {
+  provider: "upload";
+  id: string;
+}
+
+/** What a `video({ upload: true })` field stores for an uploaded video. */
+export interface UploadedVideoValue extends UploadedVideoRef {
+  title: string;
+}
+
+/** Everything a `video({ upload: true })` field may hold. */
+export type AnyVideoValue = VideoValue | UploadedVideoValue;
+
 /** The message shown for a link that is not one of the two services' videos. */
 export const VIDEO_URL_MESSAGE = "Paste a YouTube or Vimeo link.";
+
+/** The same message, on a field that also takes an uploaded video. */
+export const VIDEO_URL_OR_UPLOAD_MESSAGE =
+  "Paste a YouTube or Vimeo link, or upload a video.";
 
 /** The message shown when a video has no title for its iframe. */
 export const VIDEO_TITLE_MESSAGE = "Add a title for the video.";
@@ -140,9 +170,10 @@ export const parseVideoUrl = (value: string): VideoRef | null => {
  * checked against its provider's pattern first, so a hand-written stored value
  * — from an import, an MCP caller or an old row — cannot put a path of its own
  * into the iframe. `youtube-nocookie.com` and Vimeo's `dnt=1` are the
- * privacy-friendly forms; a site never has to remember them.
+ * privacy-friendly forms; a site never has to remember them. An uploaded video
+ * has no iframe address, so it answers `""` too.
  */
-export const videoEmbedUrl = (video: VideoRef): string => {
+export const videoEmbedUrl = (video: VideoRef | UploadedVideoRef): string => {
   switch (video.provider) {
     case "youtube":
       return YOUTUBE_ID_PATTERN.test(video.id)
@@ -175,6 +206,7 @@ interface MetadataNode {
   readonly name: string;
   readonly kind: string;
   readonly required: boolean;
+  readonly upload?: boolean;
   readonly of?: MetadataNode;
   readonly fields?: readonly MetadataNode[];
 }
@@ -216,11 +248,30 @@ const normaliseVideo = (
 ): unknown => {
   if (!isRecord(value)) return value;
 
+  // An uploaded video arrives from the form in its stored shape, so its blank
+  // title is caught here, where the message can name the box to fill. Its id is
+  // lower-cased, as the database writes one, so it matches when it's looked up.
+  if (value.provider === "upload" && field.upload) {
+    if (text(value.title) === "") {
+      issues.push({
+        path: issuePath(path, "title"),
+        message: VIDEO_TITLE_MESSAGE,
+      });
+      return value;
+    }
+    return typeof value.id === "string"
+      ? { ...value, id: value.id.toLowerCase() }
+      : value;
+  }
+
   // A value that already names a provider or an id is the stored shape, or an
   // attempt at one. Leave it to the schema, whose per-provider id pattern and
-  // strict keys are the authority. Form values never carry either key.
+  // strict keys are the authority. A pasted link carries neither key.
   if ("provider" in value || "id" in value) return value;
 
+  const urlMessage = field.upload
+    ? VIDEO_URL_OR_UPLOAD_MESSAGE
+    : VIDEO_URL_MESSAGE;
   const url = text(value.url);
   const title = text(value.title);
 
@@ -229,10 +280,7 @@ const normaliseVideo = (
     // blank on purpose, so the message can name the box the editor has to fill
     // rather than reporting the whole field as missing.
     if (field.required) {
-      issues.push({
-        path: issuePath(path, "url"),
-        message: VIDEO_URL_MESSAGE,
-      });
+      issues.push({ path: issuePath(path, "url"), message: urlMessage });
       return value;
     }
     return ABSENT;
@@ -240,7 +288,7 @@ const normaliseVideo = (
 
   const parsed = parseVideoUrl(url);
   if (parsed === null) {
-    issues.push({ path: issuePath(path, "url"), message: VIDEO_URL_MESSAGE });
+    issues.push({ path: issuePath(path, "url"), message: urlMessage });
   }
   if (title === "") {
     issues.push({

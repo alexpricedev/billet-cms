@@ -20,7 +20,12 @@ import {
 } from "./field";
 import { MAX_RICH_TEXT_LIST_DEPTH } from "./rich-text";
 import { URL_PATTERN } from "./url";
-import { VIMEO_ID_PATTERN, YOUTUBE_ID_PATTERN } from "./video";
+import {
+  type AnyVideoValue,
+  VIMEO_ID_PATTERN,
+  type VideoValue,
+  YOUTUBE_ID_PATTERN,
+} from "./video";
 
 const UUID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 
@@ -646,6 +651,68 @@ describe("video", () => {
         feature: { clip: { ...YOUTUBE, title: "" } },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("video uploads", () => {
+  const UPLOAD = {
+    provider: "upload",
+    id: "7c1f7b0e-7c1c-4b57-9d0b-0a3b1f5b2c11",
+    title: "How the calculator works",
+  };
+  const film = (clip: ReturnType<typeof video>) =>
+    blockStoredSchema(block("film", { label: "Film" }, { clip }, () => null));
+
+  // The hash 0.31.0 published for this block. A site that never turned uploads
+  // on must publish the same document, or upgrading would change its forms.
+  test("changes nothing about a field that doesn't ask for them", () => {
+    const hash =
+      "0a178b849b356a4e9b70be0db7cfbe994d83c2aa255c658577585690f5d9b1f2";
+    expect(film(video({ label: "Clip" })).schemaHash).toBe(hash);
+    expect(film(video({ label: "Clip", upload: false })).schemaHash).toBe(hash);
+    expect(video().schema.safeParse(UPLOAD).success).toBe(false);
+  });
+
+  test("takes an uploaded video beside the two services", () => {
+    const field = video({ upload: true });
+    expect(field.metadata("clip").upload).toBe(true);
+    expect(field.schema.safeParse(UPLOAD).success).toBe(true);
+    expect(
+      field.schema.safeParse({
+        provider: "youtube",
+        id: "dQw4w9WgXcQ",
+        title: "A launch film",
+      }).success,
+    ).toBe(true);
+  });
+
+  test("refuses an id that isn't a UUID, a URL, and an unknown key", () => {
+    const field = video({ upload: true });
+    for (const value of [
+      { ...UPLOAD, id: "dQw4w9WgXcQ" },
+      { ...UPLOAD, id: "../../evil" },
+      { ...UPLOAD, title: "" },
+      { ...UPLOAD, url: "https://media.example/a.mp4" },
+    ]) {
+      expect(field.schema.safeParse(value).success).toBe(false);
+    }
+  });
+
+  // Type-level: this file is type-checked, so a wrong inference fails there.
+  test("types an upload only where the field may hold one", () => {
+    const links: VideoValue = video().schema.parse({
+      provider: "vimeo",
+      id: "76979871",
+      title: "A film",
+    });
+    const any: AnyVideoValue = video({ upload: true }).schema.parse(UPLOAD);
+    // @ts-expect-error an upload can't reach code that knows two services
+    const wrong: VideoValue = video({ upload: true }).schema.parse(UPLOAD);
+    expect([links.provider, any.provider, wrong.provider as string]).toEqual([
+      "vimeo",
+      "upload",
+      "upload",
+    ]);
   });
 });
 

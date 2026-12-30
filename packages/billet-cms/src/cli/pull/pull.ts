@@ -9,13 +9,13 @@
  * site's content from another CMS is never what an operator meant.
  *
  * What it replaces: published pages, slots, menus, collection records, their
- * published revisions, redirects and media rows. Because it deletes every local `cms_revisions` row before it
+ * published revisions, redirects, and media, file and video rows. Because it deletes every local `cms_revisions` row before it
  * inserts, it **discards local drafts** too: anything not published on the
  * source CMS is gone from this database after a pull, and the export document
  * itself carries no draft. What it never touches: local block/page type
  * definitions (they come from the local deploy), users, sessions and tokens.
- * Images keep the production bucket's URLs, so the local site serves production
- * images without copying a byte.
+ * Images, files and videos keep the production bucket's URLs, so the local site
+ * serves production media without copying a byte.
  *
  * The whole write is one transaction: a pull that fails part-way leaves the
  * local content as it was rather than a half-replaced site.
@@ -53,6 +53,7 @@ export interface PullSummary {
   redirects: number;
   media: number;
   files: number;
+  videos: number;
   /** The local `cms_meta.content_version` after the pull. */
   contentVersion: number;
 }
@@ -115,8 +116,8 @@ const bumpContentVersion = async (sql: SQL): Promise<number> => {
  * Children before parents on the way in and the reverse on the way out: the
  * deletes go redirects → pages/slots/menus/records → revisions → media so no
  * foreign key is violated, and the inserts go media/revisions →
- * pages/slots/menus/records → redirects. Tags and files are replaced too,
- * since records and links point at them by id. Local collections are left alone: like block and page
+ * pages/slots/menus/records → redirects. Tags, files and videos are replaced
+ * too, since content points at them by id. Local collections are left alone: like block and page
  * types, they come from the local deploy.
  */
 export const applyExport = async (
@@ -137,6 +138,7 @@ export const applyExport = async (
     await tx`DELETE FROM cms_revisions`;
     await tx`DELETE FROM cms_media`;
     await tx`DELETE FROM cms_files`;
+    await tx`DELETE FROM cms_videos`;
 
     for (const media of document.media) {
       // Bound as text and cast: an array is only safe to bind where the SQL
@@ -167,6 +169,26 @@ export const applyExport = async (
           ${file.byteSize}, ${file.contentSha256}, ${file.objectKey},
           ${file.url}, ${file.version}, ${new Date(file.createdAt)},
           ${new Date(file.updatedAt)}
+        )
+      `;
+    }
+
+    for (const video of document.videos) {
+      const captions = video.captions;
+      await tx`
+        INSERT INTO cms_videos
+          (id, name, filename, content_type, byte_size, content_sha256,
+           object_key, url, version, width, height, duration_seconds,
+           captions_key, captions_url, captions_language, captions_label,
+           captions_version, created_at, updated_at)
+        VALUES (
+          ${video.id}, ${video.name}, ${video.filename}, ${video.contentType},
+          ${video.byteSize}, ${video.contentSha256}, ${video.objectKey},
+          ${video.url}, ${video.version}, ${video.width}, ${video.height},
+          ${video.durationSeconds}, ${captions?.objectKey ?? null},
+          ${captions?.url ?? null}, ${captions?.language ?? null},
+          ${captions?.label ?? null}, ${captions ? 1 : 0},
+          ${new Date(video.createdAt)}, ${new Date(video.updatedAt)}
         )
       `;
     }
@@ -271,6 +293,7 @@ export const applyExport = async (
       redirects: document.redirects.length,
       media: document.media.length,
       files: document.files.length,
+      videos: document.videos.length,
       contentVersion: await bumpContentVersion(tx),
     };
   });
