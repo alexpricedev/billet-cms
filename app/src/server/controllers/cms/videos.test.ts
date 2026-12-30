@@ -30,6 +30,7 @@ mock.module("../../services/database", () => ({
   },
 }));
 
+import { appRoutes, videoUploadRoutes } from "../../routes/app";
 import { bumpContentVersion, saveSlotDraft } from "../../services/content";
 import { createCsrfToken } from "../../services/csrf";
 import { db } from "../../services/database";
@@ -41,6 +42,15 @@ import { videos } from "./videos";
 
 const ORIGIN = process.env.APP_URL as string;
 const VTT = "WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n";
+
+const original = process.env.VIDEO_UPLOADS_ENABLED;
+beforeEach(() => {
+  process.env.VIDEO_UPLOADS_ENABLED = "true";
+});
+afterEach(() => {
+  if (original === undefined) delete process.env.VIDEO_UPLOADS_ENABLED;
+  else process.env.VIDEO_UPLOADS_ENABLED = original;
+});
 
 describe("Videos controller", () => {
   let sessionId: string;
@@ -327,6 +337,53 @@ describe("Videos controller", () => {
     const done = await videos.destroy(await post(path, { uses: "1" }, params));
     expect(done.headers.get("location")).toBe("/cms/videos?deleted=1");
     expect(storage.objects.size).toBe(0);
+  });
+
+  test("with uploads off, every route is a 404 and nothing is stored", async () => {
+    const { id } = await seedVideo(storage);
+    process.env.VIDEO_UPLOADS_ENABLED = "false";
+    const routes = Object.entries({ ...appRoutes, ...videoUploadRoutes })
+      .filter(([path]) => path.startsWith("/cms/videos"))
+      .map(([path, handler]) => [path.replace(":id", id), handler] as const);
+    expect(routes).toHaveLength(6);
+    for (const [path, handler] of routes) {
+      expect((await handler(get(path, { id }))).status).toBe(404);
+      expect((await handler(await post(path, {}, { id }))).status).toBe(404);
+    }
+    expect(await listVideos()).toHaveLength(1);
+  });
+
+  test("with uploads off, a form keeps its saved video but offers no upload", async () => {
+    const { id } = await seedVideo(storage);
+    await seedBlockType(
+      db,
+      block(
+        "demo",
+        { label: "Demo" },
+        { clip: video({ upload: true }) },
+        () => null,
+      ),
+    );
+    const slotId = await seedSlot(db, { name: "home.demo", blockName: "demo" });
+    await saveSlotDraft({
+      slotId,
+      content: { clip: { provider: "upload", id, title: "Demo" } },
+      baseRevisionId: null,
+      actorId: null,
+    });
+    const form = async () =>
+      (
+        await slotForm.index(get(`/cms/slots/${slotId}`, { id: slotId }))
+      ).text();
+    expect(await form()).toContain("Upload a video");
+
+    process.env.VIDEO_UPLOADS_ENABLED = "false";
+    const html = await form();
+    expect(html).toContain("data-video-url");
+    expect(html).toContain("data-video-kept-id");
+    expect(html).toContain(id);
+    expect(html).not.toContain("Upload a video");
+    expect(html).not.toContain("/assets/video-upload.js");
   });
 
   test("an unknown or malformed id is a 404", async () => {

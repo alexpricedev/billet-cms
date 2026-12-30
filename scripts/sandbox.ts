@@ -72,6 +72,7 @@ const cms = Bun.spawn({
     SESSION_COOKIE_NAME: config.cmsCookieName,
     MEDIA_LOCAL_DIR: config.mediaDir,
     MEDIA_PUBLIC_BASE_URL: `${config.siteUrl}/media`,
+    VIDEO_UPLOADS_ENABLED: "true",
   },
   stdout: "inherit",
   stderr: "inherit",

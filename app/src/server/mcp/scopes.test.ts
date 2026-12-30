@@ -33,6 +33,7 @@ const ORIGIN = process.env.APP_URL as string;
 const REDIRECT = "http://localhost:9999/callback";
 const VERIFIER = "v".repeat(64);
 const originalMcpEnabled = process.env.MCP_ENABLED;
+const originalVideoUploads = process.env.VIDEO_UPLOADS_ENABLED;
 
 type Data = Record<string, unknown>;
 
@@ -54,6 +55,8 @@ const registerAgain = async (): Promise<void> => {
 
 beforeEach(async () => {
   process.env.MCP_ENABLED = "true";
+  // The video tools are listed only with uploads on, and need a scope each.
+  process.env.VIDEO_UPLOADS_ENABLED = "true";
   clearRateLimitLog();
   await cleanupTestData(db);
   identityId = (await seedIdentity(db, "editor@example.com")).id;
@@ -78,6 +81,9 @@ afterAll(async () => {
   await connection.end();
   if (originalMcpEnabled === undefined) delete process.env.MCP_ENABLED;
   else process.env.MCP_ENABLED = originalMcpEnabled;
+  if (originalVideoUploads === undefined)
+    delete process.env.VIDEO_UPLOADS_ENABLED;
+  else process.env.VIDEO_UPLOADS_ENABLED = originalVideoUploads;
   mock.restore();
 });
 

@@ -1,10 +1,10 @@
 import type { StoredSidebarLink } from "@alexpricedev/billet-cms/contract";
 import type { ComponentChildren } from "preact";
 import { isMcpEnabled } from "../mcp/config";
-
 import { ALL_SCREENS, type DeclaredScreens } from "../services/content/screens";
 import { SITE_NAME } from "../services/seo";
 import type { User } from "../services/users";
+import { isVideoUploadsEnabled } from "../services/videos/config";
 import { CsrfField } from "./csrf-field";
 import { Icon, type IconName } from "./icons";
 import { Logo } from "./logo";
@@ -114,10 +114,14 @@ const APPS_ITEM: NavItem = {
 };
 
 // The content items the schema gives something to do, in sidebar order.
-// Absent screens (a User built from an identity alone) show everything.
+// Absent screens (a User built from an identity alone) show everything. Videos
+// also needs uploads switched on for this CMS.
 const shownItems = (screens: DeclaredScreens | undefined): NavItem[] =>
   CONTENT_ITEMS.filter(
-    (item) => !item.screen || (screens ?? ALL_SCREENS)[item.screen] !== false,
+    (item) =>
+      !item.screen ||
+      ((screens ?? ALL_SCREENS)[item.screen] !== false &&
+        (item.screen !== "videos" || isVideoUploadsEnabled())),
   );
 
 /** One link in the Site group, already resolved against the site's address. */

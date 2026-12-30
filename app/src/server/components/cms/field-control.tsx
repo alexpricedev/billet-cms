@@ -965,6 +965,9 @@ export const FieldControl = ({
       // that the control is exactly the link and title boxes it always was.
       const uploads = field.upload ? videoLibrary : undefined;
       const uploadedId = video.provider === "upload" ? videoId : "";
+      // An uploaded video on a CMS that has since turned uploads off. Its id is
+      // posted back, or the next save would drop it from the page.
+      const keptId = uploads ? "" : uploadedId;
       // The embed address for a stored value. `videoEmbedUrl` checks the id
       // against its provider's pattern, so a hand-edited row gets no player and
       // no address of its own.
@@ -1072,6 +1075,12 @@ export const FieldControl = ({
                 A YouTube or Vimeo link.
               </span>
             </div>
+            {keptId !== "" && (
+              <p className="cms-field-help">
+                <input type="hidden" data-video-kept-id value={keptId} />
+                This uses an uploaded video, which stays unless you add a link.
+              </p>
+            )}
             {uploads && (
               <VideoUpload
                 library={uploads}

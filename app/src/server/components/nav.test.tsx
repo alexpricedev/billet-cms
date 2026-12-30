@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToString } from "preact-render-to-string";
+import { ALL_SCREENS } from "../services/content/screens";
 import type { User } from "../services/users";
 import { Nav } from "./nav";
 
@@ -204,6 +205,21 @@ describe("Nav", () => {
     } finally {
       if (before === undefined) delete process.env.MCP_ENABLED;
       else process.env.MCP_ENABLED = before;
+    }
+  });
+
+  test("shows Videos only when this CMS takes uploads", () => {
+    const before = process.env.VIDEO_UPLOADS_ENABLED;
+    const editor = { ...user, screens: { ...ALL_SCREENS, videos: true } };
+    const html = () => renderToString(<Nav page="cms" user={editor} />);
+    try {
+      delete process.env.VIDEO_UPLOADS_ENABLED;
+      expect(html()).not.toContain('href="/cms/videos"');
+      process.env.VIDEO_UPLOADS_ENABLED = "true";
+      expect(html()).toContain('href="/cms/videos"');
+    } finally {
+      if (before === undefined) delete process.env.VIDEO_UPLOADS_ENABLED;
+      else process.env.VIDEO_UPLOADS_ENABLED = before;
     }
   });
 

@@ -117,6 +117,7 @@ const ENV_KEYS = [
   "TRUST_PROXY",
   "MCP_ENABLED",
   "MCP_DEV_TOKEN",
+  "VIDEO_UPLOADS_ENABLED",
 ] as const;
 
 let saved: Record<string, string | undefined> = {};
@@ -247,6 +248,22 @@ describe("the MCP environment", () => {
 
   test("refuses an unknown flag", () => {
     process.env.MCP_ENABLED = "yes";
+    expect(runValidateEnv().code).toBe(1);
+  });
+});
+
+describe("the video uploads switch", () => {
+  test("takes true or false, or nothing", () => {
+    for (const value of ["true", "false"]) {
+      process.env.VIDEO_UPLOADS_ENABLED = value;
+      expect(runValidateEnv().code).toBeNull();
+    }
+    delete process.env.VIDEO_UPLOADS_ENABLED;
+    expect(runValidateEnv().code).toBeNull();
+  });
+
+  test("refuses anything else", () => {
+    process.env.VIDEO_UPLOADS_ENABLED = "1";
     expect(runValidateEnv().code).toBe(1);
   });
 });

@@ -7,7 +7,13 @@
 //   railway config apply         # apply it
 //
 // Needs Railway CLI >= 5.42.1; the SDK refuses to evaluate under anything older.
-import { defineRailway, postgres, preserve, project, service } from "railway/iac";
+import {
+  defineRailway,
+  postgres,
+  preserve,
+  project,
+  service,
+} from "railway/iac";
 
 // Scopes deletion to the resources this file owns. Without it, a project holding
 // several unrelated apps and one shared Postgres would read every service it
@@ -30,7 +36,10 @@ export default defineRailway(() => {
   const app = service(partial, {
     // `builder` and the restart policy have no intent-layer shorthand, so they go
     // in the raw `build` / `deploy` buckets. Everything else uses the shorthand.
-    build: { builder: "RAILPACK", buildCommand: "bun install && bun run build" },
+    build: {
+      builder: "RAILPACK",
+      buildCommand: "bun install && bun run build",
+    },
     // From the repo root: the build needs the whole workspace (the app depends
     // on packages/billet-cms through `workspace:*`), and the root package.json
     // has no `start` of its own.
@@ -96,6 +105,9 @@ export default defineRailway(() => {
       // client test passes. MCP_DEV_TOKEN is deliberately absent so an apply
       // cannot carry the local development credential into a deployment.
       MCP_ENABLED: preserve(),
+
+      // Lets editors upload video files. Unset is off.
+      VIDEO_UPLOADS_ENABLED: preserve(),
 
       // The media bucket. Uploads are refused, with a message, until all of the
       // credentials and the public base URL are set; region and endpoint are

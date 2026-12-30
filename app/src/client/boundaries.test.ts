@@ -166,7 +166,8 @@ const MAIN_BUNDLE_BUDGET_BYTES = 16_000;
 // wraps the selection in an anchor to `#cms-file-<id>` that the serializer
 // reads back as `attrs.fileId`, since a file link stores the id and never a
 // URL a replace would break. It measured 22,378 before and 22,828 after. An
-// uploaded video's id is read the same way, which took it to 22,895.
+// uploaded video's id is read the same way, which took it to 22,895, and
+// keeping a saved one while uploads are off took it to 22,980.
 const CMS_FORM_BUNDLE_BUDGET_BYTES = 23_000;
 
 // Minified bytes for the shared image picker, `image-picker.ts`, including the
